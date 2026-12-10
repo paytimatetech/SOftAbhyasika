@@ -1,4 +1,11 @@
-export type NavTabId = 'home' | 'students' | 'seats' | 'attendance' | 'more' | 'requests';
+export type NavTabId =
+  | 'home'
+  | 'students'
+  | 'seats'
+  | 'attendance'
+  | 'more'
+  | 'requests'
+  | 'facilities';
 
 export type BadgeVariant = 'live' | 'success' | 'warning' | 'danger' | 'neutral' | 'blue';
 
@@ -178,6 +185,30 @@ export interface StudentRequestItem {
   resolutionNote?: string;
   primaryApproveLabel?: string;
 }
+
+export type TicketPriority = 'High' | 'Medium' | 'Normal' | 'Low';
+export type TicketStatus = 'Pending' | 'In Progress' | 'Resolved';
+export type TicketFilterTabId = 'all' | 'open' | 'in-progress' | 'resolved';
+
+export interface MaintenanceTicketItem {
+  id: string;
+  ticketId: string;
+  category: string;
+  priority: TicketPriority;
+  status: TicketStatus;
+  issueTitle: string;
+  location: string;
+  studentReassignment?: string;
+  technicianNote?: string;
+  reportedAt: string;
+  attachmentsCount?: number;
+  resolutionConfirmation?: {
+    summary: string;
+    completedLine: string;
+    auditLogged: boolean;
+  };
+}
+
 
 
 

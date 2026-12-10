@@ -5,6 +5,7 @@ import {
   LayoutGrid,
   Menu,
   Users,
+  Wrench,
 } from 'lucide-react';
 import type { NavTabId } from '../types/dashboard';
 
@@ -21,6 +22,14 @@ export const BOTTOM_NAV_ITEMS: BottomNavConfig[] = [
   { id: 'more', label: 'More' },
 ];
 
+export const FACILITY_BOTTOM_NAV_ITEMS: BottomNavConfig[] = [
+  { id: 'home', label: 'Home' },
+  { id: 'students', label: 'Students' },
+  { id: 'seats', label: 'Seats' },
+  { id: 'attendance', label: 'Attendance' },
+  { id: 'facilities', label: 'Facilities' },
+];
+
 const NAV_ICONS: Record<NavTabId, typeof LayoutDashboard> = {
   home: LayoutDashboard,
   students: Users,
@@ -28,6 +37,7 @@ const NAV_ICONS: Record<NavTabId, typeof LayoutDashboard> = {
   attendance: ClipboardCheck,
   more: Menu,
   requests: Inbox,
+  facilities: Wrench,
 };
 
 interface BottomNavigationItemProps {

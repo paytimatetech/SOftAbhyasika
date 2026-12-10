@@ -10,10 +10,15 @@ import {
   ShieldCheck,
   Sparkles,
   UserPlus,
+  Wrench,
 } from 'lucide-react';
 import { ActionSheet } from './components/ActionSheet';
 import { ActivityTimelineItem } from './components/ActivityTimelineItem';
-import { BOTTOM_NAV_ITEMS, BottomNavigationItem } from './components/BottomNavigationItem';
+import {
+  BOTTOM_NAV_ITEMS,
+  BottomNavigationItem,
+  FACILITY_BOTTOM_NAV_ITEMS,
+} from './components/BottomNavigationItem';
 import { ConnectivityCard } from './components/ConnectivityCard';
 import { Header } from './components/Header';
 import { ProfileCard } from './components/ProfileCard';
@@ -24,6 +29,7 @@ import { StatusBadge } from './components/StatusBadge';
 import { TaskCard } from './components/TaskCard';
 import { AddStudentView } from './components/admission/AddStudentView';
 import { AttendanceDashboardView } from './components/attendance/AttendanceDashboardView';
+import { FacilityManagementView } from './components/facilities/FacilityManagementView';
 import { StudentRequestsView } from './components/requests/StudentRequestsView';
 import { StudentDirectoryView } from './components/students/StudentDirectoryView';
 import {
@@ -213,7 +219,8 @@ export function App() {
         {!isAddingStudent &&
           activeNav !== 'students' &&
           activeNav !== 'attendance' &&
-          activeNav !== 'requests' && (
+          activeNav !== 'requests' &&
+          activeNav !== 'facilities' && (
           <Header
             selectedBranch={selectedBranch}
             selectedShift={selectedShift}
@@ -331,7 +338,19 @@ export function App() {
               setActiveSheet({ type: 'notifications' });
             }}
             onProfileClick={() => setActiveSheet({ type: 'settings' })}
-            onOpenFacilities={() => showToast('Facility Management coming in next module commit')}
+            onOpenFacilities={() => setActiveNav('facilities')}
+            onToast={showToast}
+          />
+        ) : activeNav === 'facilities' ? (
+          <FacilityManagementView
+            unreadNotifications={unreadNotifications}
+            notificationsOpen={activeSheet?.type === 'notifications'}
+            onNotificationClick={() => {
+              setUnreadNotifications(0);
+              setActiveSheet({ type: 'notifications' });
+            }}
+            onProfileClick={() => setActiveSheet({ type: 'settings' })}
+            onOpenRequests={() => setActiveNav('requests')}
             onToast={showToast}
           />
         ) : activeNav === 'home' ? (
@@ -466,24 +485,47 @@ export function App() {
               </p>
 
               {activeNav === 'more' && (
-                <button
-                  type="button"
-                  onClick={() => setActiveNav('requests')}
-                  className="mt-3 flex w-full items-center justify-between rounded-[12px] border border-[#EAECF0] bg-[#F7F8FA] p-3 text-left hover:border-[#2684E8]"
-                >
-                  <div className="flex items-center gap-3">
-                    <span className="flex h-9 w-9 items-center justify-center rounded-[10px] bg-[#EFF8FF] text-[#2684E8]">
-                      <Inbox className="h-4 w-4" strokeWidth={1.85} />
-                    </span>
-                    <div>
-                      <p className="text-[13px] font-semibold text-[#101828]">Student Requests</p>
-                      <p className="text-[11px] text-[#667085]">
-                        Seat swaps, shift changes &amp; pauses
-                      </p>
+                <div className="mt-3 space-y-2.5">
+                  <button
+                    type="button"
+                    onClick={() => setActiveNav('requests')}
+                    className="flex w-full items-center justify-between rounded-[12px] border border-[#EAECF0] bg-[#F7F8FA] p-3 text-left hover:border-[#2684E8]"
+                  >
+                    <div className="flex items-center gap-3">
+                      <span className="flex h-9 w-9 items-center justify-center rounded-[10px] bg-[#EFF8FF] text-[#2684E8]">
+                        <Inbox className="h-4 w-4" strokeWidth={1.85} />
+                      </span>
+                      <div>
+                        <p className="text-[13px] font-semibold text-[#101828]">Student Requests</p>
+                        <p className="text-[11px] text-[#667085]">
+                          Seat swaps, shift changes &amp; pauses
+                        </p>
+                      </div>
                     </div>
-                  </div>
-                  <ChevronRight className="h-4 w-4 text-[#667085]" />
-                </button>
+                    <ChevronRight className="h-4 w-4 text-[#667085]" />
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => setActiveNav('facilities')}
+                    className="flex w-full items-center justify-between rounded-[12px] border border-[#EAECF0] bg-[#F7F8FA] p-3 text-left hover:border-[#2684E8]"
+                  >
+                    <div className="flex items-center gap-3">
+                      <span className="flex h-9 w-9 items-center justify-center rounded-[10px] bg-[#FFFAEB] text-[#F79009]">
+                        <Wrench className="h-4 w-4" strokeWidth={1.85} />
+                      </span>
+                      <div>
+                        <p className="text-[13px] font-semibold text-[#101828]">
+                          Facility Management
+                        </p>
+                        <p className="text-[11px] text-[#667085]">
+                          Maintenance tickets &amp; technician dispatch
+                        </p>
+                      </div>
+                    </div>
+                    <ChevronRight className="h-4 w-4 text-[#667085]" />
+                  </button>
+                </div>
               )}
 
               <button
@@ -511,14 +553,16 @@ export function App() {
             aria-label="Primary Navigation"
             className="fixed bottom-0 left-0 right-0 z-30 flex w-full items-center gap-1.5 border-t border-[#EAECF0] bg-white/95 px-2.5 pb-[max(0.5rem,env(safe-area-inset-bottom))] pt-2 backdrop-blur-md shadow-[0_-4px_16px_rgba(16,24,40,0.06)] md:hidden"
           >
-            {BOTTOM_NAV_ITEMS.map((item) => (
-              <BottomNavigationItem
-                key={item.id}
-                item={item}
-                isActive={activeNav === item.id || (activeNav === 'requests' && item.id === 'more')}
-                onSelect={handleSelectNav}
-              />
-            ))}
+            {(activeNav === 'facilities' ? FACILITY_BOTTOM_NAV_ITEMS : BOTTOM_NAV_ITEMS).map(
+              (item) => (
+                <BottomNavigationItem
+                  key={item.id}
+                  item={item}
+                  isActive={activeNav === item.id || (activeNav === 'requests' && item.id === 'more')}
+                  onSelect={handleSelectNav}
+                />
+              ),
+            )}
           </nav>
         )}
 
