@@ -21,6 +21,7 @@ import { SidebarNav } from './components/SidebarNav';
 import { StatisticsCard } from './components/StatisticsCard';
 import { StatusBadge } from './components/StatusBadge';
 import { TaskCard } from './components/TaskCard';
+import { AddStudentView } from './components/admission/AddStudentView';
 import { StudentDirectoryView } from './components/students/StudentDirectoryView';
 import {
   BRANCH_OPTIONS,
@@ -45,6 +46,7 @@ type ActiveSheet =
   | { type: 'quick-action'; action: QuickActionItem }
   | { type: 'task-review'; task: UrgentTaskItem; action: TaskActionButton }
   | { type: 'student-detail'; student: StudentRecord; mode: 'profile' | 'edit' | 'pass' }
+  | { type: 'duplicate-profile' }
   | { type: 'notifications' }
   | { type: 'settings' }
   | { type: 'all-tasks' }
@@ -55,6 +57,7 @@ export function App() {
   const [selectedBranch, setSelectedBranch] = useState(BRANCH_OPTIONS[0]);
   const [selectedShift, setSelectedShift] = useState(SHIFT_OPTIONS[0]);
   const [activeNav, setActiveNav] = useState<NavTabId>('home');
+  const [isAddingStudent, setIsAddingStudent] = useState(false);
   const [tasks, setTasks] = useState<UrgentTaskItem[]>(INITIAL_URGENT_TASKS);
   const [activities, setActivities] = useState<ActivityFeedItem[]>(INITIAL_ACTIVITIES);
   const [unreadNotifications, setUnreadNotifications] = useState(3);
@@ -170,7 +173,16 @@ export function App() {
   };
 
   const handleQuickAction = (action: QuickActionItem) => {
+    if (action.id === 'add-student') {
+      setIsAddingStudent(true);
+      return;
+    }
     setActiveSheet({ type: 'quick-action', action });
+  };
+
+  const handleSelectNav = (id: NavTabId) => {
+    setIsAddingStudent(false);
+    setActiveNav(id);
   };
 
   const visibleActivities = activities.slice(0, 4);
@@ -179,14 +191,18 @@ export function App() {
     <div className="min-h-screen w-full bg-[#F7F8FA] md:flex">
       <SidebarNav
         activeNav={activeNav}
-        onSelect={setActiveNav}
+        onSelect={handleSelectNav}
         selectedBranch={selectedBranch}
         selectedShift={selectedShift}
         profile={STAFF_PROFILE}
       />
 
-      <div className="relative min-h-screen min-w-0 flex-1 bg-[#F7F8FA] pb-[92px] md:pb-10">
-        {activeNav !== 'students' && (
+      <div
+        className={`relative min-h-screen min-w-0 flex-1 bg-[#F7F8FA] ${
+          isAddingStudent ? '' : 'pb-[92px] md:pb-10'
+        }`}
+      >
+        {!isAddingStudent && activeNav !== 'students' && (
           <Header
             selectedBranch={selectedBranch}
             selectedShift={selectedShift}
@@ -210,7 +226,24 @@ export function App() {
           />
         )}
 
-        {activeNav === 'students' ? (
+        {isAddingStudent ? (
+          <AddStudentView
+            onBack={() => setIsAddingStudent(false)}
+            onClose={() => setIsAddingStudent(false)}
+            onProfileClick={() => setActiveSheet({ type: 'settings' })}
+            onReviewExistingProfile={() => setActiveSheet({ type: 'duplicate-profile' })}
+            onToast={showToast}
+            onCompleteStep1={({ fullName }) => {
+              prependActivity({
+                actorName: fullName,
+                description: 'Admission Step 1 saved — Membership Plan next',
+                meta: `${selectedBranch} • Personal Details Verified`,
+                type: 'onboarding',
+              });
+              showToast(`Step 1 saved for ${fullName} — select Membership Plan`);
+            }}
+          />
+        ) : activeNav === 'students' ? (
           <StudentDirectoryView
             unreadNotifications={unreadNotifications}
             notificationsOpen={activeSheet?.type === 'notifications'}
@@ -220,9 +253,7 @@ export function App() {
             }}
             onSettingsClick={() => setActiveSheet({ type: 'settings' })}
             onProfileIconClick={() => setActiveSheet({ type: 'settings' })}
-            onAddStudentClick={() =>
-              setActiveSheet({ type: 'quick-action', action: QUICK_ACTIONS[1] })
-            }
+            onAddStudentClick={() => setIsAddingStudent(true)}
             onToast={showToast}
             onStudentPrimaryAction={(student) => {
               if (student.fees?.tone === 'overdue') {
@@ -406,19 +437,21 @@ export function App() {
           </div>
         )}
 
-        <nav
-          aria-label="Primary Navigation"
-          className="fixed bottom-0 left-0 right-0 z-30 flex w-full items-center gap-1.5 border-t border-[#EAECF0] bg-white/95 px-2.5 pb-[max(0.5rem,env(safe-area-inset-bottom))] pt-2 backdrop-blur-md shadow-[0_-4px_16px_rgba(16,24,40,0.06)] md:hidden"
-        >
-          {BOTTOM_NAV_ITEMS.map((item) => (
-            <BottomNavigationItem
-              key={item.id}
-              item={item}
-              isActive={activeNav === item.id}
-              onSelect={setActiveNav}
-            />
-          ))}
-        </nav>
+        {!isAddingStudent && (
+          <nav
+            aria-label="Primary Navigation"
+            className="fixed bottom-0 left-0 right-0 z-30 flex w-full items-center gap-1.5 border-t border-[#EAECF0] bg-white/95 px-2.5 pb-[max(0.5rem,env(safe-area-inset-bottom))] pt-2 backdrop-blur-md shadow-[0_-4px_16px_rgba(16,24,40,0.06)] md:hidden"
+          >
+            {BOTTOM_NAV_ITEMS.map((item) => (
+              <BottomNavigationItem
+                key={item.id}
+                item={item}
+                isActive={activeNav === item.id}
+                onSelect={handleSelectNav}
+              />
+            ))}
+          </nav>
+        )}
 
         <ActionSheet
           isOpen={activeSheet?.type === 'quick-action'}
@@ -683,6 +716,38 @@ export function App() {
               </button>
             </div>
           )}
+        </ActionSheet>
+
+        <ActionSheet
+          isOpen={activeSheet?.type === 'duplicate-profile'}
+          onClose={() => setActiveSheet(null)}
+          title="Existing Member Match"
+          subtitle="Rahul Verma • Main Branch"
+        >
+          <div className="space-y-3 text-[12.5px]">
+            <div className="space-y-2 rounded-[12px] border border-[#EAECF0] bg-[#F7F8FA] p-3">
+              <div className="flex justify-between">
+                <span className="text-[#667085]">Mobile Number</span>
+                <span className="font-semibold tabular-nums text-[#101828]">+91 9820412910</span>
+              </div>
+              <div className="flex justify-between">
+                <span className="text-[#667085]">Allocated Seat</span>
+                <span className="font-semibold text-[#101828]">Seat B-04 (Main Branch)</span>
+              </div>
+              <div className="flex justify-between">
+                <span className="text-[#667085]">Membership Status</span>
+                <StatusBadge label="Active" variant="success" dot />
+              </div>
+            </div>
+
+            <button
+              type="button"
+              onClick={() => setActiveSheet(null)}
+              className="w-full rounded-[10px] bg-[#101828] py-2.5 text-[12.5px] font-semibold text-white hover:bg-[#1D2939]"
+            >
+              Close Preview
+            </button>
+          </div>
         </ActionSheet>
       </div>
     </div>
