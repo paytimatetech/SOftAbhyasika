@@ -31,6 +31,7 @@ import { AddStudentView } from './components/admission/AddStudentView';
 import { AttendanceDashboardView } from './components/attendance/AttendanceDashboardView';
 import { FacilityManagementView } from './components/facilities/FacilityManagementView';
 import { StudentRequestsView } from './components/requests/StudentRequestsView';
+import { SeatManagementView } from './components/seats/SeatManagementView';
 import { StudentDirectoryView } from './components/students/StudentDirectoryView';
 import {
   BRANCH_OPTIONS,
@@ -48,6 +49,7 @@ import type {
   AttendanceEventAction,
   NavTabId,
   QuickActionItem,
+  SeatTileData,
   StudentRecord,
   TaskActionButton,
   UrgentTaskItem,
@@ -57,6 +59,7 @@ type ActiveSheet =
   | { type: 'quick-action'; action: QuickActionItem }
   | { type: 'task-review'; task: UrgentTaskItem; action: TaskActionButton }
   | { type: 'student-detail'; student: StudentRecord; mode: 'profile' | 'edit' | 'pass' }
+  | { type: 'seat-profile'; seat: SeatTileData }
   | { type: 'attendance-detail'; record: AttendanceActivityRecord; action: AttendanceEventAction }
   | { type: 'manual-punch' }
   | { type: 'gate-status' }
@@ -191,6 +194,10 @@ export function App() {
       setIsAddingStudent(true);
       return;
     }
+    if (action.id === 'seat-layout') {
+      setActiveNav('seats');
+      return;
+    }
     setActiveSheet({ type: 'quick-action', action });
   };
 
@@ -219,6 +226,7 @@ export function App() {
         {!isAddingStudent &&
           activeNav !== 'students' &&
           activeNav !== 'attendance' &&
+          activeNav !== 'seats' &&
           activeNav !== 'requests' &&
           activeNav !== 'facilities' && (
           <Header
@@ -327,6 +335,28 @@ export function App() {
             onEventAction={(record, action) =>
               setActiveSheet({ type: 'attendance-detail', record, action })
             }
+            onToast={showToast}
+          />
+        ) : activeNav === 'seats' ? (
+          <SeatManagementView
+            selectedBranch={selectedBranch}
+            branchOptions={BRANCH_OPTIONS}
+            onBranchChange={(branch) => {
+              setSelectedBranch(branch);
+              showToast(`Switched branch to ${branch}`);
+            }}
+            unreadNotifications={unreadNotifications}
+            notificationsOpen={activeSheet?.type === 'notifications'}
+            onNotificationClick={() => {
+              setUnreadNotifications(0);
+              setActiveSheet({ type: 'notifications' });
+            }}
+            onProfileClick={() => setActiveSheet({ type: 'settings' })}
+            onTransferSeat={(seat) => {
+              showToast(`Initiated transfer flow for ${seat.displayCode}`);
+              setActiveNav('requests');
+            }}
+            onViewProfile={(seat) => setActiveSheet({ type: 'seat-profile', seat })}
             onToast={showToast}
           />
         ) : activeNav === 'requests' ? (
@@ -952,6 +982,54 @@ export function App() {
               <StatusBadge label="Active" variant="success" dot />
             </div>
           </div>
+        </ActionSheet>
+
+        <ActionSheet
+          isOpen={activeSheet?.type === 'seat-profile'}
+          onClose={() => setActiveSheet(null)}
+          title={
+            activeSheet?.type === 'seat-profile'
+              ? activeSheet.seat.assignedStudent?.name ?? activeSheet.seat.displayCode
+              : ''
+          }
+          subtitle={
+            activeSheet?.type === 'seat-profile'
+              ? `${activeSheet.seat.assignedStudent?.studentId ?? ''} • ${activeSheet.seat.displayCode}`
+              : ''
+          }
+        >
+          {activeSheet?.type === 'seat-profile' && activeSheet.seat.assignedStudent && (
+            <div className="space-y-3 text-[12.5px]">
+              <div className="space-y-2 rounded-[12px] border border-[#EAECF0] bg-[#F7F8FA] p-3">
+                <div className="flex justify-between">
+                  <span className="text-[#667085]">Zone</span>
+                  <span className="font-semibold text-[#101828]">
+                    {activeSheet.seat.zoneLabel}
+                  </span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-[#667085]">Membership</span>
+                  <span className="font-semibold text-[#101828]">
+                    {activeSheet.seat.assignedStudent.membership}
+                  </span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-[#667085]">Contact</span>
+                  <span className="font-semibold tabular-nums text-[#101828]">
+                    {activeSheet.seat.assignedStudent.phone}
+                  </span>
+                </div>
+              </div>
+
+              <button
+                type="button"
+                onClick={() => setActiveSheet(null)}
+                className="w-full rounded-[10px] bg-[#101828] py-2.5 text-[12.5px] font-semibold text-white hover:bg-[#1D2939]"
+              >
+                Close Profile
+              </button>
+            </div>
+          )}
         </ActionSheet>
       </div>
     </div>

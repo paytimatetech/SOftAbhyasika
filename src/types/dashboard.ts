@@ -209,6 +209,37 @@ export interface MaintenanceTicketItem {
   };
 }
 
+export type StudyHallId = 'hall-a' | 'hall-b' | 'silent-cubicles';
+export type SeatShiftId = 'morning' | 'evening' | 'night';
+export type SeatStatus = 'available' | 'occupied' | 'reserved' | 'maintenance';
+
+export interface SeatSlotAllocation {
+  assignee: string;
+  subStatus: string;
+  tone: 'active' | 'vacant' | 'reserved' | 'maintenance';
+}
+
+export interface SeatTileData {
+  id: string;
+  code: string;
+  displayCode: string;
+  shortLabel: string;
+  status: SeatStatus;
+  colSpan?: 1 | 2;
+  zoneLabel: string;
+  assignedStudent?: {
+    initials: string;
+    name: string;
+    studentId: string;
+    membership: string;
+    phone: string;
+  };
+  maintenanceNote?: string;
+  reservedNote?: string;
+  shiftSlots: Record<SeatShiftId, SeatSlotAllocation>;
+}
+
+
 
 
 
