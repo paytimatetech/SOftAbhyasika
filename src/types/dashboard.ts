@@ -1,4 +1,4 @@
-export type NavTabId = 'home' | 'students' | 'seats' | 'attendance' | 'more';
+export type NavTabId = 'home' | 'students' | 'seats' | 'attendance' | 'more' | 'requests';
 
 export type BadgeVariant = 'live' | 'success' | 'warning' | 'danger' | 'neutral' | 'blue';
 
@@ -141,5 +141,43 @@ export interface AttendanceActivityRecord {
   };
   actions: AttendanceEventAction[];
 }
+
+export type RequestStatus = 'Pending' | 'Approved' | 'Rejected';
+export type RequestCategory = 'seat-change' | 'shift-change' | 'pause-request' | 'checkout';
+export type RequestStatusTabId = 'all' | 'pending' | 'approved' | 'rejected';
+export type RequestCategoryTabId =
+  | 'all'
+  | 'seat-change'
+  | 'shift-change'
+  | 'pause-request'
+  | 'checkout';
+
+export interface StudentRequestItem {
+  id: string;
+  studentName: string;
+  initials: string;
+  studentId: string;
+  status: RequestStatus;
+  category: RequestCategory;
+  categoryLabel: string;
+  shiftDetail: string;
+  requestedAt: string;
+  seatComparison?: {
+    currentSeat: string;
+    currentZone: string;
+    targetSeat: string;
+    targetZone: string;
+  };
+  currentAllocation?: string;
+  requestedModification?: string;
+  description?: string;
+  availabilityMessage?: {
+    headline: string;
+    subline: string;
+  };
+  resolutionNote?: string;
+  primaryApproveLabel?: string;
+}
+
 
 

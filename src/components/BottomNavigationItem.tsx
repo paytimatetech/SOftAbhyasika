@@ -1,4 +1,11 @@
-import { ClipboardCheck, LayoutDashboard, LayoutGrid, Menu, Users } from 'lucide-react';
+import {
+  ClipboardCheck,
+  Inbox,
+  LayoutDashboard,
+  LayoutGrid,
+  Menu,
+  Users,
+} from 'lucide-react';
 import type { NavTabId } from '../types/dashboard';
 
 export interface BottomNavConfig {
@@ -20,6 +27,7 @@ const NAV_ICONS: Record<NavTabId, typeof LayoutDashboard> = {
   seats: LayoutGrid,
   attendance: ClipboardCheck,
   more: Menu,
+  requests: Inbox,
 };
 
 interface BottomNavigationItemProps {

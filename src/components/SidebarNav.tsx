@@ -1,13 +1,29 @@
-import { ClipboardCheck, LayoutDashboard, LayoutGrid, Menu, Users } from 'lucide-react';
+import {
+  ClipboardCheck,
+  Inbox,
+  LayoutDashboard,
+  LayoutGrid,
+  Menu,
+  Users,
+} from 'lucide-react';
 import type { NavTabId, StaffProfile } from '../types/dashboard';
-import { BOTTOM_NAV_ITEMS } from './BottomNavigationItem';
 import { StatusBadge } from './StatusBadge';
+
+const SIDEBAR_ITEMS: { id: NavTabId; label: string }[] = [
+  { id: 'home', label: 'Home' },
+  { id: 'students', label: 'Students' },
+  { id: 'seats', label: 'Seats' },
+  { id: 'attendance', label: 'Attendance' },
+  { id: 'requests', label: 'Student Requests' },
+  { id: 'more', label: 'More' },
+];
 
 const NAV_ICONS: Record<NavTabId, typeof LayoutDashboard> = {
   home: LayoutDashboard,
   students: Users,
   seats: LayoutGrid,
   attendance: ClipboardCheck,
+  requests: Inbox,
   more: Menu,
 };
 
@@ -58,7 +74,7 @@ export function SidebarNav({
         </div>
 
         <nav className="mt-5 space-y-1">
-          {BOTTOM_NAV_ITEMS.map((item) => {
+          {SIDEBAR_ITEMS.map((item) => {
             const Icon = NAV_ICONS[item.id];
             const isActive = activeNav === item.id;
 

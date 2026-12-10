@@ -4,6 +4,7 @@ import {
   CheckCircle2,
   ChevronRight,
   Clock,
+  Inbox,
   QrCode,
   Receipt,
   ShieldCheck,
@@ -23,6 +24,7 @@ import { StatusBadge } from './components/StatusBadge';
 import { TaskCard } from './components/TaskCard';
 import { AddStudentView } from './components/admission/AddStudentView';
 import { AttendanceDashboardView } from './components/attendance/AttendanceDashboardView';
+import { StudentRequestsView } from './components/requests/StudentRequestsView';
 import { StudentDirectoryView } from './components/students/StudentDirectoryView';
 import {
   BRANCH_OPTIONS,
@@ -208,7 +210,10 @@ export function App() {
           isAddingStudent ? '' : 'pb-[92px] md:pb-10'
         }`}
       >
-        {!isAddingStudent && activeNav !== 'students' && activeNav !== 'attendance' && (
+        {!isAddingStudent &&
+          activeNav !== 'students' &&
+          activeNav !== 'attendance' &&
+          activeNav !== 'requests' && (
           <Header
             selectedBranch={selectedBranch}
             selectedShift={selectedShift}
@@ -317,6 +322,18 @@ export function App() {
             }
             onToast={showToast}
           />
+        ) : activeNav === 'requests' ? (
+          <StudentRequestsView
+            unreadNotifications={unreadNotifications}
+            notificationsOpen={activeSheet?.type === 'notifications'}
+            onNotificationClick={() => {
+              setUnreadNotifications(0);
+              setActiveSheet({ type: 'notifications' });
+            }}
+            onProfileClick={() => setActiveSheet({ type: 'settings' })}
+            onOpenFacilities={() => showToast('Facility Management coming in next module commit')}
+            onToast={showToast}
+          />
         ) : activeNav === 'home' ? (
           <main className="mx-auto w-full max-w-[1440px] space-y-6 px-4 pt-4 md:px-6 md:pt-5 lg:px-8">
             <div className="grid grid-cols-1 gap-4 lg:grid-cols-12 lg:items-stretch">
@@ -370,7 +387,7 @@ export function App() {
 
                     <button
                       type="button"
-                      onClick={() => setActiveSheet({ type: 'all-tasks' })}
+                      onClick={() => setActiveNav('requests')}
                       className="inline-flex items-center gap-1 text-[13px] font-semibold text-[#2684E8] hover:text-[#175CD3]"
                     >
                       <span>View All (5)</span>
@@ -444,9 +461,30 @@ export function App() {
                 {activeNav} Section
               </h3>
               <p className="mt-1 text-[12.5px] leading-[18px] text-[#667085]">
-                Currently previewing the standalone Main Staff Dashboard module for{' '}
+                Currently previewing {activeNav} for{' '}
                 <span className="font-semibold text-[#101828]">{selectedBranch}</span>.
               </p>
+
+              {activeNav === 'more' && (
+                <button
+                  type="button"
+                  onClick={() => setActiveNav('requests')}
+                  className="mt-3 flex w-full items-center justify-between rounded-[12px] border border-[#EAECF0] bg-[#F7F8FA] p-3 text-left hover:border-[#2684E8]"
+                >
+                  <div className="flex items-center gap-3">
+                    <span className="flex h-9 w-9 items-center justify-center rounded-[10px] bg-[#EFF8FF] text-[#2684E8]">
+                      <Inbox className="h-4 w-4" strokeWidth={1.85} />
+                    </span>
+                    <div>
+                      <p className="text-[13px] font-semibold text-[#101828]">Student Requests</p>
+                      <p className="text-[11px] text-[#667085]">
+                        Seat swaps, shift changes &amp; pauses
+                      </p>
+                    </div>
+                  </div>
+                  <ChevronRight className="h-4 w-4 text-[#667085]" />
+                </button>
+              )}
 
               <button
                 type="button"
@@ -477,7 +515,7 @@ export function App() {
               <BottomNavigationItem
                 key={item.id}
                 item={item}
-                isActive={activeNav === item.id}
+                isActive={activeNav === item.id || (activeNav === 'requests' && item.id === 'more')}
                 onSelect={handleSelectNav}
               />
             ))}

@@ -1,0 +1,107 @@
+import type {
+  RequestCategoryTabId,
+  RequestStatusTabId,
+  StudentRequestItem,
+} from '../types/dashboard';
+
+export const REQUEST_STATUS_TABS: { id: RequestStatusTabId; label: string; count: number }[] = [
+  { id: 'all', label: 'All', count: 11 },
+  { id: 'pending', label: 'Pending', count: 6 },
+  { id: 'approved', label: 'Approved', count: 4 },
+  { id: 'rejected', label: 'Rejected', count: 1 },
+];
+
+export const REQUEST_CATEGORY_FILTERS: { id: RequestCategoryTabId; label: string }[] = [
+  { id: 'all', label: 'ALL CATEGORIES' },
+  { id: 'seat-change', label: 'SEAT CHANGE (3)' },
+  { id: 'shift-change', label: 'SHIFT CHANGE' },
+  { id: 'pause-request', label: 'PAUSE REQUESTS' },
+  { id: 'checkout', label: 'CHECKOUT' },
+];
+
+export const INITIAL_STUDENT_REQUESTS: StudentRequestItem[] = [
+  {
+    id: 'req-1024',
+    studentName: 'Aarav Patel',
+    initials: 'AP',
+    studentId: 'STU-1024',
+    status: 'Pending',
+    category: 'seat-change',
+    categoryLabel: 'Seat Change Request',
+    shiftDetail: 'Morning Shift: 06:00 – 14:00',
+    requestedAt: 'Today, 10:15 AM (2h ago)',
+    seatComparison: {
+      currentSeat: 'Desk A-12',
+      currentZone: 'General Reading Hall',
+      targetSeat: 'Desk B-08',
+      targetZone: 'Quiet Zone • Power Outlet',
+    },
+    description:
+      'Current desk A-12 socket has intermittent voltage issues, requires silent corner for UPSC preparation.',
+    availabilityMessage: {
+      headline: 'Seat B-08 is VACANT in Morning Slot.',
+      subline: 'Ready for immediate swap.',
+    },
+    primaryApproveLabel: 'Approve Seat Change',
+  },
+  {
+    id: 'req-1072',
+    studentName: 'Meera Kulkarni',
+    initials: 'MK',
+    studentId: 'STU-1072',
+    status: 'Pending',
+    category: 'shift-change',
+    categoryLabel: 'Shift Change Request',
+    shiftDetail: 'Current: Morning (06:00 – 14:00)',
+    requestedAt: 'Today, 09:30 AM (3h ago)',
+    currentAllocation: 'Desk C-04 • Morning Slot',
+    requestedModification: 'Evening Shift (14:00 – 22:00) • Same Desk C-04',
+    description: 'College lab timings updated for semester practicals starting next Monday.',
+    availabilityMessage: {
+      headline: 'Desk C-04 is available in Evening Slot.',
+      subline: 'No overlapping seat conflict.',
+    },
+  },
+  {
+    id: 'req-0995',
+    studentName: 'Siddharth Nair',
+    initials: 'SN',
+    studentId: 'STU-0995',
+    status: 'Pending',
+    category: 'pause-request',
+    categoryLabel: 'Membership Pause Request',
+    shiftDetail: 'Full Day Pass: 07:00 – 22:00',
+    requestedAt: 'Yesterday, 06:40 PM',
+    currentAllocation: 'Desk C-05 • Silent Zone',
+    requestedModification: '14-Day Freeze (01 Nov – 14 Nov 2026)',
+    description: 'Travelling out of Pune for university semester exams; desk held in pool.',
+  },
+  {
+    id: 'req-0840',
+    studentName: 'Priya Verma',
+    initials: 'PV',
+    studentId: 'STU-0840',
+    status: 'Approved',
+    category: 'checkout',
+    categoryLabel: 'Checkout Clearance',
+    shiftDetail: 'Evening Shift: 14:00 – 22:00',
+    requestedAt: 'Yesterday, 03:20 PM',
+    currentAllocation: 'Desk D-09 • Locker L-14',
+    requestedModification: 'Final Exit & Security Deposit Refund (₹1,000)',
+    resolutionNote: 'Key & access card returned • Cleared by Rahul S.',
+  },
+  {
+    id: 'req-1118',
+    studentName: 'Kabir Mehta',
+    initials: 'KM',
+    studentId: 'STU-1118',
+    status: 'Rejected',
+    category: 'seat-change',
+    categoryLabel: 'Seat Change Request',
+    shiftDetail: 'Morning Shift: 06:00 – 14:00',
+    requestedAt: '23 Oct, 11:10 AM',
+    currentAllocation: 'Desk A-04 • General Hall',
+    requestedModification: 'Desk A-01 (Corner Window)',
+    resolutionNote: 'Declined: Desk A-01 reserved for Full-Day AC Cabin Pass.',
+  },
+];
