@@ -1,0 +1,148 @@
+import type { StudentRecord, StudentStatusTabId } from '../types/dashboard';
+
+export const STUDENT_STATUS_TABS: { id: StudentStatusTabId; label: string; count: number }[] = [
+  { id: 'all', label: 'All', count: 128 },
+  { id: 'active', label: 'Active', count: 94 },
+  { id: 'enquiry', label: 'Enquiry', count: 12 },
+  { id: 'paused', label: 'Paused', count: 6 },
+];
+
+export const INITIAL_STUDENT_RECORDS: StudentRecord[] = [
+  {
+    id: 'stu-1024',
+    name: 'Aarav Patel',
+    initials: 'AP',
+    studentId: 'STU-1024',
+    phone: '+91 98201 ••••••',
+    status: 'Active',
+    branch: 'Main Branch',
+    shiftTag: 'Morning Shift',
+    seatAssignment: {
+      label: 'Seat Assignment',
+      seatValue: 'Seat A-12',
+      locationDetail: 'Ground Floor • Hall A',
+    },
+    shiftWindow: {
+      shiftName: 'Morning Shift',
+      hours: '06:00 AM – 12:00 PM',
+    },
+    membershipPlan: 'Reserved Desk Monthly AC',
+    validity: {
+      label: 'Plan Validity',
+      primary: 'Valid till 15 Nov 2026',
+      secondary: '22 days left',
+    },
+    fees: {
+      label: 'Outstanding Fees',
+      badgeText: '₹0 Paid',
+      tone: 'paid',
+    },
+    primaryActionLabel: 'View Profile',
+    secondaryActionType: 'profile-with-icons',
+  },
+  {
+    id: 'stu-1089',
+    name: 'Priya Sharma',
+    initials: 'PS',
+    studentId: 'STU-1089',
+    phone: '+91 94220 ••••••',
+    status: 'Active',
+    branch: 'Main Branch',
+    shiftTag: 'Morning Shift',
+    seatAssignment: {
+      label: 'Seat Assignment',
+      seatValue: 'Seat B-04',
+      locationDetail: 'First Floor • Quiet Hall',
+    },
+    shiftWindow: {
+      shiftName: 'Full Day Shift',
+      hours: '07:00 AM – 10:00 PM',
+    },
+    membershipPlan: 'Dedicated Hall Pass',
+    validity: {
+      label: 'Plan Validity',
+      primary: 'Valid till 28 Oct 2026',
+      secondary: 'Due in 4 days',
+      isWarning: true,
+    },
+    fees: {
+      label: 'Outstanding Fees',
+      badgeText: '₹1,800 Overdue',
+      tone: 'overdue',
+    },
+    primaryActionLabel: 'Collect ₹1,800',
+    secondaryActionType: 'profile-button',
+  },
+  {
+    id: 'stu-0942',
+    name: 'Rohan Deshmukh',
+    initials: 'RD',
+    studentId: 'STU-0942',
+    phone: '+91 98112 ••••••',
+    status: 'Paused',
+    branch: 'Main Branch',
+    shiftTag: 'Evening Shift',
+    seatAssignment: {
+      label: 'Seat Assignment',
+      seatValue: 'Unassigned',
+      locationDetail: 'Desk held in pool',
+    },
+    shiftWindow: {
+      shiftName: 'Evening Shift',
+      hours: '02:00 PM – 08:00 PM',
+    },
+    membershipPlan: 'Standard Reading Desk',
+    validity: {
+      label: 'Expected Return',
+      primary: 'Resumes 01 Nov 2026',
+    },
+    fees: {
+      label: 'Outstanding Fees',
+      badgeText: '₹0 Balance Clear',
+      tone: 'clear',
+    },
+    primaryActionLabel: 'Reactivate & Assign',
+    secondaryActionType: 'profile-button',
+  },
+  {
+    id: 'enq-ananya',
+    name: 'Ananya Joshi',
+    initials: 'AJ',
+    phone: '+91 91766 ••••••',
+    status: 'Enquiry',
+    branch: 'Main Branch',
+    shiftTag: 'Morning Shift',
+    interestedPlan: 'Morning Shift • AC Cabin Desk',
+    enquiryNote:
+      'Needs 1-day demo slot for UPSC Prelims study hours. Requested quiet corner booth.',
+    primaryActionLabel: 'Convert to Admission',
+    secondaryActionType: 'call-icon',
+  },
+  {
+    id: 'stu-0881',
+    name: 'Vikram Shinde',
+    initials: 'VS',
+    studentId: 'STU-0881',
+    phone: '+91 98145 ••••••',
+    status: 'Expired',
+    branch: 'Main Branch',
+    shiftTag: 'Morning Shift',
+    seatAssignment: {
+      label: 'Last Allocated Desk',
+      seatValue: 'Seat C-19 (Released)',
+      locationDetail: 'Pool released on expiry',
+    },
+    validity: {
+      label: 'Validity Terminated',
+      primary: 'Expired 18 Oct 2026',
+      isWarning: true,
+    },
+    fees: {
+      label: 'Locker / Book Dues',
+      badgeText: '₹2,400 Pending',
+      tone: 'pending',
+    },
+    primaryActionLabel: 'Renew Pass',
+    secondaryActionType: 'profile-button',
+  },
+];

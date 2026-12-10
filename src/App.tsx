@@ -21,6 +21,7 @@ import { SidebarNav } from './components/SidebarNav';
 import { StatisticsCard } from './components/StatisticsCard';
 import { StatusBadge } from './components/StatusBadge';
 import { TaskCard } from './components/TaskCard';
+import { StudentDirectoryView } from './components/students/StudentDirectoryView';
 import {
   BRANCH_OPTIONS,
   CONNECTIVITY_STATUS,
@@ -35,6 +36,7 @@ import type {
   ActivityFeedItem,
   NavTabId,
   QuickActionItem,
+  StudentRecord,
   TaskActionButton,
   UrgentTaskItem,
 } from './types/dashboard';
@@ -42,6 +44,7 @@ import type {
 type ActiveSheet =
   | { type: 'quick-action'; action: QuickActionItem }
   | { type: 'task-review'; task: UrgentTaskItem; action: TaskActionButton }
+  | { type: 'student-detail'; student: StudentRecord; mode: 'profile' | 'edit' | 'pass' }
   | { type: 'notifications' }
   | { type: 'settings' }
   | { type: 'all-tasks' }
@@ -183,29 +186,76 @@ export function App() {
       />
 
       <div className="relative min-h-screen min-w-0 flex-1 bg-[#F7F8FA] pb-[92px] md:pb-10">
-        <Header
-          selectedBranch={selectedBranch}
-          selectedShift={selectedShift}
-          branchOptions={BRANCH_OPTIONS}
-          shiftOptions={SHIFT_OPTIONS}
-          onBranchChange={(branch) => {
-            setSelectedBranch(branch);
-            showToast(`Switched branch to ${branch}`);
-          }}
-          onShiftChange={(shift) => {
-            setSelectedShift(shift);
-            showToast(`Viewing ${shift}`);
-          }}
-          unreadNotifications={unreadNotifications}
-          notificationsOpen={activeSheet?.type === 'notifications'}
-          onNotificationClick={() => {
-            setUnreadNotifications(0);
-            setActiveSheet({ type: 'notifications' });
-          }}
-          onSettingsClick={() => setActiveSheet({ type: 'settings' })}
-        />
+        {activeNav !== 'students' && (
+          <Header
+            selectedBranch={selectedBranch}
+            selectedShift={selectedShift}
+            branchOptions={BRANCH_OPTIONS}
+            shiftOptions={SHIFT_OPTIONS}
+            onBranchChange={(branch) => {
+              setSelectedBranch(branch);
+              showToast(`Switched branch to ${branch}`);
+            }}
+            onShiftChange={(shift) => {
+              setSelectedShift(shift);
+              showToast(`Viewing ${shift}`);
+            }}
+            unreadNotifications={unreadNotifications}
+            notificationsOpen={activeSheet?.type === 'notifications'}
+            onNotificationClick={() => {
+              setUnreadNotifications(0);
+              setActiveSheet({ type: 'notifications' });
+            }}
+            onSettingsClick={() => setActiveSheet({ type: 'settings' })}
+          />
+        )}
 
-        {activeNav === 'home' ? (
+        {activeNav === 'students' ? (
+          <StudentDirectoryView
+            unreadNotifications={unreadNotifications}
+            notificationsOpen={activeSheet?.type === 'notifications'}
+            onNotificationClick={() => {
+              setUnreadNotifications(0);
+              setActiveSheet({ type: 'notifications' });
+            }}
+            onSettingsClick={() => setActiveSheet({ type: 'settings' })}
+            onProfileIconClick={() => setActiveSheet({ type: 'settings' })}
+            onAddStudentClick={() =>
+              setActiveSheet({ type: 'quick-action', action: QUICK_ACTIONS[1] })
+            }
+            onToast={showToast}
+            onStudentPrimaryAction={(student) => {
+              if (student.fees?.tone === 'overdue') {
+                setExtraCollections((c) => c + 1800);
+                setExtraTransactions((t) => t + 1);
+                prependActivity({
+                  actorName: student.name,
+                  description: 'Monthly fee collected (₹1,800)',
+                  meta: `${student.studentId ?? 'Student'} • Desk Collection`,
+                  type: 'payment',
+                });
+                showToast(`Collected ₹1,800 from ${student.name}`);
+                return;
+              }
+              if (student.primaryActionLabel === 'View Profile') {
+                setActiveSheet({ type: 'student-detail', student, mode: 'profile' });
+                return;
+              }
+              showToast(`${student.primaryActionLabel}: ${student.name}`);
+            }}
+            onStudentSecondaryAction={(student, kind) => {
+              if (kind === 'call') {
+                showToast(`Calling ${student.name} (${student.phone})`);
+                return;
+              }
+              if (kind === 'menu') {
+                setActiveSheet({ type: 'student-detail', student, mode: 'profile' });
+                return;
+              }
+              setActiveSheet({ type: 'student-detail', student, mode: kind });
+            }}
+          />
+        ) : activeNav === 'home' ? (
           <main className="mx-auto w-full max-w-[1440px] space-y-6 px-4 pt-4 md:px-6 md:pt-5 lg:px-8">
             <div className="grid grid-cols-1 gap-4 lg:grid-cols-12 lg:items-stretch">
               <div className="lg:col-span-5 xl:col-span-4">
@@ -587,6 +637,52 @@ export function App() {
               </div>
             ))}
           </div>
+        </ActionSheet>
+
+        <ActionSheet
+          isOpen={activeSheet?.type === 'student-detail'}
+          onClose={() => setActiveSheet(null)}
+          title={
+            activeSheet?.type === 'student-detail'
+              ? activeSheet.mode === 'edit'
+                ? `Edit ${activeSheet.student.name}`
+                : activeSheet.mode === 'pass'
+                  ? `Desk Pass • ${activeSheet.student.studentId ?? 'Member'}`
+                  : activeSheet.student.name
+              : ''
+          }
+          subtitle={
+            activeSheet?.type === 'student-detail'
+              ? `${activeSheet.student.studentId ?? 'Enquiry'} • ${activeSheet.student.phone}`
+              : ''
+          }
+        >
+          {activeSheet?.type === 'student-detail' && (
+            <div className="space-y-3 text-[12px]">
+              <div className="space-y-1.5 rounded-[12px] border border-[#EAECF0] bg-[#F7F8FA] p-3">
+                <div className="flex justify-between">
+                  <span className="text-[#667085]">Status</span>
+                  <span className="font-semibold text-[#101828]">{activeSheet.student.status}</span>
+                </div>
+                {activeSheet.student.seatAssignment && (
+                  <div className="flex justify-between">
+                    <span className="text-[#667085]">Seat</span>
+                    <span className="font-semibold text-[#101828]">
+                      {activeSheet.student.seatAssignment.seatValue}
+                    </span>
+                  </div>
+                )}
+              </div>
+
+              <button
+                type="button"
+                onClick={() => setActiveSheet(null)}
+                className="w-full rounded-[10px] bg-[#101828] py-2.5 text-[12.5px] font-semibold text-white hover:bg-[#1D2939]"
+              >
+                Done
+              </button>
+            </div>
+          )}
         </ActionSheet>
       </div>
     </div>
