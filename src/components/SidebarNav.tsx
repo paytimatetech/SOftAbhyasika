@@ -1,6 +1,7 @@
 import {
   ClipboardCheck,
   Inbox,
+  IndianRupee,
   LayoutDashboard,
   LayoutGrid,
   Menu,
@@ -15,6 +16,7 @@ const SIDEBAR_ITEMS: { id: NavTabId; label: string }[] = [
   { id: 'students', label: 'Students' },
   { id: 'seats', label: 'Seats' },
   { id: 'attendance', label: 'Attendance' },
+  { id: 'fees', label: 'Fees & Dues' },
   { id: 'requests', label: 'Student Requests' },
   { id: 'facilities', label: 'Facilities' },
   { id: 'more', label: 'More' },
@@ -25,6 +27,7 @@ const NAV_ICONS: Record<NavTabId, typeof LayoutDashboard> = {
   students: Users,
   seats: LayoutGrid,
   attendance: ClipboardCheck,
+  fees: IndianRupee,
   requests: Inbox,
   facilities: Wrench,
   more: Menu,

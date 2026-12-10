@@ -5,6 +5,7 @@ import {
   ChevronRight,
   Clock,
   Inbox,
+  IndianRupee,
   QrCode,
   Receipt,
   ShieldCheck,
@@ -18,6 +19,7 @@ import {
   BOTTOM_NAV_ITEMS,
   BottomNavigationItem,
   FACILITY_BOTTOM_NAV_ITEMS,
+  FEES_BOTTOM_NAV_ITEMS,
 } from './components/BottomNavigationItem';
 import { ConnectivityCard } from './components/ConnectivityCard';
 import { Header } from './components/Header';
@@ -30,6 +32,7 @@ import { TaskCard } from './components/TaskCard';
 import { AddStudentView } from './components/admission/AddStudentView';
 import { AttendanceDashboardView } from './components/attendance/AttendanceDashboardView';
 import { FacilityManagementView } from './components/facilities/FacilityManagementView';
+import { FeesDashboardView } from './components/fees/FeesDashboardView';
 import { StudentRequestsView } from './components/requests/StudentRequestsView';
 import { SeatManagementView } from './components/seats/SeatManagementView';
 import { StudentDirectoryView } from './components/students/StudentDirectoryView';
@@ -198,6 +201,10 @@ export function App() {
       setActiveNav('seats');
       return;
     }
+    if (action.id === 'collect-fee') {
+      setActiveNav('fees');
+      return;
+    }
     setActiveSheet({ type: 'quick-action', action });
   };
 
@@ -228,7 +235,8 @@ export function App() {
           activeNav !== 'attendance' &&
           activeNav !== 'seats' &&
           activeNav !== 'requests' &&
-          activeNav !== 'facilities' && (
+          activeNav !== 'facilities' &&
+          activeNav !== 'fees' && (
           <Header
             selectedBranch={selectedBranch}
             selectedShift={selectedShift}
@@ -383,6 +391,27 @@ export function App() {
             onOpenRequests={() => setActiveNav('requests')}
             onToast={showToast}
           />
+        ) : activeNav === 'fees' ? (
+          <FeesDashboardView
+            unreadNotifications={unreadNotifications}
+            notificationsOpen={activeSheet?.type === 'notifications'}
+            onNotificationClick={() => {
+              setUnreadNotifications(0);
+              setActiveSheet({ type: 'notifications' });
+            }}
+            onProfileClick={() => setActiveSheet({ type: 'settings' })}
+            onPaymentRecorded={(studentName, amount, method) => {
+              setExtraCollections((c) => c + amount);
+              setExtraTransactions((t) => t + 1);
+              prependActivity({
+                actorName: studentName,
+                description: `Fee collected (₹${amount.toLocaleString('en-IN')})`,
+                meta: `Main Desk Terminal • ${method}`,
+                type: 'payment',
+              });
+            }}
+            onToast={showToast}
+          />
         ) : activeNav === 'home' ? (
           <main className="mx-auto w-full max-w-[1440px] space-y-6 px-4 pt-4 md:px-6 md:pt-5 lg:px-8">
             <div className="grid grid-cols-1 gap-4 lg:grid-cols-12 lg:items-stretch">
@@ -518,6 +547,25 @@ export function App() {
                 <div className="mt-3 space-y-2.5">
                   <button
                     type="button"
+                    onClick={() => setActiveNav('fees')}
+                    className="flex w-full items-center justify-between rounded-[12px] border border-[#EAECF0] bg-[#F7F8FA] p-3 text-left hover:border-[#2684E8]"
+                  >
+                    <div className="flex items-center gap-3">
+                      <span className="flex h-9 w-9 items-center justify-center rounded-[10px] bg-[#EAF5EF] text-[#12B76A]">
+                        <IndianRupee className="h-4 w-4" strokeWidth={1.85} />
+                      </span>
+                      <div>
+                        <p className="text-[13px] font-semibold text-[#101828]">Fees &amp; Dues</p>
+                        <p className="text-[11px] text-[#667085]">
+                          Collect fees, invoices &amp; overdue reminders
+                        </p>
+                      </div>
+                    </div>
+                    <ChevronRight className="h-4 w-4 text-[#667085]" />
+                  </button>
+
+                  <button
+                    type="button"
                     onClick={() => setActiveNav('requests')}
                     className="flex w-full items-center justify-between rounded-[12px] border border-[#EAECF0] bg-[#F7F8FA] p-3 text-left hover:border-[#2684E8]"
                   >
@@ -583,7 +631,12 @@ export function App() {
             aria-label="Primary Navigation"
             className="fixed bottom-0 left-0 right-0 z-30 flex w-full items-center gap-1.5 border-t border-[#EAECF0] bg-white/95 px-2.5 pb-[max(0.5rem,env(safe-area-inset-bottom))] pt-2 backdrop-blur-md shadow-[0_-4px_16px_rgba(16,24,40,0.06)] md:hidden"
           >
-            {(activeNav === 'facilities' ? FACILITY_BOTTOM_NAV_ITEMS : BOTTOM_NAV_ITEMS).map(
+            {(activeNav === 'facilities'
+              ? FACILITY_BOTTOM_NAV_ITEMS
+              : activeNav === 'fees'
+                ? FEES_BOTTOM_NAV_ITEMS
+                : BOTTOM_NAV_ITEMS
+            ).map(
               (item) => (
                 <BottomNavigationItem
                   key={item.id}

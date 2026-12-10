@@ -5,7 +5,8 @@ export type NavTabId =
   | 'attendance'
   | 'more'
   | 'requests'
-  | 'facilities';
+  | 'facilities'
+  | 'fees';
 
 export type BadgeVariant = 'live' | 'success' | 'warning' | 'danger' | 'neutral' | 'blue';
 
@@ -238,6 +239,32 @@ export interface SeatTileData {
   reservedNote?: string;
   shiftSlots: Record<SeatShiftId, SeatSlotAllocation>;
 }
+
+export type PaymentStatus = 'partial' | 'overdue' | 'pending' | 'paid';
+export type PaymentFilterTabId = 'all' | 'pending' | 'partial' | 'overdue' | 'paid';
+
+export interface StudentPaymentRecord {
+  id: string;
+  name: string;
+  initials: string;
+  studentId: string;
+  status: PaymentStatus;
+  statusLabel: string;
+  seat: string;
+  shift: string;
+  invoiceNumber: string;
+  invoiceDate: string;
+  dueDateLabel: string;
+  dueDateTitle: string;
+  receiptNumber?: string;
+  invoiceAmount: number;
+  receivedAmount: number;
+  balanceAmount: number;
+  balanceLabel: string;
+  secondaryAction: 'whatsapp' | 'urgent-ping' | 'share-link' | 'ledger';
+  hasReceiptIcon?: boolean;
+}
+
 
 
 

@@ -1,6 +1,7 @@
 import {
   ClipboardCheck,
   Inbox,
+  IndianRupee,
   LayoutDashboard,
   LayoutGrid,
   Menu,
@@ -30,6 +31,14 @@ export const FACILITY_BOTTOM_NAV_ITEMS: BottomNavConfig[] = [
   { id: 'facilities', label: 'Facilities' },
 ];
 
+export const FEES_BOTTOM_NAV_ITEMS: BottomNavConfig[] = [
+  { id: 'home', label: 'Home' },
+  { id: 'students', label: 'Students' },
+  { id: 'seats', label: 'Seats' },
+  { id: 'attendance', label: 'Attendance' },
+  { id: 'fees', label: 'Fees' },
+];
+
 const NAV_ICONS: Record<NavTabId, typeof LayoutDashboard> = {
   home: LayoutDashboard,
   students: Users,
@@ -38,6 +47,7 @@ const NAV_ICONS: Record<NavTabId, typeof LayoutDashboard> = {
   more: Menu,
   requests: Inbox,
   facilities: Wrench,
+  fees: IndianRupee,
 };
 
 interface BottomNavigationItemProps {
