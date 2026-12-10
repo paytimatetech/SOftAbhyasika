@@ -22,6 +22,7 @@ import { StatisticsCard } from './components/StatisticsCard';
 import { StatusBadge } from './components/StatusBadge';
 import { TaskCard } from './components/TaskCard';
 import { AddStudentView } from './components/admission/AddStudentView';
+import { AttendanceDashboardView } from './components/attendance/AttendanceDashboardView';
 import { StudentDirectoryView } from './components/students/StudentDirectoryView';
 import {
   BRANCH_OPTIONS,
@@ -35,6 +36,8 @@ import {
 } from './data/mockDashboard';
 import type {
   ActivityFeedItem,
+  AttendanceActivityRecord,
+  AttendanceEventAction,
   NavTabId,
   QuickActionItem,
   StudentRecord,
@@ -46,6 +49,9 @@ type ActiveSheet =
   | { type: 'quick-action'; action: QuickActionItem }
   | { type: 'task-review'; task: UrgentTaskItem; action: TaskActionButton }
   | { type: 'student-detail'; student: StudentRecord; mode: 'profile' | 'edit' | 'pass' }
+  | { type: 'attendance-detail'; record: AttendanceActivityRecord; action: AttendanceEventAction }
+  | { type: 'manual-punch' }
+  | { type: 'gate-status' }
   | { type: 'duplicate-profile' }
   | { type: 'notifications' }
   | { type: 'settings' }
@@ -202,7 +208,7 @@ export function App() {
           isAddingStudent ? '' : 'pb-[92px] md:pb-10'
         }`}
       >
-        {!isAddingStudent && activeNav !== 'students' && (
+        {!isAddingStudent && activeNav !== 'students' && activeNav !== 'attendance' && (
           <Header
             selectedBranch={selectedBranch}
             selectedShift={selectedShift}
@@ -285,6 +291,31 @@ export function App() {
               }
               setActiveSheet({ type: 'student-detail', student, mode: kind });
             }}
+          />
+        ) : activeNav === 'attendance' ? (
+          <AttendanceDashboardView
+            selectedBranch={selectedBranch}
+            branchOptions={BRANCH_OPTIONS}
+            onBranchChange={(branch) => {
+              setSelectedBranch(branch);
+              showToast(`Switched branch to ${branch}`);
+            }}
+            unreadNotifications={unreadNotifications}
+            notificationsOpen={activeSheet?.type === 'notifications'}
+            onNotificationClick={() => {
+              setUnreadNotifications(0);
+              setActiveSheet({ type: 'notifications' });
+            }}
+            onProfileClick={() => setActiveSheet({ type: 'settings' })}
+            onScanQrClick={() =>
+              setActiveSheet({ type: 'quick-action', action: QUICK_ACTIONS[0] })
+            }
+            onManualPunchClick={() => setActiveSheet({ type: 'manual-punch' })}
+            onGateStatusClick={() => setActiveSheet({ type: 'gate-status' })}
+            onEventAction={(record, action) =>
+              setActiveSheet({ type: 'attendance-detail', record, action })
+            }
+            onToast={showToast}
           />
         ) : activeNav === 'home' ? (
           <main className="mx-auto w-full max-w-[1440px] space-y-6 px-4 pt-4 md:px-6 md:pt-5 lg:px-8">
@@ -747,6 +778,97 @@ export function App() {
             >
               Close Preview
             </button>
+          </div>
+        </ActionSheet>
+
+        <ActionSheet
+          isOpen={activeSheet?.type === 'attendance-detail'}
+          onClose={() => setActiveSheet(null)}
+          title={
+            activeSheet?.type === 'attendance-detail'
+              ? `${activeSheet.action.label} • ${activeSheet.record.name}`
+              : ''
+          }
+          subtitle={
+            activeSheet?.type === 'attendance-detail'
+              ? `${activeSheet.record.studentId} • Seat ${activeSheet.record.seat}`
+              : ''
+          }
+        >
+          {activeSheet?.type === 'attendance-detail' && (
+            <div className="space-y-3 text-[12.5px]">
+              <div className="space-y-2 rounded-[12px] border border-[#EAECF0] bg-[#F7F8FA] p-3">
+                <div className="flex justify-between">
+                  <span className="text-[#667085]">Zone</span>
+                  <span className="font-semibold text-[#101828]">{activeSheet.record.zone}</span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-[#667085]">Timestamp</span>
+                  <span className="font-semibold tabular-nums text-[#101828]">
+                    {activeSheet.record.time}
+                  </span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-[#667085]">Entry Method</span>
+                  <span className="font-semibold text-[#101828]">
+                    {activeSheet.record.entryMethod}
+                  </span>
+                </div>
+              </div>
+
+              <button
+                type="button"
+                onClick={() => {
+                  const label = `${activeSheet.action.label} confirmed for ${activeSheet.record.name}`;
+                  setActiveSheet(null);
+                  showToast(label);
+                }}
+                className="w-full rounded-[10px] bg-[#101828] py-2.5 text-[12.5px] font-semibold text-white hover:bg-[#1D2939]"
+              >
+                Done
+              </button>
+            </div>
+          )}
+        </ActionSheet>
+
+        <ActionSheet
+          isOpen={activeSheet?.type === 'manual-punch'}
+          onClose={() => setActiveSheet(null)}
+          title="Manual Attendance Punch"
+          subtitle="Desk #1 Override • Verified by Rahul Sharma"
+        >
+          <div className="space-y-3 text-[12.5px]">
+            <div className="rounded-[12px] border border-[#FEDF89] bg-[#FFFAEB] p-3 text-[#93370D]">
+              Manual punches require Govt ID last-4 verification and are tagged for shift audit.
+            </div>
+            <button
+              type="button"
+              onClick={() => {
+                setActiveSheet(null);
+                showToast('Manual punch modal ready for student lookup');
+              }}
+              className="w-full rounded-[10px] bg-[#101828] py-2.5 text-[12.5px] font-semibold text-white hover:bg-[#1D2939]"
+            >
+              Log Manual Check-in
+            </button>
+          </div>
+        </ActionSheet>
+
+        <ActionSheet
+          isOpen={activeSheet?.type === 'gate-status'}
+          onClose={() => setActiveSheet(null)}
+          title="Gate Reader Hardware Status"
+          subtitle="2 Gates Active • Live Sync"
+        >
+          <div className="space-y-2 text-[12.5px]">
+            <div className="flex items-center justify-between rounded-[12px] border border-[#EAECF0] bg-[#F7F8FA] p-3">
+              <span className="font-medium text-[#101828]">QR Scanner #01 (Front Gate)</span>
+              <StatusBadge label="Active" variant="success" dot />
+            </div>
+            <div className="flex items-center justify-between rounded-[12px] border border-[#EAECF0] bg-[#F7F8FA] p-3">
+              <span className="font-medium text-[#101828]">Turnstile Gate #02</span>
+              <StatusBadge label="Active" variant="success" dot />
+            </div>
           </div>
         </ActionSheet>
       </div>

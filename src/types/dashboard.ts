@@ -110,3 +110,36 @@ export interface StudentRecord {
 export type StudentStatusTabId = 'all' | 'active' | 'enquiry' | 'paused';
 export type StudentSecondaryStateId = 'all-records' | 'search-empty' | 'directory-empty';
 
+export type AttendanceStatusType =
+  | 'checkin'
+  | 'override-checkin'
+  | 'checkout'
+  | 'auto-checkout';
+
+export type AttendanceFilterTabId = 'all' | 'checkin' | 'checkout';
+
+export interface AttendanceEventAction {
+  id: 'view' | 'edit' | 'audit';
+  label: string;
+  locked?: boolean;
+}
+
+export interface AttendanceActivityRecord {
+  id: string;
+  name: string;
+  initials: string;
+  studentId: string;
+  status: AttendanceStatusType;
+  seat: string;
+  zone: string;
+  time: string;
+  entryMethod: string;
+  additionalInfo?: string;
+  overrideWarning?: {
+    title: string;
+    detail: string;
+  };
+  actions: AttendanceEventAction[];
+}
+
+
