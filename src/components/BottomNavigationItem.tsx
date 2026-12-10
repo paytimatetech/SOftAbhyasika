@@ -1,0 +1,52 @@
+import { ClipboardCheck, LayoutDashboard, LayoutGrid, Menu, Users } from 'lucide-react';
+import type { NavTabId } from '../types/dashboard';
+
+export interface BottomNavConfig {
+  id: NavTabId;
+  label: string;
+}
+
+export const BOTTOM_NAV_ITEMS: BottomNavConfig[] = [
+  { id: 'home', label: 'Home' },
+  { id: 'students', label: 'Students' },
+  { id: 'seats', label: 'Seats' },
+  { id: 'attendance', label: 'Attendance' },
+  { id: 'more', label: 'More' },
+];
+
+const NAV_ICONS: Record<NavTabId, typeof LayoutDashboard> = {
+  home: LayoutDashboard,
+  students: Users,
+  seats: LayoutGrid,
+  attendance: ClipboardCheck,
+  more: Menu,
+};
+
+interface BottomNavigationItemProps {
+  item: BottomNavConfig;
+  isActive: boolean;
+  onSelect: (id: NavTabId) => void;
+}
+
+/**
+ * Reusable bottom navigation item with outline icon, crisp label, and dark navy active pill.
+ */
+export function BottomNavigationItem({ item, isActive, onSelect }: BottomNavigationItemProps) {
+  const Icon = NAV_ICONS[item.id];
+
+  return (
+    <button
+      type="button"
+      onClick={() => onSelect(item.id)}
+      aria-current={isActive ? 'page' : undefined}
+      className={`flex flex-1 flex-col items-center justify-center gap-1 rounded-[12px] px-1.5 py-2 transition-all ${
+        isActive
+          ? 'bg-[#101828] text-white shadow-[0_2px_6px_rgba(16,24,40,0.18)]'
+          : 'text-[#667085] hover:bg-[#F7F8FA] hover:text-[#101828]'
+      }`}
+    >
+      <Icon className="h-[21px] w-[21px]" strokeWidth={isActive ? 2 : 1.85} />
+      <span className="text-[11px] font-medium leading-[13px] tracking-[0.01em]">{item.label}</span>
+    </button>
+  );
+}

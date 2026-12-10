@@ -1,0 +1,596 @@
+import { useMemo, useState } from 'react';
+import {
+  Activity,
+  CheckCircle2,
+  ChevronRight,
+  Clock,
+  QrCode,
+  Receipt,
+  ShieldCheck,
+  Sparkles,
+  UserPlus,
+} from 'lucide-react';
+import { ActionSheet } from './components/ActionSheet';
+import { ActivityTimelineItem } from './components/ActivityTimelineItem';
+import { BOTTOM_NAV_ITEMS, BottomNavigationItem } from './components/BottomNavigationItem';
+import { ConnectivityCard } from './components/ConnectivityCard';
+import { Header } from './components/Header';
+import { ProfileCard } from './components/ProfileCard';
+import { QuickActionButton } from './components/QuickActionButton';
+import { SidebarNav } from './components/SidebarNav';
+import { StatisticsCard } from './components/StatisticsCard';
+import { StatusBadge } from './components/StatusBadge';
+import { TaskCard } from './components/TaskCard';
+import {
+  BRANCH_OPTIONS,
+  CONNECTIVITY_STATUS,
+  INITIAL_ACTIVITIES,
+  INITIAL_STATS,
+  INITIAL_URGENT_TASKS,
+  QUICK_ACTIONS,
+  SHIFT_OPTIONS,
+  STAFF_PROFILE,
+} from './data/mockDashboard';
+import type {
+  ActivityFeedItem,
+  NavTabId,
+  QuickActionItem,
+  TaskActionButton,
+  UrgentTaskItem,
+} from './types/dashboard';
+
+type ActiveSheet =
+  | { type: 'quick-action'; action: QuickActionItem }
+  | { type: 'task-review'; task: UrgentTaskItem; action: TaskActionButton }
+  | { type: 'notifications' }
+  | { type: 'settings' }
+  | { type: 'all-tasks' }
+  | { type: 'all-activity' }
+  | null;
+
+export function App() {
+  const [selectedBranch, setSelectedBranch] = useState(BRANCH_OPTIONS[0]);
+  const [selectedShift, setSelectedShift] = useState(SHIFT_OPTIONS[0]);
+  const [activeNav, setActiveNav] = useState<NavTabId>('home');
+  const [tasks, setTasks] = useState<UrgentTaskItem[]>(INITIAL_URGENT_TASKS);
+  const [activities, setActivities] = useState<ActivityFeedItem[]>(INITIAL_ACTIVITIES);
+  const [unreadNotifications, setUnreadNotifications] = useState(3);
+  const [activeSheet, setActiveSheet] = useState<ActiveSheet>(null);
+  const [toastMessage, setToastMessage] = useState<string | null>(null);
+
+  const [resolvedCount, setResolvedCount] = useState(0);
+  const [extraCollections, setExtraCollections] = useState(0);
+  const [extraTransactions, setExtraTransactions] = useState(0);
+
+  const stats = useMemo(() => {
+    const pendingRemaining = Math.max(0, 5 - resolvedCount);
+    const totalCollected = 8500 + extraCollections;
+    const txCount = 4 + extraTransactions;
+
+    return INITIAL_STATS.map((metric) => {
+      if (metric.id === 'pending-tasks') {
+        return {
+          ...metric,
+          primaryValue: String(pendingRemaining).padStart(2, '0'),
+          subtitle:
+            pendingRemaining === 5
+              ? '3 Seat Swaps • 2 Locker Requests'
+              : `${pendingRemaining} active queue items`,
+        };
+      }
+      if (metric.id === 'shift-collections') {
+        return {
+          ...metric,
+          primaryValue: `₹${totalCollected.toLocaleString('en-IN')}`,
+          subtitle: `${txCount} transactions • Cash & UPI`,
+        };
+      }
+      return metric;
+    });
+  }, [resolvedCount, extraCollections, extraTransactions]);
+
+  const showToast = (message: string) => {
+    setToastMessage(message);
+    window.setTimeout(() => {
+      setToastMessage((prev) => (prev === message ? null : prev));
+    }, 2800);
+  };
+
+  const prependActivity = (entry: Omit<ActivityFeedItem, 'id' | 'time'>) => {
+    const now = new Date();
+    const formattedTime = now.toLocaleTimeString('en-US', {
+      hour: '2-digit',
+      minute: '2-digit',
+      hour12: true,
+    });
+    setActivities((prev) => [
+      {
+        ...entry,
+        id: `act-${Date.now()}`,
+        time: formattedTime,
+      },
+      ...prev,
+    ]);
+  };
+
+  const handleTaskAction = (task: UrgentTaskItem, action: TaskActionButton) => {
+    if (action.id === 'review') {
+      setActiveSheet({ type: 'task-review', task, action });
+      return;
+    }
+
+    if (action.id === 'remind') {
+      showToast(`Payment reminder sent to ${task.studentName} (${task.codeOrDesk})`);
+      prependActivity({
+        actorName: task.studentName,
+        description: 'Overdue renewal reminder sent via SMS & WhatsApp',
+        meta: `${task.codeLabel ? `${task.codeLabel} ${task.codeOrDesk}` : task.codeOrDesk} • ₹2,200 due`,
+        type: 'swap',
+      });
+      return;
+    }
+
+    if (action.id === 'collect') {
+      setExtraCollections((c) => c + 2200);
+      setExtraTransactions((t) => t + 1);
+      setResolvedCount((n) => n + 1);
+      setTasks((prev) => prev.filter((item) => item.id !== task.id));
+      prependActivity({
+        actorName: task.studentName,
+        description: 'Overdue renewal fee collected (₹2,200)',
+        meta: `Desk ${task.codeOrDesk} • UPI`,
+        type: 'payment',
+      });
+      showToast(`Collected ₹2,200 from ${task.studentName}`);
+      return;
+    }
+
+    if (action.id === 'approve' || action.id === 'assign') {
+      setResolvedCount((n) => n + 1);
+      setTasks((prev) => prev.filter((item) => item.id !== task.id));
+      prependActivity({
+        actorName: task.studentName,
+        description:
+          task.category === 'locker'
+            ? 'Locker L-08 (Upper Tier) approved & assigned'
+            : 'Seat transfer D-11 → B-04 completed',
+        meta: `${task.codeOrDesk} • Approved by Rahul S.`,
+        type: task.category === 'locker' ? 'onboarding' : 'swap',
+      });
+      showToast(
+        task.category === 'locker'
+          ? `Approved Locker L-08 for ${task.studentName}`
+          : `Assigned Desk B-04 to ${task.studentName}`,
+      );
+      setActiveSheet(null);
+    }
+  };
+
+  const handleQuickAction = (action: QuickActionItem) => {
+    setActiveSheet({ type: 'quick-action', action });
+  };
+
+  const visibleActivities = activities.slice(0, 4);
+
+  return (
+    <div className="min-h-screen w-full bg-[#F7F8FA] md:flex">
+      <SidebarNav
+        activeNav={activeNav}
+        onSelect={setActiveNav}
+        selectedBranch={selectedBranch}
+        selectedShift={selectedShift}
+        profile={STAFF_PROFILE}
+      />
+
+      <div className="relative min-h-screen min-w-0 flex-1 bg-[#F7F8FA] pb-[92px] md:pb-10">
+        <Header
+          selectedBranch={selectedBranch}
+          selectedShift={selectedShift}
+          branchOptions={BRANCH_OPTIONS}
+          shiftOptions={SHIFT_OPTIONS}
+          onBranchChange={(branch) => {
+            setSelectedBranch(branch);
+            showToast(`Switched branch to ${branch}`);
+          }}
+          onShiftChange={(shift) => {
+            setSelectedShift(shift);
+            showToast(`Viewing ${shift}`);
+          }}
+          unreadNotifications={unreadNotifications}
+          notificationsOpen={activeSheet?.type === 'notifications'}
+          onNotificationClick={() => {
+            setUnreadNotifications(0);
+            setActiveSheet({ type: 'notifications' });
+          }}
+          onSettingsClick={() => setActiveSheet({ type: 'settings' })}
+        />
+
+        {activeNav === 'home' ? (
+          <main className="mx-auto w-full max-w-[1440px] space-y-6 px-4 pt-4 md:px-6 md:pt-5 lg:px-8">
+            <div className="grid grid-cols-1 gap-4 lg:grid-cols-12 lg:items-stretch">
+              <div className="lg:col-span-5 xl:col-span-4">
+                <ProfileCard profile={STAFF_PROFILE} />
+              </div>
+
+              <section
+                aria-label="Library Shift Statistics"
+                className="grid grid-cols-2 gap-3 sm:grid-cols-4 lg:col-span-7 lg:grid-cols-2 xl:col-span-8 xl:grid-cols-4"
+              >
+                {stats.map((metric) => (
+                  <StatisticsCard key={metric.id} metric={metric} />
+                ))}
+              </section>
+            </div>
+
+            <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
+              <div className="space-y-6 lg:col-span-7 xl:col-span-8">
+                <section aria-label="Desk Quick Actions">
+                  <div className="mb-3.5 flex items-center justify-between">
+                    <h3 className="text-[12.5px] font-semibold uppercase tracking-[0.06em] text-[#475467]">
+                      DESK QUICK ACTIONS
+                    </h3>
+                    <span className="rounded-full border border-[#B2DDFF] bg-[#EFF8FF] px-3 py-0.5 text-[11.5px] font-semibold text-[#175CD3]">
+                      High throughput
+                    </span>
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+                    {QUICK_ACTIONS.map((action) => (
+                      <QuickActionButton
+                        key={action.id}
+                        action={action}
+                        onClick={handleQuickAction}
+                      />
+                    ))}
+                  </div>
+                </section>
+
+                <section aria-label="Urgent Action Items">
+                  <div className="mb-3.5 flex items-center justify-between">
+                    <div className="flex items-center gap-2.5">
+                      <h3 className="text-[17px] font-semibold leading-[22px] text-[#101828] md:text-[18px]">
+                        Urgent Action Items
+                      </h3>
+                      <span className="flex h-6 w-6 items-center justify-center rounded-full bg-[#101828] text-[12px] font-semibold tabular-nums text-white">
+                        {tasks.length}
+                      </span>
+                    </div>
+
+                    <button
+                      type="button"
+                      onClick={() => setActiveSheet({ type: 'all-tasks' })}
+                      className="inline-flex items-center gap-1 text-[13px] font-semibold text-[#2684E8] hover:text-[#175CD3]"
+                    >
+                      <span>View All (5)</span>
+                      <ChevronRight className="h-4 w-4" strokeWidth={2} />
+                    </button>
+                  </div>
+
+                  {tasks.length > 0 ? (
+                    <div className="grid grid-cols-1 gap-3 md:grid-cols-2 lg:grid-cols-1 xl:grid-cols-2">
+                      {tasks.map((task) => (
+                        <TaskCard key={task.id} task={task} onAction={handleTaskAction} />
+                      ))}
+                    </div>
+                  ) : (
+                    <div className="rounded-[14px] border border-[#EAECF0] bg-white p-5 text-center shadow-[0_1px_2px_rgba(16,24,40,0.04)]">
+                      <CheckCircle2 className="mx-auto h-6 w-6 text-[#12B76A]" strokeWidth={1.75} />
+                      <p className="mt-2 text-[13px] font-semibold text-[#101828]">
+                        All urgent desk tasks resolved
+                      </p>
+                      <p className="mt-0.5 text-[11px] text-[#667085]">
+                        Shift 1 queue is currently clear.
+                      </p>
+                    </div>
+                  )}
+                </section>
+              </div>
+
+              <div className="space-y-6 lg:col-span-5 xl:col-span-4">
+                <ConnectivityCard connectivity={CONNECTIVITY_STATUS} />
+
+                <section aria-label="Live Activity">
+                  <div className="mb-3.5 flex items-center justify-between">
+                    <div className="flex items-center gap-2">
+                      <h3 className="text-[17px] font-semibold leading-[22px] text-[#101828] md:text-[18px]">
+                        Live Activity
+                      </h3>
+                      <span className="inline-flex h-2.5 w-2.5 rounded-full bg-[#12B76A]" />
+                    </div>
+                    <span className="rounded-full border border-[#EAECF0] bg-white px-3 py-0.5 text-[11.5px] font-medium text-[#667085]">
+                      Shift 1 Feed
+                    </span>
+                  </div>
+
+                  <div>
+                    {visibleActivities.map((item, idx) => (
+                      <ActivityTimelineItem
+                        key={item.id}
+                        item={item}
+                        isLast={idx === visibleActivities.length - 1}
+                      />
+                    ))}
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={() => setActiveSheet({ type: 'all-activity' })}
+                    className="mt-3.5 flex w-full items-center justify-center gap-2 rounded-[12px] border border-[#EAECF0] bg-white py-3 text-[13.5px] font-semibold text-[#101828] shadow-[0_1px_2px_rgba(16,24,40,0.04)] transition-colors hover:bg-[#F2F4F7]"
+                  >
+                    <Activity className="h-4 w-4 text-[#2684E8]" strokeWidth={1.85} />
+                    <span>View Full Activity Log</span>
+                  </button>
+                </section>
+              </div>
+            </div>
+          </main>
+        ) : (
+          <main className="mx-auto w-full max-w-[1440px] px-4 pt-5 md:px-6 lg:px-8">
+            <div className="max-w-[680px] rounded-[16px] border border-[#EAECF0] bg-white p-5 shadow-[0_1px_3px_rgba(16,24,40,0.05)]">
+              <StatusBadge label="Main Staff Dashboard Scope" variant="blue" dot />
+              <h3 className="mt-2.5 text-[17px] font-semibold capitalize text-[#101828]">
+                {activeNav} Section
+              </h3>
+              <p className="mt-1 text-[12.5px] leading-[18px] text-[#667085]">
+                Currently previewing the standalone Main Staff Dashboard module for{' '}
+                <span className="font-semibold text-[#101828]">{selectedBranch}</span>.
+              </p>
+
+              <button
+                type="button"
+                onClick={() => setActiveNav('home')}
+                className="mt-4 w-full rounded-[10px] bg-[#101828] py-2.5 text-[12.5px] font-semibold text-white hover:bg-[#1D2939]"
+              >
+                Back to Home Dashboard
+              </button>
+            </div>
+          </main>
+        )}
+
+        {toastMessage && (
+          <div className="fixed bottom-[82px] left-1/2 z-40 w-[calc(100%-32px)] max-w-[380px] -translate-x-1/2 rounded-[12px] bg-[#101828] px-3.5 py-2.5 text-[12px] font-medium text-white shadow-[0_8px_24px_rgba(16,24,40,0.22)] md:bottom-6 md:left-auto md:right-6 md:w-auto md:translate-x-0">
+            <div className="flex items-center gap-2">
+              <CheckCircle2 className="h-4 w-4 shrink-0 text-[#12B76A]" strokeWidth={2} />
+              <span>{toastMessage}</span>
+            </div>
+          </div>
+        )}
+
+        <nav
+          aria-label="Primary Navigation"
+          className="fixed bottom-0 left-0 right-0 z-30 flex w-full items-center gap-1.5 border-t border-[#EAECF0] bg-white/95 px-2.5 pb-[max(0.5rem,env(safe-area-inset-bottom))] pt-2 backdrop-blur-md shadow-[0_-4px_16px_rgba(16,24,40,0.06)] md:hidden"
+        >
+          {BOTTOM_NAV_ITEMS.map((item) => (
+            <BottomNavigationItem
+              key={item.id}
+              item={item}
+              isActive={activeNav === item.id}
+              onSelect={setActiveNav}
+            />
+          ))}
+        </nav>
+
+        <ActionSheet
+          isOpen={activeSheet?.type === 'quick-action'}
+          onClose={() => setActiveSheet(null)}
+          title={activeSheet?.type === 'quick-action' ? activeSheet.action.title : ''}
+          subtitle={activeSheet?.type === 'quick-action' ? activeSheet.action.subtitle : ''}
+        >
+          {activeSheet?.type === 'quick-action' && (
+            <div className="space-y-3">
+              {activeSheet.action.id === 'scan-qr' && (
+                <div className="rounded-[12px] border border-dashed border-[#2684E8] bg-[#EFF8FF] p-5 text-center">
+                  <QrCode className="mx-auto h-10 w-10 text-[#2684E8]" strokeWidth={1.5} />
+                  <p className="mt-2 text-[13px] font-semibold text-[#101828]">
+                    QR Terminal Ready
+                  </p>
+                  <p className="mt-0.5 text-[11.5px] text-[#667085]">
+                    Hold member ID pass near the front desk scanner.
+                  </p>
+                </div>
+              )}
+              {activeSheet.action.id === 'add-student' && (
+                <div className="space-y-2 rounded-[12px] bg-[#F7F8FA] p-3 text-[12px] text-[#475467]">
+                  <div className="flex items-center gap-2 font-semibold text-[#101828]">
+                    <UserPlus className="h-4 w-4 text-[#2684E8]" strokeWidth={1.75} />
+                    <span>Quick Admission Checklist</span>
+                  </div>
+                  <p>• 18 desks vacant across Zones A–D</p>
+                  <p>• Morning Shift (07:00 – 15:00) open for onboarding</p>
+                </div>
+              )}
+              {activeSheet.action.id === 'collect-fee' && (
+                <div className="space-y-2 rounded-[12px] bg-[#F7F8FA] p-3 text-[12px] text-[#475467]">
+                  <div className="flex items-center gap-2 font-semibold text-[#101828]">
+                    <Receipt className="h-4 w-4 text-[#12B76A]" strokeWidth={1.75} />
+                    <span>Next Pending Collection</span>
+                  </div>
+                  <p>Kiran Patil (Desk C-19) — ₹2,200 overdue by 2 days</p>
+                </div>
+              )}
+              {activeSheet.action.id === 'seat-layout' && (
+                <div className="grid grid-cols-4 gap-2 text-center text-[11px] font-semibold">
+                  {['A-14 Occ', 'B-04 Free', 'C-03 Occ', 'D-11 Swap'].map((seat) => (
+                    <div
+                      key={seat}
+                      className={`rounded-[8px] border p-2 ${
+                        seat.includes('Free')
+                          ? 'border-[#A6F4C5] bg-[#ECFDF3] text-[#027A48]'
+                          : seat.includes('Swap')
+                            ? 'border-[#B2DDFF] bg-[#EFF8FF] text-[#175CD3]'
+                            : 'border-[#EAECF0] bg-[#F7F8FA] text-[#344054]'
+                      }`}
+                    >
+                      {seat}
+                    </div>
+                  ))}
+                </div>
+              )}
+
+              <button
+                type="button"
+                onClick={() => {
+                  const title = activeSheet.action.title;
+                  setActiveSheet(null);
+                  showToast(`${title} action triggered`);
+                }}
+                className="w-full rounded-[10px] bg-[#101828] py-2.5 text-[12.5px] font-semibold text-white hover:bg-[#1D2939]"
+              >
+                Confirm {activeSheet.action.title}
+              </button>
+            </div>
+          )}
+        </ActionSheet>
+
+        <ActionSheet
+          isOpen={activeSheet?.type === 'task-review'}
+          onClose={() => setActiveSheet(null)}
+          title={activeSheet?.type === 'task-review' ? `Review ${activeSheet.task.codeOrDesk}` : ''}
+          subtitle={activeSheet?.type === 'task-review' ? activeSheet.task.studentName : ''}
+        >
+          {activeSheet?.type === 'task-review' && (
+            <div className="space-y-3">
+              <div className="rounded-[12px] border border-[#EAECF0] bg-[#F7F8FA] p-3 text-[12px] text-[#344054]">
+                <p className="font-semibold text-[#101828]">{activeSheet.task.description}</p>
+                <p className="mt-1 text-[11px] text-[#667085]">
+                  Target Desk B-04 is currently vacant and ready for Morning Shift reassignment.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() =>
+                  handleTaskAction(activeSheet.task, {
+                    id: 'assign',
+                    label: 'Assign',
+                    style: 'primary',
+                  })
+                }
+                className="w-full rounded-[10px] bg-[#101828] py-2.5 text-[12.5px] font-semibold text-white hover:bg-[#1D2939]"
+              >
+                Approve & Assign Desk B-04
+              </button>
+            </div>
+          )}
+        </ActionSheet>
+
+        <ActionSheet
+          isOpen={activeSheet?.type === 'notifications'}
+          onClose={() => setActiveSheet(null)}
+          title="Shift Notifications"
+          subtitle="Main Branch • Shift 1 Morning"
+        >
+          <div className="space-y-2.5">
+            {[
+              {
+                title: 'Seat Swap Requested',
+                detail: 'Aditi Rao (#SR-88) requested D-11 → B-04',
+                time: '08:15 AM',
+              },
+              {
+                title: 'Locker Request Pending',
+                detail: 'Rohit Verma (#LR-12) requested Locker L-08',
+                time: '08:02 AM',
+              },
+              {
+                title: 'Fee Overdue Alert',
+                detail: 'Kiran Patil (C-19) monthly renewal overdue 2 days',
+                time: '07:30 AM',
+              },
+            ].map((notif) => (
+              <div
+                key={notif.title}
+                className="rounded-[12px] border border-[#EAECF0] bg-[#F7F8FA] p-3"
+              >
+                <div className="flex items-center justify-between">
+                  <span className="text-[12.5px] font-semibold text-[#101828]">{notif.title}</span>
+                  <span className="text-[10.5px] text-[#667085]">{notif.time}</span>
+                </div>
+                <p className="mt-0.5 text-[11.5px] text-[#667085]">{notif.detail}</p>
+              </div>
+            ))}
+          </div>
+        </ActionSheet>
+
+        <ActionSheet
+          isOpen={activeSheet?.type === 'settings'}
+          onClose={() => setActiveSheet(null)}
+          title="Staff Profile & Desk Preferences"
+          subtitle="Rahul Sharma • Front Desk Staff"
+        >
+          <div className="space-y-2.5 text-[12px]">
+            <div className="flex items-center justify-between rounded-[12px] border border-[#EAECF0] bg-[#F7F8FA] p-3">
+              <span className="flex items-center gap-2 font-medium text-[#101828]">
+                <ShieldCheck className="h-4 w-4 text-[#12B76A]" strokeWidth={1.75} />
+                Desk Duty Mode
+              </span>
+              <StatusBadge label="Active" variant="success" dot />
+            </div>
+            <div className="flex items-center justify-between rounded-[12px] border border-[#EAECF0] bg-[#F7F8FA] p-3">
+              <span className="flex items-center gap-2 font-medium text-[#101828]">
+                <Clock className="h-4 w-4 text-[#2684E8]" strokeWidth={1.75} />
+                Active Shift Window
+              </span>
+              <span className="font-semibold text-[#101828]">07:00 – 15:00</span>
+            </div>
+            <div className="flex items-center justify-between rounded-[12px] border border-[#EAECF0] bg-[#F7F8FA] p-3">
+              <span className="flex items-center gap-2 font-medium text-[#101828]">
+                <Sparkles className="h-4 w-4 text-[#F79009]" strokeWidth={1.75} />
+                Auto-Receipt SMS
+              </span>
+              <span className="font-semibold text-[#12B76A]">Enabled</span>
+            </div>
+          </div>
+        </ActionSheet>
+
+        <ActionSheet
+          isOpen={activeSheet?.type === 'all-tasks'}
+          onClose={() => setActiveSheet(null)}
+          title="All Pending Requests (5)"
+          subtitle="3 Seat Swaps • 2 Locker Requests"
+        >
+          <div className="space-y-2 text-[12px]">
+            {[
+              'Aditi Rao (#SR-88) — Transfer D-11 → B-04',
+              'Rohit Verma (#LR-12) — Locker L-08 (Upper Tier)',
+              'Kiran Patil (Desk C-19) — ₹2,200 overdue',
+              'Sneha Kulkarni (#SR-85) — Transfer A-02 → A-09',
+              'Vikram Joshi (#LR-10) — Locker L-03 renewal',
+            ].map((row) => (
+              <div
+                key={row}
+                className="rounded-[10px] border border-[#EAECF0] bg-[#F7F8FA] px-3 py-2.5 font-medium text-[#101828]"
+              >
+                {row}
+              </div>
+            ))}
+          </div>
+        </ActionSheet>
+
+        <ActionSheet
+          isOpen={activeSheet?.type === 'all-activity'}
+          onClose={() => setActiveSheet(null)}
+          title="Shift 1 Activity Log"
+          subtitle="Main Branch • Thursday, 24 Oct 2026"
+        >
+          <div className="max-h-[320px] space-y-2 overflow-y-auto pr-1">
+            {activities.map((item) => (
+              <div
+                key={item.id}
+                className="rounded-[10px] border border-[#EAECF0] bg-[#F7F8FA] px-3 py-2.5"
+              >
+                <div className="flex justify-between text-[12px] font-semibold text-[#101828]">
+                  <span>{item.actorName}</span>
+                  <span className="text-[11px] font-medium text-[#667085]">{item.time}</span>
+                </div>
+                <p className="mt-0.5 text-[11.5px] text-[#344054]">{item.description}</p>
+                <p className="mt-0.5 text-[10.5px] text-[#667085]">{item.meta}</p>
+              </div>
+            ))}
+          </div>
+        </ActionSheet>
+      </div>
+    </div>
+  );
+}
+
+export default App;
