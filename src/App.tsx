@@ -4,14 +4,11 @@ import {
   CheckCircle2,
   ChevronRight,
   Clock,
-  Inbox,
-  IndianRupee,
   QrCode,
   Receipt,
   ShieldCheck,
   Sparkles,
   UserPlus,
-  Wrench,
 } from 'lucide-react';
 import { ActionSheet } from './components/ActionSheet';
 import { ActivityTimelineItem } from './components/ActivityTimelineItem';
@@ -20,6 +17,7 @@ import {
   BottomNavigationItem,
   FACILITY_BOTTOM_NAV_ITEMS,
   FEES_BOTTOM_NAV_ITEMS,
+  OWNER_BOTTOM_NAV_ITEMS,
 } from './components/BottomNavigationItem';
 import { ConnectivityCard } from './components/ConnectivityCard';
 import { Header } from './components/Header';
@@ -35,6 +33,7 @@ import { FacilityManagementView } from './components/facilities/FacilityManageme
 import { FeesDashboardView } from './components/fees/FeesDashboardView';
 import { StudentRequestsView } from './components/requests/StudentRequestsView';
 import { SeatManagementView } from './components/seats/SeatManagementView';
+import { OwnerSettingsView } from './components/settings/OwnerSettingsView';
 import { StudentDirectoryView } from './components/students/StudentDirectoryView';
 import {
   BRANCH_OPTIONS,
@@ -84,6 +83,7 @@ export function App() {
   const [activeSheet, setActiveSheet] = useState<ActiveSheet>(null);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
 
+  // Dynamic counters reflected in stats when staff resolves tasks or collects fees
   const [resolvedCount, setResolvedCount] = useState(0);
   const [extraCollections, setExtraCollections] = useState(0);
   const [extraTransactions, setExtraTransactions] = useState(0);
@@ -210,6 +210,11 @@ export function App() {
 
   const handleSelectNav = (id: NavTabId) => {
     setIsAddingStudent(false);
+    if (id === 'reminders') {
+      showToast('Viewing Student Requests & Reminders');
+      setActiveNav('requests');
+      return;
+    }
     setActiveNav(id);
   };
 
@@ -217,6 +222,7 @@ export function App() {
 
   return (
     <div className="min-h-screen w-full bg-[#F7F8FA] md:flex">
+      {/* Tablet & Laptop Sidebar Navigation */}
       <SidebarNav
         activeNav={activeNav}
         onSelect={handleSelectNav}
@@ -225,18 +231,14 @@ export function App() {
         profile={STAFF_PROFILE}
       />
 
+      {/* Fluid Main App Viewport (Full width on iPhone/Android, fills remaining space on Tablet/Laptop) */}
       <div
         className={`relative min-h-screen min-w-0 flex-1 bg-[#F7F8FA] ${
           isAddingStudent ? '' : 'pb-[92px] md:pb-10'
         }`}
       >
-        {!isAddingStudent &&
-          activeNav !== 'students' &&
-          activeNav !== 'attendance' &&
-          activeNav !== 'seats' &&
-          activeNav !== 'requests' &&
-          activeNav !== 'facilities' &&
-          activeNav !== 'fees' && (
+        {/* Top Header for Home view only (all dedicated screens provide their own top bars) */}
+        {!isAddingStudent && activeNav === 'home' && (
           <Header
             selectedBranch={selectedBranch}
             selectedShift={selectedShift}
@@ -256,10 +258,11 @@ export function App() {
               setUnreadNotifications(0);
               setActiveSheet({ type: 'notifications' });
             }}
-            onSettingsClick={() => setActiveSheet({ type: 'settings' })}
+            onSettingsClick={() => setActiveNav('more')}
           />
         )}
 
+        {/* Main Screen Router */}
         {isAddingStudent ? (
           <AddStudentView
             onBack={() => setIsAddingStudent(false)}
@@ -285,7 +288,7 @@ export function App() {
               setUnreadNotifications(0);
               setActiveSheet({ type: 'notifications' });
             }}
-            onSettingsClick={() => setActiveSheet({ type: 'settings' })}
+            onSettingsClick={() => setActiveNav('more')}
             onProfileIconClick={() => setActiveSheet({ type: 'settings' })}
             onAddStudentClick={() => setIsAddingStudent(true)}
             onToast={showToast}
@@ -414,6 +417,7 @@ export function App() {
           />
         ) : activeNav === 'home' ? (
           <main className="mx-auto w-full max-w-[1440px] space-y-6 px-4 pt-4 md:px-6 md:pt-5 lg:px-8">
+            {/* Top Summary Row: Staff Profile + 4 Statistics Cards */}
             <div className="grid grid-cols-1 gap-4 lg:grid-cols-12 lg:items-stretch">
               <div className="lg:col-span-5 xl:col-span-4">
                 <ProfileCard profile={STAFF_PROFILE} />
@@ -429,8 +433,10 @@ export function App() {
               </section>
             </div>
 
+            {/* Responsive 2-column Body on Laptop/Desktop, stacked on Mobile/Tablet */}
             <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
               <div className="space-y-6 lg:col-span-7 xl:col-span-8">
+                {/* Quick Actions Section */}
                 <section aria-label="Desk Quick Actions">
                   <div className="mb-3.5 flex items-center justify-between">
                     <h3 className="text-[12.5px] font-semibold uppercase tracking-[0.06em] text-[#475467]">
@@ -452,6 +458,7 @@ export function App() {
                   </div>
                 </section>
 
+                {/* Urgent Action Items */}
                 <section aria-label="Urgent Action Items">
                   <div className="mb-3.5 flex items-center justify-between">
                     <div className="flex items-center gap-2.5">
@@ -494,8 +501,10 @@ export function App() {
               </div>
 
               <div className="space-y-6 lg:col-span-5 xl:col-span-4">
+                {/* Internet Connectivity Card */}
                 <ConnectivityCard connectivity={CONNECTIVITY_STATUS} />
 
+                {/* Live Activity Section */}
                 <section aria-label="Live Activity">
                   <div className="mb-3.5 flex items-center justify-between">
                     <div className="flex items-center gap-2">
@@ -532,91 +541,13 @@ export function App() {
             </div>
           </main>
         ) : (
-          <main className="mx-auto w-full max-w-[1440px] px-4 pt-5 md:px-6 lg:px-8">
-            <div className="max-w-[680px] rounded-[16px] border border-[#EAECF0] bg-white p-5 shadow-[0_1px_3px_rgba(16,24,40,0.05)]">
-              <StatusBadge label="Main Staff Dashboard Scope" variant="blue" dot />
-              <h3 className="mt-2.5 text-[17px] font-semibold capitalize text-[#101828]">
-                {activeNav} Section
-              </h3>
-              <p className="mt-1 text-[12.5px] leading-[18px] text-[#667085]">
-                Currently previewing {activeNav} for{' '}
-                <span className="font-semibold text-[#101828]">{selectedBranch}</span>.
-              </p>
-
-              {activeNav === 'more' && (
-                <div className="mt-3 space-y-2.5">
-                  <button
-                    type="button"
-                    onClick={() => setActiveNav('fees')}
-                    className="flex w-full items-center justify-between rounded-[12px] border border-[#EAECF0] bg-[#F7F8FA] p-3 text-left hover:border-[#2684E8]"
-                  >
-                    <div className="flex items-center gap-3">
-                      <span className="flex h-9 w-9 items-center justify-center rounded-[10px] bg-[#EAF5EF] text-[#12B76A]">
-                        <IndianRupee className="h-4 w-4" strokeWidth={1.85} />
-                      </span>
-                      <div>
-                        <p className="text-[13px] font-semibold text-[#101828]">Fees &amp; Dues</p>
-                        <p className="text-[11px] text-[#667085]">
-                          Collect fees, invoices &amp; overdue reminders
-                        </p>
-                      </div>
-                    </div>
-                    <ChevronRight className="h-4 w-4 text-[#667085]" />
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={() => setActiveNav('requests')}
-                    className="flex w-full items-center justify-between rounded-[12px] border border-[#EAECF0] bg-[#F7F8FA] p-3 text-left hover:border-[#2684E8]"
-                  >
-                    <div className="flex items-center gap-3">
-                      <span className="flex h-9 w-9 items-center justify-center rounded-[10px] bg-[#EFF8FF] text-[#2684E8]">
-                        <Inbox className="h-4 w-4" strokeWidth={1.85} />
-                      </span>
-                      <div>
-                        <p className="text-[13px] font-semibold text-[#101828]">Student Requests</p>
-                        <p className="text-[11px] text-[#667085]">
-                          Seat swaps, shift changes &amp; pauses
-                        </p>
-                      </div>
-                    </div>
-                    <ChevronRight className="h-4 w-4 text-[#667085]" />
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={() => setActiveNav('facilities')}
-                    className="flex w-full items-center justify-between rounded-[12px] border border-[#EAECF0] bg-[#F7F8FA] p-3 text-left hover:border-[#2684E8]"
-                  >
-                    <div className="flex items-center gap-3">
-                      <span className="flex h-9 w-9 items-center justify-center rounded-[10px] bg-[#FFFAEB] text-[#F79009]">
-                        <Wrench className="h-4 w-4" strokeWidth={1.85} />
-                      </span>
-                      <div>
-                        <p className="text-[13px] font-semibold text-[#101828]">
-                          Facility Management
-                        </p>
-                        <p className="text-[11px] text-[#667085]">
-                          Maintenance tickets &amp; technician dispatch
-                        </p>
-                      </div>
-                    </div>
-                    <ChevronRight className="h-4 w-4 text-[#667085]" />
-                  </button>
-                </div>
-              )}
-
-              <button
-                type="button"
-                onClick={() => setActiveNav('home')}
-                className="mt-4 w-full rounded-[10px] bg-[#101828] py-2.5 text-[12.5px] font-semibold text-white hover:bg-[#1D2939]"
-              >
-                Back to Home Dashboard
-              </button>
-            </div>
-          </main>
+          <OwnerSettingsView
+            onNavigateModule={(tab) => setActiveNav(tab)}
+            onToast={showToast}
+          />
         )}
 
+        {/* Toast Feedback Banner */}
         {toastMessage && (
           <div className="fixed bottom-[82px] left-1/2 z-40 w-[calc(100%-32px)] max-w-[380px] -translate-x-1/2 rounded-[12px] bg-[#101828] px-3.5 py-2.5 text-[12px] font-medium text-white shadow-[0_8px_24px_rgba(16,24,40,0.22)] md:bottom-6 md:left-auto md:right-6 md:w-auto md:translate-x-0">
             <div className="flex items-center gap-2">
@@ -626,6 +557,7 @@ export function App() {
           </div>
         )}
 
+        {/* Mobile Fixed Bottom Navigation Bar (hidden on Tablet/Laptop and during Add Student flow) */}
         {!isAddingStudent && (
           <nav
             aria-label="Primary Navigation"
@@ -635,20 +567,25 @@ export function App() {
               ? FACILITY_BOTTOM_NAV_ITEMS
               : activeNav === 'fees'
                 ? FEES_BOTTOM_NAV_ITEMS
-                : BOTTOM_NAV_ITEMS
-            ).map(
-              (item) => (
-                <BottomNavigationItem
-                  key={item.id}
-                  item={item}
-                  isActive={activeNav === item.id || (activeNav === 'requests' && item.id === 'more')}
-                  onSelect={handleSelectNav}
-                />
-              ),
-            )}
+                : activeNav === 'more'
+                  ? OWNER_BOTTOM_NAV_ITEMS
+                  : BOTTOM_NAV_ITEMS
+            ).map((item) => (
+              <BottomNavigationItem
+                key={item.id}
+                item={item}
+                useSettingsIconForMore={activeNav === 'more'}
+                isActive={
+                  activeNav === item.id ||
+                  (activeNav === 'requests' && item.id === 'more')
+                }
+                onSelect={handleSelectNav}
+              />
+            ))}
           </nav>
         )}
 
+        {/* Contextual Action Sheets */}
         <ActionSheet
           isOpen={activeSheet?.type === 'quick-action'}
           onClose={() => setActiveSheet(null)}
@@ -888,7 +825,7 @@ export function App() {
         >
           {activeSheet?.type === 'student-detail' && (
             <div className="space-y-3 text-[12px]">
-              <div className="space-y-1.5 rounded-[12px] border border-[#EAECF0] bg-[#F7F8FA] p-3">
+              <div className="rounded-[12px] border border-[#EAECF0] bg-[#F7F8FA] p-3 space-y-1.5">
                 <div className="flex justify-between">
                   <span className="text-[#667085]">Status</span>
                   <span className="font-semibold text-[#101828]">{activeSheet.student.status}</span>
@@ -901,11 +838,23 @@ export function App() {
                     </span>
                   </div>
                 )}
+                {activeSheet.student.membershipPlan && (
+                  <div className="flex justify-between">
+                    <span className="text-[#667085]">Plan</span>
+                    <span className="font-semibold text-[#101828]">
+                      {activeSheet.student.membershipPlan}
+                    </span>
+                  </div>
+                )}
               </div>
 
               <button
                 type="button"
-                onClick={() => setActiveSheet(null)}
+                onClick={() => {
+                  const name = activeSheet.student.name;
+                  setActiveSheet(null);
+                  showToast(`Updated view for ${name}`);
+                }}
                 className="w-full rounded-[10px] bg-[#101828] py-2.5 text-[12.5px] font-semibold text-white hover:bg-[#1D2939]"
               >
                 Done

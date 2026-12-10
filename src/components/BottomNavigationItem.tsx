@@ -1,10 +1,12 @@
 import {
+  Bell,
   ClipboardCheck,
   Inbox,
   IndianRupee,
   LayoutDashboard,
   LayoutGrid,
   Menu,
+  Settings,
   Users,
   Wrench,
 } from 'lucide-react';
@@ -39,6 +41,14 @@ export const FEES_BOTTOM_NAV_ITEMS: BottomNavConfig[] = [
   { id: 'fees', label: 'Fees' },
 ];
 
+export const OWNER_BOTTOM_NAV_ITEMS: BottomNavConfig[] = [
+  { id: 'home', label: 'Home' },
+  { id: 'students', label: 'Students' },
+  { id: 'seats', label: 'Seats' },
+  { id: 'reminders', label: 'Reminders' },
+  { id: 'more', label: 'More' },
+];
+
 const NAV_ICONS: Record<NavTabId, typeof LayoutDashboard> = {
   home: LayoutDashboard,
   students: Users,
@@ -48,19 +58,27 @@ const NAV_ICONS: Record<NavTabId, typeof LayoutDashboard> = {
   requests: Inbox,
   facilities: Wrench,
   fees: IndianRupee,
+  reminders: Bell,
 };
 
 interface BottomNavigationItemProps {
   item: BottomNavConfig;
   isActive: boolean;
   onSelect: (id: NavTabId) => void;
+  useSettingsIconForMore?: boolean;
 }
 
 /**
  * Reusable bottom navigation item with outline icon, crisp label, and dark navy active pill.
  */
-export function BottomNavigationItem({ item, isActive, onSelect }: BottomNavigationItemProps) {
-  const Icon = NAV_ICONS[item.id];
+export function BottomNavigationItem({
+  item,
+  isActive,
+  onSelect,
+  useSettingsIconForMore = false,
+}: BottomNavigationItemProps) {
+  const Icon =
+    useSettingsIconForMore && item.id === 'more' ? Settings : NAV_ICONS[item.id];
 
   return (
     <button

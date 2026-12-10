@@ -1,10 +1,11 @@
 import {
+  Bell,
   ClipboardCheck,
   Inbox,
   IndianRupee,
   LayoutDashboard,
   LayoutGrid,
-  Menu,
+  Settings,
   Users,
   Wrench,
 } from 'lucide-react';
@@ -19,7 +20,7 @@ const SIDEBAR_ITEMS: { id: NavTabId; label: string }[] = [
   { id: 'fees', label: 'Fees & Dues' },
   { id: 'requests', label: 'Student Requests' },
   { id: 'facilities', label: 'Facilities' },
-  { id: 'more', label: 'More' },
+  { id: 'more', label: 'Owner Settings' },
 ];
 
 const NAV_ICONS: Record<NavTabId, typeof LayoutDashboard> = {
@@ -30,7 +31,8 @@ const NAV_ICONS: Record<NavTabId, typeof LayoutDashboard> = {
   fees: IndianRupee,
   requests: Inbox,
   facilities: Wrench,
-  more: Menu,
+  reminders: Bell,
+  more: Settings,
 };
 
 interface SidebarNavProps {
@@ -57,6 +59,7 @@ export function SidebarNav({
       className="hidden md:sticky md:top-0 md:flex md:h-screen md:w-[228px] lg:w-[256px] md:shrink-0 md:flex-col md:justify-between md:border-r md:border-[#EAECF0] md:bg-white md:p-4"
     >
       <div>
+        {/* Brand Header */}
         <div className="flex items-center gap-2.5 border-b border-[#EAECF0] pb-4">
           <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[10px] bg-[#101828] text-[15px] font-bold tracking-tight text-white shadow-[0_2px_6px_rgba(16,24,40,0.16)]">
             A
@@ -69,6 +72,7 @@ export function SidebarNav({
           </div>
         </div>
 
+        {/* Active Branch / Shift Context */}
         <div className="mt-4 rounded-[12px] border border-[#EAECF0] bg-[#F7F8FA] p-3">
           <p className="text-[10px] font-semibold uppercase tracking-[0.05em] text-[#667085]">
             Active Workspace
@@ -79,6 +83,7 @@ export function SidebarNav({
           <p className="mt-0.5 truncate text-[11px] text-[#667085]">{selectedShift}</p>
         </div>
 
+        {/* Navigation Links */}
         <nav className="mt-5 space-y-1">
           {SIDEBAR_ITEMS.map((item) => {
             const Icon = NAV_ICONS[item.id];
@@ -97,13 +102,14 @@ export function SidebarNav({
                 }`}
               >
                 <Icon className="h-5 w-5 shrink-0" strokeWidth={isActive ? 2 : 1.85} />
-                <span>{item.label}</span>
+                <span className="truncate">{item.label}</span>
               </button>
             );
           })}
         </nav>
       </div>
 
+      {/* Staff Card Footer */}
       <div className="rounded-[14px] border border-[#EAECF0] bg-[#F7F8FA] p-3">
         <div className="flex items-center gap-2.5">
           <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#101828] text-[12px] font-semibold text-white">

@@ -6,7 +6,8 @@ export type NavTabId =
   | 'more'
   | 'requests'
   | 'facilities'
-  | 'fees';
+  | 'fees'
+  | 'reminders';
 
 export type BadgeVariant = 'live' | 'success' | 'warning' | 'danger' | 'neutral' | 'blue';
 
@@ -77,6 +78,7 @@ export interface ActivityFeedItem {
 }
 
 export type StudentStatus = 'Active' | 'Paused' | 'Enquiry' | 'Expired';
+
 export type FeeBadgeTone = 'paid' | 'overdue' | 'clear' | 'pending';
 
 export interface StudentRecord {
@@ -151,8 +153,15 @@ export interface AttendanceActivityRecord {
 }
 
 export type RequestStatus = 'Pending' | 'Approved' | 'Rejected';
-export type RequestCategory = 'seat-change' | 'shift-change' | 'pause-request' | 'checkout';
+
+export type RequestCategory =
+  | 'seat-change'
+  | 'shift-change'
+  | 'pause-request'
+  | 'checkout';
+
 export type RequestStatusTabId = 'all' | 'pending' | 'approved' | 'rejected';
+
 export type RequestCategoryTabId =
   | 'all'
   | 'seat-change'
@@ -263,6 +272,33 @@ export interface StudentPaymentRecord {
   balanceLabel: string;
   secondaryAction: 'whatsapp' | 'urgent-ping' | 'share-link' | 'ledger';
   hasReceiptIcon?: boolean;
+}
+
+export type SettingsIconKey =
+  | 'building'
+  | 'phone'
+  | 'clock'
+  | 'seat'
+  | 'calendar-clock'
+  | 'card'
+  | 'rupee'
+  | 'user-check'
+  | 'users'
+  | 'shield'
+  | 'bell'
+  | 'sliders'
+  | 'help'
+  | 'download'
+  | 'cloud';
+
+export interface OwnerSettingsRowData {
+  id: string;
+  icon: SettingsIconKey;
+  title: string;
+  description: string;
+  badgeText?: string;
+  highImpact?: boolean;
+  previewDetails: { label: string; value: string }[];
 }
 
 
