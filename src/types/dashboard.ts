@@ -1,6 +1,7 @@
 export type NavTabId =
   | 'home'
   | 'owner-dashboard'
+  | 'staff-management'
   | 'students'
   | 'seats'
   | 'attendance'
@@ -538,6 +539,48 @@ export interface OwnerWeeklyIntakeItem {
   day: string;
   upiAmount: number;
   cashAmount: number;
+}
+
+export type StaffRoleCategory =
+  | 'all'
+  | 'front-desk'
+  | 'cashier'
+  | 'supervisor'
+  | 'maintenance';
+
+export type StaffDutyStatus = 'On Duty' | 'Scheduled' | 'Break' | 'Off Duty';
+
+export interface StaffRosterMember {
+  id: string;
+  empCode: string;
+  initials: string;
+  name: string;
+  phone: string;
+  roleTitle: string;
+  roleCategory: Exclude<StaffRoleCategory, 'all'>;
+  branch: string;
+  terminal: string;
+  shiftId: 'shift-1' | 'shift-2' | 'shift-3';
+  shiftLabel: string;
+  shiftTiming: string;
+  status: StaffDutyStatus;
+  monthlySalary: number;
+  attendanceDays: string;
+  permissions: {
+    collectFees: boolean;
+    seatAllocation: boolean;
+    manualAttendance: boolean;
+    exportReports: boolean;
+  };
+}
+
+export interface ShiftScheduleCardItem {
+  id: 'shift-1' | 'shift-2' | 'shift-3';
+  title: string;
+  timing: string;
+  assignedCount: number;
+  leadName: string;
+  statusLabel: 'Live' | 'Scheduled' | 'Standby';
 }
 
 

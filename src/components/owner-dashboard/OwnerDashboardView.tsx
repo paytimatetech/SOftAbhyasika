@@ -193,6 +193,7 @@ export function OwnerDashboardView({
               onApprove={handleApprove}
               onReject={handleDecline}
               staffList={ACTIVE_STAFF_ON_DUTY}
+              onManageStaff={() => onNavigate('staff-management')}
             />
           </div>
         </div>

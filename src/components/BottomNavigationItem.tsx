@@ -82,6 +82,7 @@ export const OWNER_ATTENDANCE_BOTTOM_NAV_ITEMS: BottomNavConfig[] = [
 const NAV_ICONS: Record<NavTabId, typeof LayoutDashboard> = {
   home: LayoutDashboard,
   'owner-dashboard': LayoutDashboard,
+  'staff-management': Users,
   students: Users,
   seats: LayoutGrid,
   attendance: ClipboardCheck,

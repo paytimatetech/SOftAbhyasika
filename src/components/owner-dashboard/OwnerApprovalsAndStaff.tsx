@@ -6,6 +6,7 @@ interface OwnerApprovalsAndStaffProps {
   onApprove: (item: OwnerApprovalItem) => void;
   onReject: (item: OwnerApprovalItem) => void;
   staffList: StaffOnDutyItem[];
+  onManageStaff?: () => void;
 }
 
 const APPROVAL_BADGES = {
@@ -22,6 +23,7 @@ export function OwnerApprovalsAndStaff({
   onApprove,
   onReject,
   staffList,
+  onManageStaff,
 }: OwnerApprovalsAndStaffProps) {
   return (
     <div className="space-y-5">
@@ -103,7 +105,17 @@ export function OwnerApprovalsAndStaff({
           <h3 className="text-[11.5px] font-semibold uppercase tracking-[0.06em] text-[#667085]">
             STAFF ON DUTY
           </h3>
-          <span className="text-[11px] font-semibold text-[#12B76A]">3 Terminals</span>
+          {onManageStaff ? (
+            <button
+              type="button"
+              onClick={onManageStaff}
+              className="text-[11px] font-semibold text-[#2684E8] hover:underline"
+            >
+              Manage Roster →
+            </button>
+          ) : (
+            <span className="text-[11px] font-semibold text-[#12B76A]">3 Terminals</span>
+          )}
         </div>
 
         <div className="divide-y divide-[#EAECF0] overflow-hidden rounded-[16px] border border-[#EAECF0] bg-white shadow-[0_1px_2px_rgba(16,24,40,0.03)]">

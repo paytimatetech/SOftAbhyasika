@@ -45,6 +45,7 @@ import { OwnerReportsView } from './components/reports/OwnerReportsView';
 import { StudentRequestsView } from './components/requests/StudentRequestsView';
 import { SeatManagementView } from './components/seats/SeatManagementView';
 import { OwnerSettingsView } from './components/settings/OwnerSettingsView';
+import { StaffManagementView } from './components/staff/StaffManagementView';
 import { StudentDirectoryView } from './components/students/StudentDirectoryView';
 import {
   BRANCH_OPTIONS,
@@ -531,6 +532,12 @@ export function App() {
             onNavigate={setActiveNav}
             onToast={showToast}
           />
+        ) : activeNav === 'staff-management' ? (
+          <StaffManagementView
+            onBack={() => setActiveNav('owner-dashboard')}
+            onProfileClick={() => setActiveNav('owner-profile')}
+            onToast={showToast}
+          />
         ) : activeNav === 'home' ? (
           <main className="mx-auto w-full max-w-[1440px] space-y-6 px-4 pt-4 md:px-6 md:pt-5 lg:px-8">
             {/* Top Summary Row: Staff Profile + 4 Statistics Cards */}
@@ -691,7 +698,9 @@ export function App() {
                       ? REMINDERS_BOTTOM_NAV_ITEMS
                       : activeNav === 'owner-profile'
                         ? PROFILE_BOTTOM_NAV_ITEMS
-                        : activeNav === 'more' || activeNav === 'owner-dashboard'
+                        : activeNav === 'more' ||
+                            activeNav === 'owner-dashboard' ||
+                            activeNav === 'staff-management'
                           ? OWNER_BOTTOM_NAV_ITEMS
                           : BOTTOM_NAV_ITEMS
             ).map((item) => (
@@ -706,8 +715,10 @@ export function App() {
                   (activeNav === 'owner-fees' && item.id === 'fees') ||
                   ((activeNav === 'owner-attendance' || activeNav === 'qr-scanner') &&
                     item.id === 'attendance') ||
-                  (activeNav === 'requests' && item.id === 'more') ||
-                  (activeNav === 'owner-profile' && item.id === 'more')
+                  ((activeNav === 'requests' ||
+                    activeNav === 'owner-profile' ||
+                    activeNav === 'staff-management') &&
+                    item.id === 'more')
                 }
                 onSelect={handleSelectNav}
               />

@@ -8,6 +8,7 @@ import {
   Lock,
   User,
   UserCheck,
+  Users,
   Wallet,
   Wrench,
   X,
@@ -118,6 +119,15 @@ export function OwnerSettingsView({ onNavigateModule, onToast }: OwnerSettingsVi
               >
                 <UserCheck className="h-4 w-4 text-[#12B76A]" strokeWidth={1.9} />
                 <span className="text-[11px] font-semibold text-[#101828]">Attendance Log</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => onNavigateModule('staff-management')}
+                className="flex flex-col items-center justify-center gap-1.5 rounded-[12px] border border-[#EAECF0] bg-[#F7F8FA] p-2.5 text-center transition-colors hover:border-[#2684E8] hover:bg-[#EFF8FF]"
+              >
+                <Users className="h-4 w-4 text-[#2684E8]" strokeWidth={1.9} />
+                <span className="text-[11px] font-semibold text-[#101828]">Staff &amp; Shifts</span>
               </button>
 
               <button
