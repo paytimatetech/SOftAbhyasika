@@ -8,6 +8,7 @@ export type NavTabId =
   | 'facilities'
   | 'fees'
   | 'owner-fees'
+  | 'reports'
   | 'reminders'
   | 'owner-profile';
 
@@ -392,6 +393,36 @@ export interface CashflowLedgerRecord {
   paymentReference?: string;
   clearanceStatus?: string;
   signedBy?: string;
+}
+
+export type ReportPeriodId = 'today' | '7d' | 'month' | 'custom';
+
+export type BatchExportFormatId = 'csv' | 'pdf';
+
+export type OperationalReportIconKey =
+  | 'students'
+  | 'seats'
+  | 'attendance'
+  | 'fees'
+  | 'renewals';
+
+export interface DailyInflowPoint {
+  id: string;
+  label: string;
+  amount: number;
+  isLatest?: boolean;
+}
+
+export interface OperationalReportItem {
+  id: string;
+  icon: OperationalReportIconKey;
+  title: string;
+  description: string;
+  metricBadge: string;
+  exportLabel: 'CSV' | 'PDF' | 'Tax PDF';
+  exportType: 'csv' | 'pdf';
+  sampleColumns: string[];
+  sampleRows: string[][];
 }
 
 

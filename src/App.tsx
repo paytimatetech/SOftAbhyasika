@@ -20,6 +20,7 @@ import {
   OWNER_BOTTOM_NAV_ITEMS,
   PROFILE_BOTTOM_NAV_ITEMS,
   REMINDERS_BOTTOM_NAV_ITEMS,
+  REPORTS_BOTTOM_NAV_ITEMS,
 } from './components/BottomNavigationItem';
 import { ConnectivityCard } from './components/ConnectivityCard';
 import { Header } from './components/Header';
@@ -36,6 +37,7 @@ import { FacilityManagementView } from './components/facilities/FacilityManageme
 import { FeesDashboardView } from './components/fees/FeesDashboardView';
 import { OwnerProfileView } from './components/profile/OwnerProfileView';
 import { RemindersDashboardView } from './components/reminders/RemindersDashboardView';
+import { OwnerReportsView } from './components/reports/OwnerReportsView';
 import { StudentRequestsView } from './components/requests/StudentRequestsView';
 import { SeatManagementView } from './components/seats/SeatManagementView';
 import { OwnerSettingsView } from './components/settings/OwnerSettingsView';
@@ -451,6 +453,11 @@ export function App() {
             }}
             onToast={showToast}
           />
+        ) : activeNav === 'reports' ? (
+          <OwnerReportsView
+            onProfileClick={() => setActiveNav('owner-profile')}
+            onToast={showToast}
+          />
         ) : activeNav === 'home' ? (
           <main className="mx-auto w-full max-w-[1440px] space-y-6 px-4 pt-4 md:px-6 md:pt-5 lg:px-8">
             {/* Top Summary Row: Staff Profile + 4 Statistics Cards */}
@@ -603,13 +610,15 @@ export function App() {
               ? FACILITY_BOTTOM_NAV_ITEMS
               : activeNav === 'fees' || activeNav === 'owner-fees'
                 ? FEES_BOTTOM_NAV_ITEMS
-                : activeNav === 'reminders'
-                  ? REMINDERS_BOTTOM_NAV_ITEMS
-                  : activeNav === 'owner-profile'
-                    ? PROFILE_BOTTOM_NAV_ITEMS
-                    : activeNav === 'more'
-                      ? OWNER_BOTTOM_NAV_ITEMS
-                      : BOTTOM_NAV_ITEMS
+                : activeNav === 'reports'
+                  ? REPORTS_BOTTOM_NAV_ITEMS
+                  : activeNav === 'reminders'
+                    ? REMINDERS_BOTTOM_NAV_ITEMS
+                    : activeNav === 'owner-profile'
+                      ? PROFILE_BOTTOM_NAV_ITEMS
+                      : activeNav === 'more'
+                        ? OWNER_BOTTOM_NAV_ITEMS
+                        : BOTTOM_NAV_ITEMS
             ).map((item) => (
               <BottomNavigationItem
                 key={item.id}

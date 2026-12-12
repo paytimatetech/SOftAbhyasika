@@ -1,4 +1,5 @@
 import {
+  BarChart3,
   Bell,
   ClipboardCheck,
   Inbox,
@@ -60,6 +61,14 @@ export const PROFILE_BOTTOM_NAV_ITEMS: BottomNavConfig[] = [
   { id: 'more', label: 'More' },
 ];
 
+export const REPORTS_BOTTOM_NAV_ITEMS: BottomNavConfig[] = [
+  { id: 'home', label: 'Home' },
+  { id: 'students', label: 'Students' },
+  { id: 'seats', label: 'Seats' },
+  { id: 'fees', label: 'Fees' },
+  { id: 'reports', label: 'Reports' },
+];
+
 const NAV_ICONS: Record<NavTabId, typeof LayoutDashboard> = {
   home: LayoutDashboard,
   students: Users,
@@ -70,6 +79,7 @@ const NAV_ICONS: Record<NavTabId, typeof LayoutDashboard> = {
   facilities: Wrench,
   fees: IndianRupee,
   'owner-fees': IndianRupee,
+  reports: BarChart3,
   reminders: Bell,
   'owner-profile': User,
 };
