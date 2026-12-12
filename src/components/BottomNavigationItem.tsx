@@ -69,11 +69,21 @@ export const REPORTS_BOTTOM_NAV_ITEMS: BottomNavConfig[] = [
   { id: 'reports', label: 'Reports' },
 ];
 
+export const OWNER_ATTENDANCE_BOTTOM_NAV_ITEMS: BottomNavConfig[] = [
+  { id: 'home', label: 'Home' },
+  { id: 'students', label: 'Students' },
+  { id: 'seats', label: 'Seats' },
+  { id: 'attendance', label: 'Attendance' },
+  { id: 'fees', label: 'Fees' },
+  { id: 'more', label: 'More' },
+];
+
 const NAV_ICONS: Record<NavTabId, typeof LayoutDashboard> = {
   home: LayoutDashboard,
   students: Users,
   seats: LayoutGrid,
   attendance: ClipboardCheck,
+  'owner-attendance': ClipboardCheck,
   more: Menu,
   requests: Inbox,
   facilities: Wrench,
@@ -89,6 +99,7 @@ interface BottomNavigationItemProps {
   isActive: boolean;
   onSelect: (id: NavTabId) => void;
   useSettingsIconForMore?: boolean;
+  compact?: boolean;
 }
 
 /**
@@ -99,6 +110,7 @@ export function BottomNavigationItem({
   isActive,
   onSelect,
   useSettingsIconForMore = false,
+  compact = false,
 }: BottomNavigationItemProps) {
   const Icon =
     useSettingsIconForMore && item.id === 'more' ? Settings : NAV_ICONS[item.id];
@@ -108,14 +120,25 @@ export function BottomNavigationItem({
       type="button"
       onClick={() => onSelect(item.id)}
       aria-current={isActive ? 'page' : undefined}
-      className={`flex flex-1 flex-col items-center justify-center gap-1 rounded-[12px] px-1.5 py-2 transition-all ${
+      className={`flex flex-1 min-w-0 flex-col items-center justify-center gap-1 rounded-[12px] py-2 transition-all ${
+        compact ? 'px-0.5' : 'px-1.5'
+      } ${
         isActive
           ? 'bg-[#101828] text-white shadow-[0_2px_6px_rgba(16,24,40,0.18)]'
           : 'text-[#667085] hover:bg-[#F7F8FA] hover:text-[#101828]'
       }`}
     >
-      <Icon className="h-[21px] w-[21px]" strokeWidth={isActive ? 2 : 1.85} />
-      <span className="text-[11px] font-medium leading-[13px] tracking-[0.01em]">{item.label}</span>
+      <Icon
+        className={compact ? 'h-[19px] w-[19px]' : 'h-[21px] w-[21px]'}
+        strokeWidth={isActive ? 2 : 1.85}
+      />
+      <span
+        className={`truncate font-medium tracking-[0.01em] ${
+          compact ? 'text-[10px] leading-[12px]' : 'text-[11px] leading-[13px]'
+        }`}
+      >
+        {item.label}
+      </span>
     </button>
   );
 }

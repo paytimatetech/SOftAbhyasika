@@ -1,0 +1,145 @@
+import type {
+  OwnerAttendanceRecord,
+  OwnerAttendanceShiftFilter,
+  OwnerAttendanceStatusFilter,
+} from '../types/dashboard';
+
+export const OWNER_ATTENDANCE_DATES = [
+  'Today, 08 Oct 2026',
+  'Yesterday, 07 Oct 2026',
+  '06 Oct 2026',
+];
+
+export const OWNER_ATTENDANCE_SHIFT_FILTERS: {
+  id: OwnerAttendanceShiftFilter;
+  label: string;
+  count: number;
+}[] = [
+  { id: 'all', label: 'All', count: 210 },
+  { id: 'morning', label: 'Morning', count: 94 },
+  { id: 'eve', label: 'Eve', count: 78 },
+  { id: 'night', label: 'Night', count: 38 },
+];
+
+export const OWNER_ATTENDANCE_STATUS_FILTERS: {
+  id: OwnerAttendanceStatusFilter;
+  label: string;
+  count?: number;
+  dotColor?: 'green' | 'red';
+}[] = [
+  { id: 'all', label: 'All Status' },
+  { id: 'present', label: 'Present', count: 186, dotColor: 'green' },
+  { id: 'absent', label: 'Absent', count: 24, dotColor: 'red' },
+];
+
+export const INITIAL_OWNER_ATTENDANCE_RECORDS: OwnerAttendanceRecord[] = [
+  {
+    id: 'att-1',
+    initials: 'RS',
+    name: 'Rahul Sharma',
+    studentId: 'AMS-00124',
+    desk: 'A-24 (Hall A)',
+    status: 'present',
+    statusBadgeText: 'Present',
+    shiftCategory: 'morning',
+    shiftName: 'Morning Shift',
+    shiftTiming: '06:00 AM – 12:00 PM',
+    inLabel: 'Turnstile In',
+    inValue: '08:02 AM',
+    outLabel: 'Check-out',
+    outValue: '11:58 AM',
+    durationLabel: 'Duration',
+    durationValue: '3h 56m',
+    actionType: 'correct',
+    actionButtonLabel: 'Correct',
+  },
+  {
+    id: 'att-2',
+    initials: 'SJ',
+    name: 'Sneha Joshi',
+    studentId: 'AMS-00126',
+    desk: 'C-08',
+    status: 'in-hall',
+    statusBadgeText: 'In Hall',
+    shiftCategory: 'morning',
+    shiftName: 'Morning Shift',
+    shiftTiming: '06:00 AM – 12:00 PM',
+    inLabel: 'Turnstile In',
+    inValue: '06:14 AM',
+    outLabel: 'Turnstile Out',
+    outValue: 'Active',
+    durationLabel: 'Logged Time',
+    durationValue: '5h 44m',
+    actionType: 'punch-out',
+    actionButtonLabel: 'Manual Punch Out',
+  },
+  {
+    id: 'att-3',
+    initials: 'AP',
+    name: 'Amit Patil',
+    studentId: 'AMS-00125',
+    desk: 'B-12',
+    status: 'absent',
+    statusBadgeText: 'Absent',
+    shiftCategory: 'morning',
+    shiftName: 'Morning Shift',
+    shiftTiming: '06:00 AM – 12:00 PM',
+    inLabel: 'Turnstile In',
+    inValue: '—',
+    outLabel: 'Turnstile Out',
+    outValue: '—',
+    durationLabel: 'Additional',
+    durationValue: 'No Swipes',
+    remarkTitle: 'Attendance Remark',
+    remarkText: 'Unexcused • SMS Alert Dispatched.',
+    remarkTone: 'danger',
+    actionType: 'mark-present',
+    actionButtonLabel: 'Mark Present / Correct',
+  },
+  {
+    id: 'att-4',
+    initials: 'VM',
+    name: 'Vikram Mehta',
+    studentId: 'AMS-00130',
+    desk: 'D-05',
+    status: 'late',
+    statusBadgeText: 'Late (09:22 AM)',
+    shiftCategory: 'morning',
+    shiftName: 'Morning Shift',
+    shiftTiming: '06:00 AM – 12:00 PM',
+    inLabel: 'Check-in',
+    inValue: '09:22 AM',
+    outLabel: 'Current Status',
+    outValue: 'Inside',
+    durationLabel: 'Grace Breach',
+    durationValue: '+1h 22m',
+    remarkTitle: 'Late Threshold Notice',
+    remarkText: 'Grace Breach: +1h 22m beyond 08:00 AM morning cutoff.',
+    remarkTone: 'amber',
+    actionType: 'correct',
+    actionButtonLabel: 'Correct',
+  },
+  {
+    id: 'att-5',
+    initials: 'PS',
+    name: 'Priya Shah',
+    studentId: 'AMS-00127',
+    desk: 'B-18',
+    status: 'manual',
+    statusBadgeText: 'Present (Manual)',
+    shiftCategory: 'morning',
+    shiftName: 'Morning Shift',
+    shiftTiming: '06:00 AM – 12:00 PM',
+    inLabel: 'Turnstile In',
+    inValue: '07:15 AM',
+    outLabel: 'Turnstile Out',
+    outValue: '12:05 PM',
+    durationLabel: 'Duration',
+    durationValue: '4h 50m',
+    remarkTitle: 'Audit Record (Admin-01)',
+    remarkText: 'Scanner offline during rainstorm. Verified CCTV desk footage.',
+    remarkTone: 'neutral',
+    actionType: 'audit',
+    actionButtonLabel: 'Audit Trail',
+  },
+];

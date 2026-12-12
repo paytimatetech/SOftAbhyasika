@@ -17,6 +17,7 @@ import {
   BottomNavigationItem,
   FACILITY_BOTTOM_NAV_ITEMS,
   FEES_BOTTOM_NAV_ITEMS,
+  OWNER_ATTENDANCE_BOTTOM_NAV_ITEMS,
   OWNER_BOTTOM_NAV_ITEMS,
   PROFILE_BOTTOM_NAV_ITEMS,
   REMINDERS_BOTTOM_NAV_ITEMS,
@@ -35,6 +36,7 @@ import { AttendanceDashboardView } from './components/attendance/AttendanceDashb
 import { CashflowLedgerView } from './components/collections/CashflowLedgerView';
 import { FacilityManagementView } from './components/facilities/FacilityManagementView';
 import { FeesDashboardView } from './components/fees/FeesDashboardView';
+import { OwnerAttendanceLogView } from './components/owner-attendance/OwnerAttendanceLogView';
 import { OwnerProfileView } from './components/profile/OwnerProfileView';
 import { RemindersDashboardView } from './components/reminders/RemindersDashboardView';
 import { OwnerReportsView } from './components/reports/OwnerReportsView';
@@ -458,6 +460,11 @@ export function App() {
             onProfileClick={() => setActiveNav('owner-profile')}
             onToast={showToast}
           />
+        ) : activeNav === 'owner-attendance' ? (
+          <OwnerAttendanceLogView
+            onProfileClick={() => setActiveNav('owner-profile')}
+            onToast={showToast}
+          />
         ) : activeNav === 'home' ? (
           <main className="mx-auto w-full max-w-[1440px] space-y-6 px-4 pt-4 md:px-6 md:pt-5 lg:px-8">
             {/* Top Summary Row: Staff Profile + 4 Statistics Cards */}
@@ -612,21 +619,25 @@ export function App() {
                 ? FEES_BOTTOM_NAV_ITEMS
                 : activeNav === 'reports'
                   ? REPORTS_BOTTOM_NAV_ITEMS
-                  : activeNav === 'reminders'
-                    ? REMINDERS_BOTTOM_NAV_ITEMS
-                    : activeNav === 'owner-profile'
-                      ? PROFILE_BOTTOM_NAV_ITEMS
-                      : activeNav === 'more'
-                        ? OWNER_BOTTOM_NAV_ITEMS
-                        : BOTTOM_NAV_ITEMS
+                  : activeNav === 'owner-attendance'
+                    ? OWNER_ATTENDANCE_BOTTOM_NAV_ITEMS
+                    : activeNav === 'reminders'
+                      ? REMINDERS_BOTTOM_NAV_ITEMS
+                      : activeNav === 'owner-profile'
+                        ? PROFILE_BOTTOM_NAV_ITEMS
+                        : activeNav === 'more'
+                          ? OWNER_BOTTOM_NAV_ITEMS
+                          : BOTTOM_NAV_ITEMS
             ).map((item) => (
               <BottomNavigationItem
                 key={item.id}
                 item={item}
+                compact={activeNav === 'owner-attendance'}
                 useSettingsIconForMore={activeNav === 'more'}
                 isActive={
                   activeNav === item.id ||
                   (activeNav === 'owner-fees' && item.id === 'fees') ||
+                  (activeNav === 'owner-attendance' && item.id === 'attendance') ||
                   (activeNav === 'requests' && item.id === 'more') ||
                   (activeNav === 'owner-profile' && item.id === 'more')
                 }

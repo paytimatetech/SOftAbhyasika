@@ -3,6 +3,7 @@ export type NavTabId =
   | 'students'
   | 'seats'
   | 'attendance'
+  | 'owner-attendance'
   | 'more'
   | 'requests'
   | 'facilities'
@@ -423,6 +424,47 @@ export interface OperationalReportItem {
   exportType: 'csv' | 'pdf';
   sampleColumns: string[];
   sampleRows: string[][];
+}
+
+export type OwnerAttendanceStatus =
+  | 'present'
+  | 'in-hall'
+  | 'absent'
+  | 'late'
+  | 'manual';
+
+export type OwnerAttendanceShiftFilter = 'all' | 'morning' | 'eve' | 'night';
+
+export type OwnerAttendanceStatusFilter = 'all' | 'present' | 'absent';
+
+export type OwnerAttendanceConsoleState =
+  | 'active'
+  | 'empty'
+  | 'no-search'
+  | 'sync-error';
+
+export interface OwnerAttendanceRecord {
+  id: string;
+  initials: string;
+  name: string;
+  studentId: string;
+  desk: string;
+  status: OwnerAttendanceStatus;
+  statusBadgeText: string;
+  shiftCategory: Exclude<OwnerAttendanceShiftFilter, 'all'>;
+  shiftName: string;
+  shiftTiming: string;
+  inLabel: string;
+  inValue: string;
+  outLabel: string;
+  outValue: string;
+  durationLabel: string;
+  durationValue: string;
+  remarkTitle?: string;
+  remarkText?: string;
+  remarkTone?: 'danger' | 'amber' | 'neutral';
+  actionType: 'correct' | 'punch-out' | 'mark-present' | 'audit';
+  actionButtonLabel: string;
 }
 
 

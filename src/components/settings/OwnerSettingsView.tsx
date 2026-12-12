@@ -1,5 +1,16 @@
 import { useState } from 'react';
-import { BarChart3, Bell, Inbox, IndianRupee, Lock, User, Wallet, Wrench, X } from 'lucide-react';
+import {
+  BarChart3,
+  Bell,
+  Inbox,
+  IndianRupee,
+  Lock,
+  User,
+  UserCheck,
+  Wallet,
+  Wrench,
+  X,
+} from 'lucide-react';
 import {
   ACCESS_SECURITY_ROWS,
   BRANCH_IDENTITY_ROWS,
@@ -88,6 +99,15 @@ export function OwnerSettingsView({ onNavigateModule, onToast }: OwnerSettingsVi
               >
                 <BarChart3 className="h-4 w-4 text-[#101828]" strokeWidth={1.9} />
                 <span className="text-[11px] font-semibold text-[#101828]">Reports</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => onNavigateModule('owner-attendance')}
+                className="flex flex-col items-center justify-center gap-1.5 rounded-[12px] border border-[#EAECF0] bg-[#F7F8FA] p-2.5 text-center transition-colors hover:border-[#2684E8] hover:bg-[#EFF8FF]"
+              >
+                <UserCheck className="h-4 w-4 text-[#12B76A]" strokeWidth={1.9} />
+                <span className="text-[11px] font-semibold text-[#101828]">Attendance Log</span>
               </button>
 
               <button
