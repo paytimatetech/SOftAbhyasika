@@ -83,6 +83,7 @@ const NAV_ICONS: Record<NavTabId, typeof LayoutDashboard> = {
   home: LayoutDashboard,
   'owner-dashboard': LayoutDashboard,
   'staff-management': Users,
+  'staff-notifications': Bell,
   students: Users,
   seats: LayoutGrid,
   attendance: ClipboardCheck,

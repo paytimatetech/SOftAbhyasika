@@ -46,6 +46,7 @@ import { StudentRequestsView } from './components/requests/StudentRequestsView';
 import { SeatManagementView } from './components/seats/SeatManagementView';
 import { OwnerSettingsView } from './components/settings/OwnerSettingsView';
 import { StaffManagementView } from './components/staff/StaffManagementView';
+import { StaffNotificationsView } from './components/staff-notifications/StaffNotificationsView';
 import { StudentDirectoryView } from './components/students/StudentDirectoryView';
 import {
   BRANCH_OPTIONS,
@@ -538,6 +539,13 @@ export function App() {
             onProfileClick={() => setActiveNav('owner-profile')}
             onToast={showToast}
           />
+        ) : activeNav === 'staff-notifications' ? (
+          <StaffNotificationsView
+            onBack={() => setActiveNav('home')}
+            onProfileClick={() => setActiveSheet({ type: 'settings' })}
+            onNavigate={(tab) => setActiveNav(tab)}
+            onToast={showToast}
+          />
         ) : activeNav === 'home' ? (
           <main className="mx-auto w-full max-w-[1440px] space-y-6 px-4 pt-4 md:px-6 md:pt-5 lg:px-8">
             {/* Top Summary Row: Staff Profile + 4 Statistics Cards */}
@@ -717,7 +725,8 @@ export function App() {
                     item.id === 'attendance') ||
                   ((activeNav === 'requests' ||
                     activeNav === 'owner-profile' ||
-                    activeNav === 'staff-management') &&
+                    activeNav === 'staff-management' ||
+                    activeNav === 'staff-notifications') &&
                     item.id === 'more')
                 }
                 onSelect={handleSelectNav}
@@ -865,6 +874,17 @@ export function App() {
                 <p className="mt-0.5 text-[11.5px] text-[#667085]">{notif.detail}</p>
               </div>
             ))}
+
+            <button
+              type="button"
+              onClick={() => {
+                setActiveSheet(null);
+                setActiveNav('staff-notifications');
+              }}
+              className="mt-1 w-full rounded-[10px] bg-[#101828] py-2.5 text-[12.5px] font-semibold text-white hover:bg-[#1D2939]"
+            >
+              Open Full Alerts &amp; Reminders Center →
+            </button>
           </div>
         </ActionSheet>
 

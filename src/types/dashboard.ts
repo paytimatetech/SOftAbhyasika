@@ -2,6 +2,7 @@ export type NavTabId =
   | 'home'
   | 'owner-dashboard'
   | 'staff-management'
+  | 'staff-notifications'
   | 'students'
   | 'seats'
   | 'attendance'
@@ -572,6 +573,30 @@ export interface StaffRosterMember {
     manualAttendance: boolean;
     exportReports: boolean;
   };
+}
+
+export type StaffNotificationCategory =
+  | 'all'
+  | 'unread'
+  | 'fee-followup'
+  | 'seat-locker'
+  | 'system-shift';
+
+export type StaffNotificationPriority = 'urgent' | 'reminder' | 'system';
+
+export interface StaffNotificationItem {
+  id: string;
+  category: 'fee-followup' | 'seat-locker' | 'system-shift';
+  priority: StaffNotificationPriority;
+  title: string;
+  contextChip: string;
+  message: string;
+  timeAgo: string;
+  isUnread: boolean;
+  isSnoozed?: boolean;
+  isCompleted?: boolean;
+  primaryActionLabel: string;
+  targetNav?: NavTabId;
 }
 
 export interface ShiftScheduleCardItem {
