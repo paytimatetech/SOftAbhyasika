@@ -289,6 +289,24 @@ export function App() {
               });
               showToast(`Step 1 saved for ${fullName} — select Membership Plan`);
             }}
+            onAdmissionCompleted={({
+              fullName,
+              seatCode,
+              planName,
+              amountCollected,
+              paymentMode,
+            }) => {
+              if (amountCollected > 0) {
+                setExtraCollections((c) => c + amountCollected);
+                setExtraTransactions((t) => t + 1);
+              }
+              prependActivity({
+                actorName: fullName,
+                description: `New student admission completed (${planName})`,
+                meta: `Seat ${seatCode} • ${paymentMode === 'Pending' ? 'Invoice Pending' : `Paid ₹${amountCollected.toLocaleString('en-IN')} (${paymentMode})`}`,
+                type: 'onboarding',
+              });
+            }}
           />
         ) : activeNav === 'students' ? (
           <StudentDirectoryView
