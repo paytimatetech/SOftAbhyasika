@@ -38,6 +38,7 @@ import { FacilityManagementView } from './components/facilities/FacilityManageme
 import { FeesDashboardView } from './components/fees/FeesDashboardView';
 import { OwnerAttendanceLogView } from './components/owner-attendance/OwnerAttendanceLogView';
 import { OwnerProfileView } from './components/profile/OwnerProfileView';
+import { QrScannerView } from './components/qr-scanner/QrScannerView';
 import { RemindersDashboardView } from './components/reminders/RemindersDashboardView';
 import { OwnerReportsView } from './components/reports/OwnerReportsView';
 import { StudentRequestsView } from './components/requests/StudentRequestsView';
@@ -202,6 +203,10 @@ export function App() {
   };
 
   const handleQuickAction = (action: QuickActionItem) => {
+    if (action.id === 'scan-qr') {
+      setActiveNav('qr-scanner');
+      return;
+    }
     if (action.id === 'add-student') {
       setIsAddingStudent(true);
       return;
@@ -342,9 +347,7 @@ export function App() {
               setActiveSheet({ type: 'notifications' });
             }}
             onProfileClick={() => setActiveSheet({ type: 'settings' })}
-            onScanQrClick={() =>
-              setActiveSheet({ type: 'quick-action', action: QUICK_ACTIONS[0] })
-            }
+            onScanQrClick={() => setActiveNav('qr-scanner')}
             onManualPunchClick={() => setActiveSheet({ type: 'manual-punch' })}
             onGateStatusClick={() => setActiveSheet({ type: 'gate-status' })}
             onEventAction={(record, action) =>
@@ -463,6 +466,38 @@ export function App() {
         ) : activeNav === 'owner-attendance' ? (
           <OwnerAttendanceLogView
             onProfileClick={() => setActiveNav('owner-profile')}
+            onToast={showToast}
+          />
+        ) : activeNav === 'qr-scanner' ? (
+          <QrScannerView
+            selectedBranch={selectedBranch}
+            onBranchChange={(branch) => {
+              setSelectedBranch(branch);
+              showToast(`Switched branch to ${branch}`);
+            }}
+            unreadNotifications={unreadNotifications}
+            notificationsOpen={activeSheet?.type === 'notifications'}
+            onBack={() => setActiveNav('attendance')}
+            onNotificationClick={() => {
+              setUnreadNotifications(0);
+              setActiveSheet({ type: 'notifications' });
+            }}
+            onProfileClick={() => setActiveSheet({ type: 'settings' })}
+            onLogoutShift={() => {
+              showToast('Logged out of Morning Shift QR Terminal');
+              setActiveNav('home');
+            }}
+            onScanVerified={(studentName, seatInfo, mode) => {
+              prependActivity({
+                actorName: studentName,
+                description:
+                  mode === 'in'
+                    ? 'Checked in via QR Terminal'
+                    : 'Checked out via QR Terminal',
+                meta: seatInfo,
+                type: 'checkin',
+              });
+            }}
             onToast={showToast}
           />
         ) : activeNav === 'home' ? (
@@ -637,7 +672,8 @@ export function App() {
                 isActive={
                   activeNav === item.id ||
                   (activeNav === 'owner-fees' && item.id === 'fees') ||
-                  (activeNav === 'owner-attendance' && item.id === 'attendance') ||
+                  ((activeNav === 'owner-attendance' || activeNav === 'qr-scanner') &&
+                    item.id === 'attendance') ||
                   (activeNav === 'requests' && item.id === 'more') ||
                   (activeNav === 'owner-profile' && item.id === 'more')
                 }

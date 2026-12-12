@@ -4,6 +4,7 @@ export type NavTabId =
   | 'seats'
   | 'attendance'
   | 'owner-attendance'
+  | 'qr-scanner'
   | 'more'
   | 'requests'
   | 'facilities'
@@ -465,6 +466,29 @@ export interface OwnerAttendanceRecord {
   remarkTone?: 'danger' | 'amber' | 'neutral';
   actionType: 'correct' | 'punch-out' | 'mark-present' | 'audit';
   actionButtonLabel: string;
+}
+
+export type ScanFeedbackStateId = 'success-checkin' | 'checkout' | 'duplicate';
+
+export interface ScanFeedbackPreset {
+  id: ScanFeedbackStateId;
+  label: string;
+  heading: string;
+  description: string;
+  seatBadge: string;
+  tone: 'blue' | 'green' | 'amber';
+}
+
+export interface RecentQrVerification {
+  id: string;
+  timestamp: string;
+  initials: string;
+  name: string;
+  statusLabel: string;
+  studentId: string;
+  seatInfo: string;
+  membershipPlan: string;
+  validUntil: string;
 }
 
 
