@@ -1,5 +1,6 @@
 export type NavTabId =
   | 'home'
+  | 'owner-dashboard'
   | 'students'
   | 'seats'
   | 'attendance'
@@ -489,6 +490,54 @@ export interface RecentQrVerification {
   seatInfo: string;
   membershipPlan: string;
   validUntil: string;
+}
+
+export interface OwnerKpiMetric {
+  id: string;
+  label: string;
+  value: string;
+  badgeText: string;
+  badgeTone: 'green' | 'amber' | 'red' | 'blue';
+  subtitle: string;
+  targetNav?: NavTabId;
+}
+
+export interface BranchSummaryItem {
+  id: string;
+  name: string;
+  code: string;
+  revenue: string;
+  occupancyText: string;
+  occupancyPct: number;
+  dutyLead: string;
+  statusLabel: string;
+  statusTone: 'green' | 'amber';
+}
+
+export interface OwnerApprovalItem {
+  id: string;
+  code: string;
+  title: string;
+  subtitle: string;
+  badgeText: string;
+  tone: 'blue' | 'amber' | 'green';
+  primaryActionLabel: string;
+}
+
+export interface StaffOnDutyItem {
+  id: string;
+  initials: string;
+  name: string;
+  roleTerminal: string;
+  shiftWindow: string;
+  status: 'Live' | 'Break';
+}
+
+export interface OwnerWeeklyIntakeItem {
+  id: string;
+  day: string;
+  upiAmount: number;
+  cashAmount: number;
 }
 
 

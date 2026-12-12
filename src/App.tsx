@@ -37,6 +37,7 @@ import { CashflowLedgerView } from './components/collections/CashflowLedgerView'
 import { FacilityManagementView } from './components/facilities/FacilityManagementView';
 import { FeesDashboardView } from './components/fees/FeesDashboardView';
 import { OwnerAttendanceLogView } from './components/owner-attendance/OwnerAttendanceLogView';
+import { OwnerDashboardView } from './components/owner-dashboard/OwnerDashboardView';
 import { OwnerProfileView } from './components/profile/OwnerProfileView';
 import { QrScannerView } from './components/qr-scanner/QrScannerView';
 import { RemindersDashboardView } from './components/reminders/RemindersDashboardView';
@@ -500,6 +501,18 @@ export function App() {
             }}
             onToast={showToast}
           />
+        ) : activeNav === 'owner-dashboard' ? (
+          <OwnerDashboardView
+            unreadNotifications={unreadNotifications}
+            notificationsOpen={activeSheet?.type === 'notifications'}
+            onNotificationClick={() => {
+              setUnreadNotifications(0);
+              setActiveSheet({ type: 'notifications' });
+            }}
+            onProfileClick={() => setActiveNav('owner-profile')}
+            onNavigate={setActiveNav}
+            onToast={showToast}
+          />
         ) : activeNav === 'home' ? (
           <main className="mx-auto w-full max-w-[1440px] space-y-6 px-4 pt-4 md:px-6 md:pt-5 lg:px-8">
             {/* Top Summary Row: Staff Profile + 4 Statistics Cards */}
@@ -660,7 +673,7 @@ export function App() {
                       ? REMINDERS_BOTTOM_NAV_ITEMS
                       : activeNav === 'owner-profile'
                         ? PROFILE_BOTTOM_NAV_ITEMS
-                        : activeNav === 'more'
+                        : activeNav === 'more' || activeNav === 'owner-dashboard'
                           ? OWNER_BOTTOM_NAV_ITEMS
                           : BOTTOM_NAV_ITEMS
             ).map((item) => (
@@ -671,6 +684,7 @@ export function App() {
                 useSettingsIconForMore={activeNav === 'more'}
                 isActive={
                   activeNav === item.id ||
+                  (activeNav === 'owner-dashboard' && item.id === 'home') ||
                   (activeNav === 'owner-fees' && item.id === 'fees') ||
                   ((activeNav === 'owner-attendance' || activeNav === 'qr-scanner') &&
                     item.id === 'attendance') ||

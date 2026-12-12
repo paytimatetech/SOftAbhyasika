@@ -2,6 +2,7 @@ import { useState } from 'react';
 import {
   BarChart3,
   Bell,
+  Building2,
   Inbox,
   IndianRupee,
   Lock,
@@ -74,6 +75,15 @@ export function OwnerSettingsView({ onNavigateModule, onToast }: OwnerSettingsVi
             </div>
 
             <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-3">
+              <button
+                type="button"
+                onClick={() => onNavigateModule('owner-dashboard')}
+                className="flex flex-col items-center justify-center gap-1.5 rounded-[12px] border border-[#EAECF0] bg-[#F7F8FA] p-2.5 text-center transition-colors hover:border-[#2684E8] hover:bg-[#EFF8FF]"
+              >
+                <Building2 className="h-4 w-4 text-[#101828]" strokeWidth={1.9} />
+                <span className="text-[11px] font-semibold text-[#101828]">Owner Home</span>
+              </button>
+
               <button
                 type="button"
                 onClick={() => onNavigateModule('owner-profile')}
