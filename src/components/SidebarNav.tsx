@@ -17,6 +17,7 @@ const SIDEBAR_ITEMS: { id: NavTabId; label: string }[] = [
   { id: 'students', label: 'Students' },
   { id: 'seats', label: 'Seats' },
   { id: 'attendance', label: 'Attendance' },
+  { id: 'reminders', label: 'Reminders' },
   { id: 'fees', label: 'Fees & Dues' },
   { id: 'requests', label: 'Student Requests' },
   { id: 'facilities', label: 'Facilities' },

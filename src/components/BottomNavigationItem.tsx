@@ -49,6 +49,8 @@ export const OWNER_BOTTOM_NAV_ITEMS: BottomNavConfig[] = [
   { id: 'more', label: 'More' },
 ];
 
+export const REMINDERS_BOTTOM_NAV_ITEMS: BottomNavConfig[] = OWNER_BOTTOM_NAV_ITEMS;
+
 const NAV_ICONS: Record<NavTabId, typeof LayoutDashboard> = {
   home: LayoutDashboard,
   students: Users,

@@ -18,6 +18,7 @@ import {
   FACILITY_BOTTOM_NAV_ITEMS,
   FEES_BOTTOM_NAV_ITEMS,
   OWNER_BOTTOM_NAV_ITEMS,
+  REMINDERS_BOTTOM_NAV_ITEMS,
 } from './components/BottomNavigationItem';
 import { ConnectivityCard } from './components/ConnectivityCard';
 import { Header } from './components/Header';
@@ -31,6 +32,7 @@ import { AddStudentView } from './components/admission/AddStudentView';
 import { AttendanceDashboardView } from './components/attendance/AttendanceDashboardView';
 import { FacilityManagementView } from './components/facilities/FacilityManagementView';
 import { FeesDashboardView } from './components/fees/FeesDashboardView';
+import { RemindersDashboardView } from './components/reminders/RemindersDashboardView';
 import { StudentRequestsView } from './components/requests/StudentRequestsView';
 import { SeatManagementView } from './components/seats/SeatManagementView';
 import { OwnerSettingsView } from './components/settings/OwnerSettingsView';
@@ -210,11 +212,6 @@ export function App() {
 
   const handleSelectNav = (id: NavTabId) => {
     setIsAddingStudent(false);
-    if (id === 'reminders') {
-      showToast('Viewing Student Requests & Reminders');
-      setActiveNav('requests');
-      return;
-    }
     setActiveNav(id);
   };
 
@@ -415,6 +412,18 @@ export function App() {
             }}
             onToast={showToast}
           />
+        ) : activeNav === 'reminders' ? (
+          <RemindersDashboardView
+            unreadNotifications={unreadNotifications}
+            notificationsOpen={activeSheet?.type === 'notifications'}
+            onBack={() => setActiveNav('home')}
+            onNotificationClick={() => {
+              setUnreadNotifications(0);
+              setActiveSheet({ type: 'notifications' });
+            }}
+            onProfileClick={() => setActiveNav('more')}
+            onToast={showToast}
+          />
         ) : activeNav === 'home' ? (
           <main className="mx-auto w-full max-w-[1440px] space-y-6 px-4 pt-4 md:px-6 md:pt-5 lg:px-8">
             {/* Top Summary Row: Staff Profile + 4 Statistics Cards */}
@@ -567,9 +576,11 @@ export function App() {
               ? FACILITY_BOTTOM_NAV_ITEMS
               : activeNav === 'fees'
                 ? FEES_BOTTOM_NAV_ITEMS
-                : activeNav === 'more'
-                  ? OWNER_BOTTOM_NAV_ITEMS
-                  : BOTTOM_NAV_ITEMS
+                : activeNav === 'reminders'
+                  ? REMINDERS_BOTTOM_NAV_ITEMS
+                  : activeNav === 'more'
+                    ? OWNER_BOTTOM_NAV_ITEMS
+                    : BOTTOM_NAV_ITEMS
             ).map((item) => (
               <BottomNavigationItem
                 key={item.id}

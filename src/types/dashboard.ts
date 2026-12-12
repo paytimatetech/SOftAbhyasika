@@ -301,6 +301,38 @@ export interface OwnerSettingsRowData {
   previewDetails: { label: string; value: string }[];
 }
 
+export type ReminderStatus =
+  | 'due-soon'
+  | 'overdue'
+  | 'scheduled'
+  | 'completed'
+  | 'paused';
+
+export type ReminderCategoryTabId = 'renewals' | 'fee-dues';
+export type ReminderFilterTabId = 'all' | 'due-soon' | 'overdue' | 'scheduled';
+
+export interface StudentReminderItem {
+  id: string;
+  name: string;
+  initials: string;
+  studentId: string;
+  status: ReminderStatus;
+  category: ReminderCategoryTabId;
+  desk: string;
+  location?: string;
+  shift: string;
+  dateInfoLabel: string;
+  dateInfoText: string;
+  planOrInvoiceLabel: string;
+  planOrInvoiceValue: string;
+  amountLabel: string;
+  amountValue: string;
+  primaryButtonLabel: 'View Student' | 'View Invoice';
+  noticeButtonType: 'prepare' | 'manual' | 'edit-schedule';
+  trailingIcon: 'check' | 'pause';
+}
+
+
 
 
 

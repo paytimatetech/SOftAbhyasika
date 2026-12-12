@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Inbox, IndianRupee, Lock, Wrench, X } from 'lucide-react';
+import { Bell, Inbox, IndianRupee, Lock, Wrench, X } from 'lucide-react';
 import {
   ACCESS_SECURITY_ROWS,
   BRANCH_IDENTITY_ROWS,
@@ -62,7 +62,16 @@ export function OwnerSettingsView({ onNavigateModule, onToast }: OwnerSettingsVi
               <span className="text-[11px] font-medium text-[#2684E8]">Quick Jump</span>
             </div>
 
-            <div className="mt-3 grid grid-cols-3 gap-2">
+            <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
+              <button
+                type="button"
+                onClick={() => onNavigateModule('reminders')}
+                className="flex flex-col items-center justify-center gap-1.5 rounded-[12px] border border-[#EAECF0] bg-[#F7F8FA] p-2.5 text-center transition-colors hover:border-[#2684E8] hover:bg-[#EFF8FF]"
+              >
+                <Bell className="h-4 w-4 text-[#F04438]" strokeWidth={1.9} />
+                <span className="text-[11px] font-semibold text-[#101828]">Reminders</span>
+              </button>
+
               <button
                 type="button"
                 onClick={() => onNavigateModule('fees')}
