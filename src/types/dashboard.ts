@@ -5,6 +5,7 @@ export type NavTabId =
   | 'roles-permissions'
   | 'staff-notifications'
   | 'students'
+  | 'student-profile'
   | 'seats'
   | 'attendance'
   | 'owner-attendance'
@@ -624,6 +625,28 @@ export interface StaffRoleTemplate {
   assignedStaffCount: number;
   assignedStaffNames: string[];
   enabledPermissionIds: string[];
+}
+
+export interface StudentPortalProfileData {
+  name: string;
+  roleLabel: string;
+  statusLabel: string;
+  studentId: string;
+  phone: string;
+  phoneBadge: string;
+  email: string;
+  emailBadge: string;
+  dob: string;
+  gender: string;
+  address: string;
+  examPrep: string;
+  branch: string;
+  seatNumber: string;
+  hallBadge: string;
+  shiftName: string;
+  shiftTiming: string;
+  membershipBadge: string;
+  membershipValidity: string;
 }
 
 export interface ShiftScheduleCardItem {

@@ -87,6 +87,7 @@ const NAV_ICONS: Record<NavTabId, typeof LayoutDashboard> = {
   'roles-permissions': ShieldCheck,
   'staff-notifications': Bell,
   students: Users,
+  'student-profile': User,
   seats: LayoutGrid,
   attendance: ClipboardCheck,
   'owner-attendance': ClipboardCheck,

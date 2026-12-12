@@ -48,6 +48,7 @@ import { SeatManagementView } from './components/seats/SeatManagementView';
 import { OwnerSettingsView } from './components/settings/OwnerSettingsView';
 import { StaffManagementView } from './components/staff/StaffManagementView';
 import { StaffNotificationsView } from './components/staff-notifications/StaffNotificationsView';
+import { StudentProfileView } from './components/student-profile/StudentProfileView';
 import { StudentDirectoryView } from './components/students/StudentDirectoryView';
 import {
   BRANCH_OPTIONS,
@@ -553,6 +554,12 @@ export function App() {
             onNavigate={(tab) => setActiveNav(tab)}
             onToast={showToast}
           />
+        ) : activeNav === 'student-profile' ? (
+          <StudentProfileView
+            onBack={() => setActiveNav('students')}
+            onNavigateTab={(tab) => setActiveNav(tab)}
+            onToast={showToast}
+          />
         ) : activeNav === 'home' ? (
           <main className="mx-auto w-full max-w-[1440px] space-y-6 px-4 pt-4 md:px-6 md:pt-5 lg:px-8">
             {/* Top Summary Row: Staff Profile + 4 Statistics Cards */}
@@ -695,8 +702,8 @@ export function App() {
           </div>
         )}
 
-        {/* Mobile Fixed Bottom Navigation Bar (hidden on Tablet/Laptop and during Add Student flow) */}
-        {!isAddingStudent && (
+        {/* Mobile Fixed Bottom Navigation Bar (hidden on Tablet/Laptop, Add Student, and Student Profile floating nav) */}
+        {!isAddingStudent && activeNav !== 'student-profile' && (
           <nav
             aria-label="Primary Navigation"
             className="fixed bottom-0 left-0 right-0 z-30 flex w-full items-center gap-1.5 border-t border-[#EAECF0] bg-white/95 px-2.5 pb-[max(0.5rem,env(safe-area-inset-bottom))] pt-2 backdrop-blur-md shadow-[0_-4px_16px_rgba(16,24,40,0.06)] md:hidden"
@@ -1017,6 +1024,17 @@ export function App() {
                   </div>
                 )}
               </div>
+
+              <button
+                type="button"
+                onClick={() => {
+                  setActiveSheet(null);
+                  setActiveNav('student-profile');
+                }}
+                className="w-full rounded-[10px] border border-[#EAECF0] bg-[#F2F4F7] py-2.5 text-[12.5px] font-semibold text-[#101828] hover:bg-[#EAECF0]"
+              >
+                Open Full Student Profile →
+              </button>
 
               <button
                 type="button"
