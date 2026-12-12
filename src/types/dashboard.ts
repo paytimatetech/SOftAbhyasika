@@ -2,6 +2,7 @@ export type NavTabId =
   | 'home'
   | 'owner-dashboard'
   | 'staff-management'
+  | 'roles-permissions'
   | 'staff-notifications'
   | 'students'
   | 'seats'
@@ -597,6 +598,32 @@ export interface StaffNotificationItem {
   isCompleted?: boolean;
   primaryActionLabel: string;
   targetNav?: NavTabId;
+}
+
+export type PermissionDomainId =
+  | 'students'
+  | 'seats'
+  | 'finance'
+  | 'audit';
+
+export interface RolePermissionToggle {
+  id: string;
+  domain: PermissionDomainId;
+  label: string;
+  description: string;
+  riskTag?: 'High Risk' | 'PIN Guarded' | 'Owner Only';
+  requiresPin?: boolean;
+}
+
+export interface StaffRoleTemplate {
+  id: string;
+  name: string;
+  description: string;
+  badgeText: string;
+  isSystemLocked?: boolean;
+  assignedStaffCount: number;
+  assignedStaffNames: string[];
+  enabledPermissionIds: string[];
 }
 
 export interface ShiftScheduleCardItem {

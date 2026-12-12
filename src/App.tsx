@@ -43,6 +43,7 @@ import { QrScannerView } from './components/qr-scanner/QrScannerView';
 import { RemindersDashboardView } from './components/reminders/RemindersDashboardView';
 import { OwnerReportsView } from './components/reports/OwnerReportsView';
 import { StudentRequestsView } from './components/requests/StudentRequestsView';
+import { RolesPermissionsView } from './components/roles/RolesPermissionsView';
 import { SeatManagementView } from './components/seats/SeatManagementView';
 import { OwnerSettingsView } from './components/settings/OwnerSettingsView';
 import { StaffManagementView } from './components/staff/StaffManagementView';
@@ -539,6 +540,12 @@ export function App() {
             onProfileClick={() => setActiveNav('owner-profile')}
             onToast={showToast}
           />
+        ) : activeNav === 'roles-permissions' ? (
+          <RolesPermissionsView
+            onBack={() => setActiveNav('more')}
+            onProfileClick={() => setActiveNav('owner-profile')}
+            onToast={showToast}
+          />
         ) : activeNav === 'staff-notifications' ? (
           <StaffNotificationsView
             onBack={() => setActiveNav('home')}
@@ -708,7 +715,8 @@ export function App() {
                         ? PROFILE_BOTTOM_NAV_ITEMS
                         : activeNav === 'more' ||
                             activeNav === 'owner-dashboard' ||
-                            activeNav === 'staff-management'
+                            activeNav === 'staff-management' ||
+                            activeNav === 'roles-permissions'
                           ? OWNER_BOTTOM_NAV_ITEMS
                           : BOTTOM_NAV_ITEMS
             ).map((item) => (
@@ -726,6 +734,7 @@ export function App() {
                   ((activeNav === 'requests' ||
                     activeNav === 'owner-profile' ||
                     activeNav === 'staff-management' ||
+                    activeNav === 'roles-permissions' ||
                     activeNav === 'staff-notifications') &&
                     item.id === 'more')
                 }

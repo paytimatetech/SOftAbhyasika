@@ -214,7 +214,13 @@ export function OwnerSettingsView({ onNavigateModule, onToast }: OwnerSettingsVi
                   <SettingsRow
                     key={row.id}
                     row={row}
-                    onClick={setActiveRow}
+                    onClick={(clicked) => {
+                      if (clicked.title === 'Staff Roles & Permissions') {
+                        onNavigateModule('roles-permissions');
+                        return;
+                      }
+                      setActiveRow(clicked);
+                    }}
                     isLast={idx === ACCESS_SECURITY_ROWS.length - 1}
                   />
                 ))}
