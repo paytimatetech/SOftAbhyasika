@@ -8,6 +8,7 @@ import {
   Settings,
   User,
   Users,
+  Wallet,
   Wrench,
 } from 'lucide-react';
 import type { NavTabId, StaffProfile } from '../types/dashboard';
@@ -20,6 +21,7 @@ const SIDEBAR_ITEMS: { id: NavTabId; label: string }[] = [
   { id: 'attendance', label: 'Attendance' },
   { id: 'reminders', label: 'Reminders' },
   { id: 'fees', label: 'Fees & Dues' },
+  { id: 'owner-fees', label: 'Cashflow & Ledger' },
   { id: 'requests', label: 'Student Requests' },
   { id: 'facilities', label: 'Facilities' },
   { id: 'more', label: 'Owner Settings' },
@@ -32,6 +34,7 @@ const NAV_ICONS: Record<NavTabId, typeof LayoutDashboard> = {
   seats: LayoutGrid,
   attendance: ClipboardCheck,
   fees: IndianRupee,
+  'owner-fees': Wallet,
   requests: Inbox,
   facilities: Wrench,
   reminders: Bell,

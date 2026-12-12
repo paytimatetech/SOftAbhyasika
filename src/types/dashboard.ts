@@ -7,6 +7,7 @@ export type NavTabId =
   | 'requests'
   | 'facilities'
   | 'fees'
+  | 'owner-fees'
   | 'reminders'
   | 'owner-profile';
 
@@ -348,6 +349,49 @@ export interface OwnerProfileSettingRow {
   description: string;
   badgeText?: string;
   details: { label: string; value: string }[];
+}
+
+export type CashflowPaymentStatus = 'pending' | 'overdue' | 'paid';
+
+export type CashflowFilterTabId = 'all' | 'pending' | 'overdue' | 'paid';
+
+export type ConsoleViewStateMode = 'active' | 'skeleton' | 'zero-dues';
+
+export interface CashflowSummaryCardItem {
+  id: string;
+  label: string;
+  amount: string;
+  subtext: string;
+  indicatorVariant?: 'green' | 'amber' | 'action-badge' | 'none';
+  badgeText?: string;
+}
+
+export interface IntakeTrendBar {
+  id: string;
+  dayLabel: string;
+  valueLabel: string;
+  valueAmount: number;
+  isToday?: boolean;
+}
+
+export interface CashflowLedgerRecord {
+  id: string;
+  studentName: string;
+  desk: string;
+  studentId: string;
+  shift: string;
+  invoiceAmount: number;
+  status: CashflowPaymentStatus;
+  statusText: string;
+  invoiceRef: string;
+  termOrDateLabel: string;
+  termOrDateValue: string;
+  secondaryDetailLabel?: string;
+  secondaryDetailValue?: string;
+  paymentMethod?: 'Cash' | 'UPI';
+  paymentReference?: string;
+  clearanceStatus?: string;
+  signedBy?: string;
 }
 
 

@@ -31,6 +31,7 @@ import { StatusBadge } from './components/StatusBadge';
 import { TaskCard } from './components/TaskCard';
 import { AddStudentView } from './components/admission/AddStudentView';
 import { AttendanceDashboardView } from './components/attendance/AttendanceDashboardView';
+import { CashflowLedgerView } from './components/collections/CashflowLedgerView';
 import { FacilityManagementView } from './components/facilities/FacilityManagementView';
 import { FeesDashboardView } from './components/fees/FeesDashboardView';
 import { OwnerProfileView } from './components/profile/OwnerProfileView';
@@ -414,6 +415,21 @@ export function App() {
             }}
             onToast={showToast}
           />
+        ) : activeNav === 'owner-fees' ? (
+          <CashflowLedgerView
+            onProfileClick={() => setActiveNav('owner-profile')}
+            onPaymentRecorded={(studentName, amount, method) => {
+              setExtraCollections((c) => c + amount);
+              setExtraTransactions((t) => t + 1);
+              prependActivity({
+                actorName: studentName,
+                description: `Owner POS fee collected (₹${amount.toLocaleString('en-IN')})`,
+                meta: `Abhyasika POS • ${method}`,
+                type: 'payment',
+              });
+            }}
+            onToast={showToast}
+          />
         ) : activeNav === 'reminders' ? (
           <RemindersDashboardView
             unreadNotifications={unreadNotifications}
@@ -585,7 +601,7 @@ export function App() {
           >
             {(activeNav === 'facilities'
               ? FACILITY_BOTTOM_NAV_ITEMS
-              : activeNav === 'fees'
+              : activeNav === 'fees' || activeNav === 'owner-fees'
                 ? FEES_BOTTOM_NAV_ITEMS
                 : activeNav === 'reminders'
                   ? REMINDERS_BOTTOM_NAV_ITEMS
@@ -601,6 +617,7 @@ export function App() {
                 useSettingsIconForMore={activeNav === 'more'}
                 isActive={
                   activeNav === item.id ||
+                  (activeNav === 'owner-fees' && item.id === 'fees') ||
                   (activeNav === 'requests' && item.id === 'more') ||
                   (activeNav === 'owner-profile' && item.id === 'more')
                 }

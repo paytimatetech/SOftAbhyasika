@@ -69,6 +69,7 @@ const NAV_ICONS: Record<NavTabId, typeof LayoutDashboard> = {
   requests: Inbox,
   facilities: Wrench,
   fees: IndianRupee,
+  'owner-fees': IndianRupee,
   reminders: Bell,
   'owner-profile': User,
 };
