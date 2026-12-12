@@ -1,4 +1,5 @@
 import {
+  BadgeCheck,
   BarChart3,
   Bell,
   ClipboardCheck,
@@ -90,6 +91,7 @@ const NAV_ICONS: Record<NavTabId, typeof LayoutDashboard> = {
   students: Users,
   'student-profile': User,
   'edit-student-profile': UserCog,
+  'my-membership': BadgeCheck,
   seats: LayoutGrid,
   attendance: ClipboardCheck,
   'owner-attendance': ClipboardCheck,

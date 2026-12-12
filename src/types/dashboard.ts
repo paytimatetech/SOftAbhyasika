@@ -7,6 +7,7 @@ export type NavTabId =
   | 'students'
   | 'student-profile'
   | 'edit-student-profile'
+  | 'my-membership'
   | 'seats'
   | 'attendance'
   | 'owner-attendance'
@@ -660,6 +661,22 @@ export interface EditStudentProfileFormState {
   address: string;
   examFocus: string;
   photoVariant: number;
+}
+
+export type TimelineMilestoneState = 'completed' | 'current' | 'upcoming';
+
+export interface MembershipTimelineMilestone {
+  id: string;
+  label: string;
+  dateText: string;
+  state: TimelineMilestoneState;
+}
+
+export interface MembershipHistoryEntry {
+  id: string;
+  planName: string;
+  dateRange: string;
+  statusLabel: 'Expired';
 }
 
 export interface ShiftScheduleCardItem {

@@ -85,8 +85,10 @@ export function PersonalInformationCard({
 
 export function StudyDetailsCard({
   profile,
+  onViewMembership,
 }: {
   profile: StudentPortalProfileData;
+  onViewMembership?: () => void;
 }) {
   return (
     <section aria-label="Study Details" className="space-y-2">
@@ -149,12 +151,21 @@ export function StudyDetailsCard({
         </div>
 
         {/* Row 4: Membership */}
-        <div className="flex items-center justify-between gap-3 py-3">
+        <button
+          type="button"
+          onClick={onViewMembership}
+          className="flex w-full items-center justify-between gap-3 py-3 text-left transition-colors hover:bg-[#F9FAFB]"
+        >
           <div className="flex items-center gap-3">
             <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#F2F4F7] text-[#101828]">
               <BadgeCheck className="h-4 w-4" strokeWidth={1.85} />
             </span>
-            <span className="text-[12.5px] font-medium text-[#667085]">Membership</span>
+            <div>
+              <span className="text-[12.5px] font-medium text-[#667085]">Membership</span>
+              {onViewMembership && (
+                <p className="text-[10px] font-semibold text-[#2684E8]">View plan details →</p>
+              )}
+            </div>
           </div>
           <div className="text-right">
             <span className="inline-block rounded-full bg-[#101828] px-2.5 py-0.5 text-[10.5px] font-semibold text-white">
@@ -164,7 +175,7 @@ export function StudyDetailsCard({
               {profile.membershipValidity}
             </p>
           </div>
-        </div>
+        </button>
       </div>
     </section>
   );

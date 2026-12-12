@@ -1,4 +1,5 @@
 import {
+  BadgeCheck,
   BarChart3,
   Bell,
   Building2,
@@ -28,6 +29,7 @@ const SIDEBAR_ITEMS: { id: NavTabId; label: string }[] = [
   { id: 'students', label: 'Students' },
   { id: 'student-profile', label: 'Student Profile' },
   { id: 'edit-student-profile', label: 'Edit Student Profile' },
+  { id: 'my-membership', label: 'My Membership' },
   { id: 'seats', label: 'Seats' },
   { id: 'attendance', label: 'Attendance' },
   { id: 'qr-scanner', label: 'Scan Attendance QR' },
@@ -51,6 +53,7 @@ const NAV_ICONS: Record<NavTabId, typeof LayoutDashboard> = {
   students: Users,
   'student-profile': User,
   'edit-student-profile': UserCog,
+  'my-membership': BadgeCheck,
   seats: LayoutGrid,
   attendance: ClipboardCheck,
   'qr-scanner': QrCode,

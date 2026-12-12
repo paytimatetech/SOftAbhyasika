@@ -109,7 +109,10 @@ export function StudentProfileView({
 
           {/* Lower / Right Column: Study Details + Account & Preferences + Security Footer */}
           <div className="space-y-5 lg:col-span-6">
-            <StudyDetailsCard profile={profile} />
+            <StudyDetailsCard
+              profile={profile}
+              onViewMembership={() => onNavigateTab('my-membership')}
+            />
 
             <AccountPreferencesCard
               onSelectAction={(id) => {
