@@ -34,6 +34,7 @@ import { TaskCard } from './components/TaskCard';
 import { AddStudentView } from './components/admission/AddStudentView';
 import { AttendanceDashboardView } from './components/attendance/AttendanceDashboardView';
 import { CashflowLedgerView } from './components/collections/CashflowLedgerView';
+import { EditStudentProfileView } from './components/edit-student-profile/EditStudentProfileView';
 import { FacilityManagementView } from './components/facilities/FacilityManagementView';
 import { FeesDashboardView } from './components/fees/FeesDashboardView';
 import { OwnerAttendanceLogView } from './components/owner-attendance/OwnerAttendanceLogView';
@@ -560,6 +561,12 @@ export function App() {
             onNavigateTab={(tab) => setActiveNav(tab)}
             onToast={showToast}
           />
+        ) : activeNav === 'edit-student-profile' ? (
+          <EditStudentProfileView
+            onBack={() => setActiveNav('student-profile')}
+            onCancel={() => setActiveNav('student-profile')}
+            onToast={showToast}
+          />
         ) : activeNav === 'home' ? (
           <main className="mx-auto w-full max-w-[1440px] space-y-6 px-4 pt-4 md:px-6 md:pt-5 lg:px-8">
             {/* Top Summary Row: Staff Profile + 4 Statistics Cards */}
@@ -702,8 +709,10 @@ export function App() {
           </div>
         )}
 
-        {/* Mobile Fixed Bottom Navigation Bar (hidden on Tablet/Laptop, Add Student, and Student Profile floating nav) */}
-        {!isAddingStudent && activeNav !== 'student-profile' && (
+        {/* Mobile Fixed Bottom Navigation Bar (hidden on Tablet/Laptop, Add Student, and dedicated Student Profile/Edit footer screens) */}
+        {!isAddingStudent &&
+          activeNav !== 'student-profile' &&
+          activeNav !== 'edit-student-profile' && (
           <nav
             aria-label="Primary Navigation"
             className="fixed bottom-0 left-0 right-0 z-30 flex w-full items-center gap-1.5 border-t border-[#EAECF0] bg-white/95 px-2.5 pb-[max(0.5rem,env(safe-area-inset-bottom))] pt-2 backdrop-blur-md shadow-[0_-4px_16px_rgba(16,24,40,0.06)] md:hidden"

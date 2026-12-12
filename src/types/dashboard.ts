@@ -6,6 +6,7 @@ export type NavTabId =
   | 'staff-notifications'
   | 'students'
   | 'student-profile'
+  | 'edit-student-profile'
   | 'seats'
   | 'attendance'
   | 'owner-attendance'
@@ -647,6 +648,18 @@ export interface StudentPortalProfileData {
   shiftTiming: string;
   membershipBadge: string;
   membershipValidity: string;
+}
+
+export interface EditStudentProfileFormState {
+  fullName: string;
+  registeredPhone: string;
+  email: string;
+  guardianPhone: string;
+  dob: string;
+  gender: string;
+  address: string;
+  examFocus: string;
+  photoVariant: number;
 }
 
 export interface ShiftScheduleCardItem {

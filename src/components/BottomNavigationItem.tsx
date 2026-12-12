@@ -11,6 +11,7 @@ import {
   Settings,
   ShieldCheck,
   User,
+  UserCog,
   Users,
   Wrench,
 } from 'lucide-react';
@@ -88,6 +89,7 @@ const NAV_ICONS: Record<NavTabId, typeof LayoutDashboard> = {
   'staff-notifications': Bell,
   students: Users,
   'student-profile': User,
+  'edit-student-profile': UserCog,
   seats: LayoutGrid,
   attendance: ClipboardCheck,
   'owner-attendance': ClipboardCheck,

@@ -114,9 +114,8 @@ export function StudentProfileView({
             <AccountPreferencesCard
               onSelectAction={(id) => {
                 if (id === 'edit-profile') {
-                  setDraftPhone(profile.phone);
-                  setDraftEmail(profile.email);
-                  setDraftAddress(profile.address);
+                  onNavigateTab('edit-student-profile');
+                  return;
                 }
                 setActiveActionModal(id);
               }}
