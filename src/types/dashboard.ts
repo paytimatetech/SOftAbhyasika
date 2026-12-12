@@ -7,7 +7,8 @@ export type NavTabId =
   | 'requests'
   | 'facilities'
   | 'fees'
-  | 'reminders';
+  | 'reminders'
+  | 'owner-profile';
 
 export type BadgeVariant = 'live' | 'success' | 'warning' | 'danger' | 'neutral' | 'blue';
 
@@ -331,6 +332,24 @@ export interface StudentReminderItem {
   noticeButtonType: 'prepare' | 'manual' | 'edit-schedule';
   trailingIcon: 'check' | 'pause';
 }
+
+export type OwnerProfileIconKey =
+  | 'user'
+  | 'building'
+  | 'shield'
+  | 'privacy'
+  | 'help'
+  | 'file';
+
+export interface OwnerProfileSettingRow {
+  id: string;
+  icon: OwnerProfileIconKey;
+  title: string;
+  description: string;
+  badgeText?: string;
+  details: { label: string; value: string }[];
+}
+
 
 
 

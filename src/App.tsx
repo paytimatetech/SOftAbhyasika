@@ -18,6 +18,7 @@ import {
   FACILITY_BOTTOM_NAV_ITEMS,
   FEES_BOTTOM_NAV_ITEMS,
   OWNER_BOTTOM_NAV_ITEMS,
+  PROFILE_BOTTOM_NAV_ITEMS,
   REMINDERS_BOTTOM_NAV_ITEMS,
 } from './components/BottomNavigationItem';
 import { ConnectivityCard } from './components/ConnectivityCard';
@@ -32,6 +33,7 @@ import { AddStudentView } from './components/admission/AddStudentView';
 import { AttendanceDashboardView } from './components/attendance/AttendanceDashboardView';
 import { FacilityManagementView } from './components/facilities/FacilityManagementView';
 import { FeesDashboardView } from './components/fees/FeesDashboardView';
+import { OwnerProfileView } from './components/profile/OwnerProfileView';
 import { RemindersDashboardView } from './components/reminders/RemindersDashboardView';
 import { StudentRequestsView } from './components/requests/StudentRequestsView';
 import { SeatManagementView } from './components/seats/SeatManagementView';
@@ -421,7 +423,16 @@ export function App() {
               setUnreadNotifications(0);
               setActiveSheet({ type: 'notifications' });
             }}
-            onProfileClick={() => setActiveNav('more')}
+            onProfileClick={() => setActiveNav('owner-profile')}
+            onToast={showToast}
+          />
+        ) : activeNav === 'owner-profile' ? (
+          <OwnerProfileView
+            onOpenOwnerSettings={() => setActiveNav('more')}
+            onLogoutSuccess={() => {
+              showToast('Logged out of Owner Profile safely');
+              setActiveNav('home');
+            }}
             onToast={showToast}
           />
         ) : activeNav === 'home' ? (
@@ -578,9 +589,11 @@ export function App() {
                 ? FEES_BOTTOM_NAV_ITEMS
                 : activeNav === 'reminders'
                   ? REMINDERS_BOTTOM_NAV_ITEMS
-                  : activeNav === 'more'
-                    ? OWNER_BOTTOM_NAV_ITEMS
-                    : BOTTOM_NAV_ITEMS
+                  : activeNav === 'owner-profile'
+                    ? PROFILE_BOTTOM_NAV_ITEMS
+                    : activeNav === 'more'
+                      ? OWNER_BOTTOM_NAV_ITEMS
+                      : BOTTOM_NAV_ITEMS
             ).map((item) => (
               <BottomNavigationItem
                 key={item.id}
@@ -588,7 +601,8 @@ export function App() {
                 useSettingsIconForMore={activeNav === 'more'}
                 isActive={
                   activeNav === item.id ||
-                  (activeNav === 'requests' && item.id === 'more')
+                  (activeNav === 'requests' && item.id === 'more') ||
+                  (activeNav === 'owner-profile' && item.id === 'more')
                 }
                 onSelect={handleSelectNav}
               />

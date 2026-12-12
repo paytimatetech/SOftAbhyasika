@@ -6,6 +6,7 @@ import {
   LayoutDashboard,
   LayoutGrid,
   Settings,
+  User,
   Users,
   Wrench,
 } from 'lucide-react';
@@ -22,6 +23,7 @@ const SIDEBAR_ITEMS: { id: NavTabId; label: string }[] = [
   { id: 'requests', label: 'Student Requests' },
   { id: 'facilities', label: 'Facilities' },
   { id: 'more', label: 'Owner Settings' },
+  { id: 'owner-profile', label: 'Owner Profile' },
 ];
 
 const NAV_ICONS: Record<NavTabId, typeof LayoutDashboard> = {
@@ -34,6 +36,7 @@ const NAV_ICONS: Record<NavTabId, typeof LayoutDashboard> = {
   facilities: Wrench,
   reminders: Bell,
   more: Settings,
+  'owner-profile': User,
 };
 
 interface SidebarNavProps {

@@ -7,6 +7,7 @@ import {
   LayoutGrid,
   Menu,
   Settings,
+  User,
   Users,
   Wrench,
 } from 'lucide-react';
@@ -51,6 +52,14 @@ export const OWNER_BOTTOM_NAV_ITEMS: BottomNavConfig[] = [
 
 export const REMINDERS_BOTTOM_NAV_ITEMS: BottomNavConfig[] = OWNER_BOTTOM_NAV_ITEMS;
 
+export const PROFILE_BOTTOM_NAV_ITEMS: BottomNavConfig[] = [
+  { id: 'home', label: 'Home' },
+  { id: 'students', label: 'Students' },
+  { id: 'seats', label: 'Seats' },
+  { id: 'fees', label: 'Fees' },
+  { id: 'more', label: 'More' },
+];
+
 const NAV_ICONS: Record<NavTabId, typeof LayoutDashboard> = {
   home: LayoutDashboard,
   students: Users,
@@ -61,6 +70,7 @@ const NAV_ICONS: Record<NavTabId, typeof LayoutDashboard> = {
   facilities: Wrench,
   fees: IndianRupee,
   reminders: Bell,
+  'owner-profile': User,
 };
 
 interface BottomNavigationItemProps {
