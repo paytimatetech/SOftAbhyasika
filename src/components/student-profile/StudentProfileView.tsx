@@ -66,7 +66,7 @@ export function StudentProfileView({
     setFloatingTab(tab);
     if (tab === 'attendance') {
       onToast('Opening Attendance overview');
-      onNavigateTab('attendance');
+      onNavigateTab('student-attendance');
       return;
     }
     if (tab === 'fees') {

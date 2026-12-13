@@ -1,0 +1,145 @@
+import { useState } from 'react';
+import { X } from 'lucide-react';
+import {
+  FULL_STUDENT_ATTENDANCE_HISTORY,
+  RECENT_STUDENT_ATTENDANCE_SESSIONS,
+} from '../../data/mockStudentAttendance';
+import { AttendanceCalendarCard } from './AttendanceCalendarCard';
+import { MonthlyAttendanceOverviewCard } from './MonthlyAttendanceOverviewCard';
+import { RecentAttendanceSection } from './RecentAttendanceSection';
+import { StudentAttendanceHeader } from './StudentAttendanceHeader';
+
+interface StudentAttendanceViewProps {
+  onBack: () => void;
+  onOpenQrScanner: () => void;
+  onProfileClick: () => void;
+  onToast: (message: string) => void;
+}
+
+/**
+ * Full-screen responsive Student Attendance Management screen.
+ */
+export function StudentAttendanceView({
+  onBack,
+  onOpenQrScanner,
+  onProfileClick,
+  onToast,
+}: StudentAttendanceViewProps) {
+  const [selectedMonth, setSelectedMonth] = useState('Oct 2026');
+  const [selectedDay, setSelectedDay] = useState(6);
+  const [historyOpen, setHistoryOpen] = useState(false);
+
+  return (
+    <div className="min-h-screen w-full bg-[#F7F8FA] pb-12">
+      <StudentAttendanceHeader
+        onBack={onBack}
+        onQrScannerClick={onOpenQrScanner}
+        onProfileClick={onProfileClick}
+      />
+
+      <main className="mx-auto w-full max-w-[1440px] space-y-5 px-4 pt-4 md:px-6 md:pt-6 lg:px-8">
+        <div className="grid grid-cols-1 gap-5 lg:grid-cols-12 lg:items-start lg:gap-6">
+          {/* Left Column: Monthly Overview + Calendar */}
+          <div className="space-y-4 lg:col-span-6">
+            <MonthlyAttendanceOverviewCard selectedMonth={selectedMonth} />
+
+            <AttendanceCalendarCard
+              selectedMonth={selectedMonth}
+              onChangeMonth={(m) => {
+                setSelectedMonth(m);
+                onToast(`Viewing attendance for ${m}`);
+              }}
+              selectedDay={selectedDay}
+              onSelectDay={setSelectedDay}
+            />
+          </div>
+
+          {/* Right Column: Recent Attendance Sessions + Full History */}
+          <div className="lg:col-span-6">
+            <RecentAttendanceSection
+              sessions={RECENT_STUDENT_ATTENDANCE_SESSIONS}
+              onViewFullHistory={() => setHistoryOpen(true)}
+            />
+          </div>
+        </div>
+      </main>
+
+      {/* Complete Monthly History Modal */}
+      {historyOpen && (
+        <div
+          className="fixed inset-0 z-50 flex items-end justify-center bg-[#101828]/45 p-0 backdrop-blur-[2px] sm:items-center sm:p-4"
+          onClick={() => setHistoryOpen(false)}
+        >
+          <div
+            className="w-full max-w-md rounded-t-[20px] bg-white p-5 shadow-xl sm:rounded-[18px]"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-start justify-between border-b border-[#EAECF0] pb-3">
+              <div>
+                <p className="text-[10.5px] font-semibold uppercase tracking-[0.06em] text-[#2684E8]">
+                  COMPLETE MONTHLY LOG
+                </p>
+                <h3 className="mt-0.5 text-[15px] font-semibold text-[#101828]">
+                  Attendance History • {selectedMonth}
+                </h3>
+              </div>
+              <button
+                type="button"
+                onClick={() => setHistoryOpen(false)}
+                className="rounded-full p-1 text-[#667085] hover:bg-[#F2F4F7]"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            <div className="mt-4 max-h-[320px] space-y-2 overflow-y-auto pr-1 text-[12px]">
+              {FULL_STUDENT_ATTENDANCE_HISTORY.map((entry) => (
+                <div
+                  key={entry.id}
+                  className="flex items-center justify-between rounded-[11px] border border-[#EAECF0] bg-[#F7F8FA] p-3"
+                >
+                  <div>
+                    <p className="font-semibold text-[#101828]">
+                      {entry.dayNumber} {entry.monthShort} • {entry.title}
+                    </p>
+                    <p
+                      className={`text-[10.5px] ${
+                        entry.isAbsentMessage ? 'text-[#F04438]' : 'text-[#667085]'
+                      }`}
+                    >
+                      {entry.timingOrMessage}
+                    </p>
+                  </div>
+                  <div className="text-right">
+                    <span
+                      className={`rounded-full px-2 py-0.5 text-[10px] font-semibold ${
+                        entry.status === 'Absent'
+                          ? 'bg-[#FEE4E2] text-[#F04438]'
+                          : entry.status === 'Late'
+                            ? 'bg-[#FFF4E5] text-[#F79009]'
+                            : 'bg-[#EAF8F0] text-[#12B76A]'
+                      }`}
+                    >
+                      {entry.status}
+                    </span>
+                    <p className="mt-1 text-[10.5px] font-semibold text-[#344054]">
+                      {entry.duration}
+                    </p>
+                  </div>
+                </div>
+              ))}
+            </div>
+
+            <button
+              type="button"
+              onClick={() => setHistoryOpen(false)}
+              className="mt-4 w-full rounded-full bg-[#101828] py-2.5 text-[12.5px] font-semibold text-white"
+            >
+              Close History
+            </button>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}

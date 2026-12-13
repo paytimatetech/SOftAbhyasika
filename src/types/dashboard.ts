@@ -6,6 +6,7 @@ export type NavTabId =
   | 'staff-notifications'
   | 'students'
   | 'student-home'
+  | 'student-attendance'
   | 'student-fees'
   | 'student-profile'
   | 'edit-student-profile'
@@ -704,6 +705,33 @@ export interface StudentRecentPaymentItem {
   amount: number;
   statusLabel: 'Paid';
   receiptRef: string;
+}
+
+export type StudentCalendarDayState =
+  | 'present'
+  | 'absent'
+  | 'late'
+  | 'upcoming';
+
+export interface StudentAttendanceCalendarDay {
+  day: number;
+  label: string;
+  state: StudentCalendarDayState;
+  timing?: string;
+  duration?: string;
+}
+
+export interface StudentAttendanceSession {
+  id: string;
+  dayNumber: string;
+  monthShort: string;
+  title: string;
+  dayTag: string;
+  isTodayBadge?: boolean;
+  timingOrMessage: string;
+  isAbsentMessage?: boolean;
+  status: 'Present' | 'Absent' | 'Late';
+  duration: string;
 }
 
 export interface ShiftScheduleCardItem {

@@ -53,7 +53,7 @@ export function StudentHomeView({ onNavigate, onToast }: StudentHomeViewProps) {
   ) => {
     setBottomTab(tab);
     if (tab === 'attendance') {
-      onNavigate('attendance');
+      onNavigate('student-attendance');
       return;
     }
     if (tab === 'fees') {
@@ -98,13 +98,17 @@ export function StudentHomeView({ onNavigate, onToast }: StudentHomeViewProps) {
           <div className="space-y-4 lg:col-span-6">
             <FeesAndAttendanceSection
               onViewFees={() => onNavigate('student-fees')}
-              onViewAttendanceLogs={() => onNavigate('attendance')}
+              onViewAttendanceLogs={() => onNavigate('student-attendance')}
             />
 
             <StudentQuickActionsGrid
               onSelectAction={(id, targetNav) => {
                 if (id === 'fees-ledger') {
                   onNavigate('student-fees');
+                  return;
+                }
+                if (id === 'attendance') {
+                  onNavigate('student-attendance');
                   return;
                 }
                 if (id === 'new-requests') {
