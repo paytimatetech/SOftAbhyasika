@@ -9,20 +9,20 @@ export const STUDENT_HOME_QUICK_ACTIONS: {
   {
     id: 'my-seat',
     title: 'My Seat',
-    subtitle: 'Desk matrix',
-    targetNav: 'seats',
+    subtitle: 'Desk A-24 & Plan',
+    targetNav: 'my-membership',
   },
   {
     id: 'fees-ledger',
     title: 'Fees Ledger',
     subtitle: 'Receipts & dues',
-    targetNav: 'fees',
+    targetNav: 'student-fees',
   },
   {
     id: 'attendance',
     title: 'Attendance',
     subtitle: 'Daily check-in',
-    targetNav: 'attendance',
+    targetNav: 'student-attendance',
   },
   {
     id: 'new-requests',

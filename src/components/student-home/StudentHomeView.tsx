@@ -67,7 +67,7 @@ export function StudentHomeView({ onNavigate }: StudentHomeViewProps) {
           {/* Left Column: Current Seat + Membership Overview */}
           <div className="space-y-4 lg:col-span-6">
             <CurrentSeatCard
-              onViewSeat={() => onNavigate('seats')}
+              onViewSeat={() => onNavigate('my-membership')}
               onRequestChange={() => onNavigate('create-request')}
               onOpenDeskQr={() => setSeatQrOpen(true)}
             />

@@ -34,7 +34,7 @@ export const BOTTOM_NAV_ITEMS: BottomNavConfig[] = [
   { id: 'students', label: 'Students' },
   { id: 'seats', label: 'Seats' },
   { id: 'attendance', label: 'Attendance' },
-  { id: 'more', label: 'More' },
+  { id: 'fees', label: 'Fees' },
 ];
 
 export const FACILITY_BOTTOM_NAV_ITEMS: BottomNavConfig[] = [

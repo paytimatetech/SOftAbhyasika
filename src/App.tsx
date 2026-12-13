@@ -76,10 +76,12 @@ import {
   SHIFT_OPTIONS,
   STAFF_PROFILE,
 } from './data/mockDashboard';
+import { ROLE_ALLOWED_TABS, ROLE_HOME_NAV } from './data/roleAccess';
 import type {
   ActivityFeedItem,
   AttendanceActivityRecord,
   AttendanceEventAction,
+  AuthRoleId,
   NavTabId,
   PlansConfigTabId,
   QuickActionItem,
@@ -107,7 +109,8 @@ type ActiveSheet =
 export function App() {
   const [selectedBranch, setSelectedBranch] = useState(BRANCH_OPTIONS[0]);
   const [selectedShift, setSelectedShift] = useState(SHIFT_OPTIONS[0]);
-  const [activeNav, setActiveNav] = useState<NavTabId>('home');
+  const [activeRole, setActiveRole] = useState<AuthRoleId>('student');
+  const [activeNav, setActiveNav] = useState<NavTabId>('auth');
   const [plansConfigTab, setPlansConfigTab] = useState<PlansConfigTabId>('plans');
   const [isAddingStudent, setIsAddingStudent] = useState(false);
   const [tasks, setTasks] = useState<UrgentTaskItem[]>(INITIAL_URGENT_TASKS);
@@ -247,7 +250,23 @@ export function App() {
 
   const handleSelectNav = (id: NavTabId) => {
     setIsAddingStudent(false);
-    setActiveNav(id);
+    if (id === 'auth') {
+      setActiveNav('auth');
+      return;
+    }
+
+    let resolvedId = id;
+    if (activeRole === 'owner') {
+      if (id === 'home') resolvedId = 'owner-dashboard';
+      else if (id === 'attendance') resolvedId = 'owner-attendance';
+      else if (id === 'fees') resolvedId = 'owner-fees';
+    }
+
+    if (!ROLE_ALLOWED_TABS[activeRole].includes(resolvedId)) {
+      showToast(`Restricted module for ${activeRole} login — switch role to access`);
+      return;
+    }
+    setActiveNav(resolvedId);
   };
 
   const visibleActivities = activities.slice(0, 4);
@@ -257,11 +276,17 @@ export function App() {
       {/* Tablet & Laptop Sidebar Navigation */}
       {activeNav !== 'auth' && (
         <SidebarNav
+          activeRole={activeRole}
           activeNav={activeNav}
           onSelect={handleSelectNav}
+          onSwitchAccount={() => {
+            setActiveSheet(null);
+            setIsAddingStudent(false);
+            setActiveNav('auth');
+            showToast('Signed out — choose Student, Staff, or Owner portal');
+          }}
           selectedBranch={selectedBranch}
           selectedShift={selectedShift}
-          profile={STAFF_PROFILE}
         />
       )}
 
@@ -292,7 +317,11 @@ export function App() {
               setUnreadNotifications(0);
               setActiveSheet({ type: 'notifications' });
             }}
-            onSettingsClick={() => setActiveNav('more')}
+            onSettingsClick={() =>
+              activeRole === 'owner'
+                ? setActiveNav('more')
+                : setActiveSheet({ type: 'settings' })
+            }
           />
         )}
 
@@ -302,11 +331,17 @@ export function App() {
             selectedBranch={selectedBranch}
             branchOptions={BRANCH_OPTIONS}
             onChangeBranch={(branch) => setSelectedBranch(branch)}
-            onAuthenticated={(targetNav, msg) => {
+            onAuthenticated={(role, targetNav, msg) => {
+              setActiveRole(role);
+              setIsAddingStudent(false);
               setActiveNav(targetNav);
               showToast(msg);
             }}
-            onBackToWorkspace={() => setActiveNav('home')}
+            onBackToWorkspace={(role) => {
+              setActiveRole(role);
+              setIsAddingStudent(false);
+              setActiveNav(ROLE_HOME_NAV[role]);
+            }}
             onToast={showToast}
           />
         ) : isAddingStudent ? (
@@ -352,7 +387,11 @@ export function App() {
               setUnreadNotifications(0);
               setActiveSheet({ type: 'notifications' });
             }}
-            onSettingsClick={() => setActiveNav('more')}
+            onSettingsClick={() =>
+              activeRole === 'owner'
+                ? setActiveNav('more')
+                : setActiveSheet({ type: 'settings' })
+            }
             onProfileIconClick={() => setActiveSheet({ type: 'settings' })}
             onAddStudentClick={() => setIsAddingStudent(true)}
             onToast={showToast}
@@ -592,7 +631,7 @@ export function App() {
               setActiveSheet({ type: 'notifications' });
             }}
             onProfileClick={() => setActiveNav('owner-profile')}
-            onNavigate={setActiveNav}
+            onNavigate={handleSelectNav}
             onToast={showToast}
           />
         ) : activeNav === 'branches' ? (
@@ -627,25 +666,27 @@ export function App() {
           <StaffNotificationsView
             onBack={() => setActiveNav('home')}
             onProfileClick={() => setActiveSheet({ type: 'settings' })}
-            onNavigate={(tab) => setActiveNav(tab)}
+            onNavigate={handleSelectNav}
             onToast={showToast}
           />
         ) : activeNav === 'student-home' ? (
           <StudentHomeView
-            onNavigate={(tab) => setActiveNav(tab)}
+            onNavigate={handleSelectNav}
             onToast={showToast}
           />
         ) : activeNav === 'student-notifications' ? (
           <StudentNotificationsView
             onBack={() => setActiveNav('student-home')}
             onProfileClick={() => setActiveNav('student-profile')}
-            onNavigate={(tab) => setActiveNav(tab)}
+            onNavigate={handleSelectNav}
             onToast={showToast}
           />
         ) : activeNav === 'student-attendance' ? (
           <StudentAttendanceView
             onBack={() => setActiveNav('student-home')}
-            onOpenQrScanner={() => setActiveNav('qr-scanner')}
+            onOpenQrScanner={() =>
+              showToast('Show your Student Pass QR on Home screen at Gate #01')
+            }
             onProfileClick={() => setActiveNav('student-profile')}
             onToast={showToast}
           />
@@ -699,7 +740,7 @@ export function App() {
         ) : activeNav === 'student-profile' ? (
           <StudentProfileView
             onBack={() => setActiveNav('student-home')}
-            onNavigateTab={(tab) => setActiveNav(tab)}
+            onNavigateTab={handleSelectNav}
             onToast={showToast}
           />
         ) : activeNav === 'edit-student-profile' ? (
@@ -711,7 +752,7 @@ export function App() {
         ) : activeNav === 'my-membership' ? (
           <MyMembershipView
             onBack={() => setActiveNav('student-profile')}
-            onNavigateToRequests={() => setActiveNav('requests')}
+            onNavigateToRequests={() => setActiveNav('create-request')}
             onToast={showToast}
           />
         ) : activeNav === 'home' ? (
@@ -841,10 +882,10 @@ export function App() {
           </main>
         ) : (
           <OwnerSettingsView
-            onNavigateModule={(tab) => setActiveNav(tab)}
+            onNavigateModule={handleSelectNav}
             onOpenPlansConfig={(tab) => {
               setPlansConfigTab(tab);
-              setActiveNav('plans-config');
+              handleSelectNav('plans-config');
             }}
             onToast={showToast}
           />
@@ -1103,6 +1144,17 @@ export function App() {
               </span>
               <span className="font-semibold text-[#12B76A]">Enabled</span>
             </div>
+            <button
+              type="button"
+              onClick={() => {
+                setActiveSheet(null);
+                setActiveNav('auth');
+                showToast('Signed out — switch Student, Staff, or Owner login');
+              }}
+              className="mt-1 w-full rounded-[10px] bg-[#FEE4E2] py-2.5 text-[12.5px] font-semibold text-[#B42318] transition-colors hover:bg-[#FECDCA]"
+            >
+              Switch Role / Log Out
+            </button>
           </div>
         </ActionSheet>
 

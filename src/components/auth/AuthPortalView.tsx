@@ -16,8 +16,8 @@ interface AuthPortalViewProps {
   selectedBranch: string;
   branchOptions: string[];
   onChangeBranch: (branch: string) => void;
-  onAuthenticated: (targetNav: NavTabId, message: string) => void;
-  onBackToWorkspace: () => void;
+  onAuthenticated: (role: AuthRoleId, targetNav: NavTabId, message: string) => void;
+  onBackToWorkspace: (role: AuthRoleId) => void;
   onToast: (message: string) => void;
 }
 
@@ -51,7 +51,7 @@ export function AuthPortalView({
         : role === 'staff'
           ? 'Rahul Sharma (Front Desk Staff)'
           : 'Tejas Sharma (Owner HQ)';
-    onAuthenticated(roleToHomeNav[role], `Signed in as ${label}`);
+    onAuthenticated(role, roleToHomeNav[role], `Signed in as ${label}`);
   };
 
   const handleResetRequest = () => {
@@ -85,11 +85,11 @@ export function AuthPortalView({
 
           <button
             type="button"
-            onClick={onBackToWorkspace}
+            onClick={() => onBackToWorkspace(selectedRole)}
             className="inline-flex items-center gap-1.5 rounded-full border border-[#EAECF0] bg-[#F7F8FA] px-3 py-1.5 text-[11.5px] font-semibold text-[#101828] transition-colors hover:bg-[#EAECF0]"
           >
             <ArrowLeft className="h-3.5 w-3.5" strokeWidth={1.9} />
-            <span>Back to App</span>
+            <span>Continue to {selectedRole === 'student' ? 'Student' : selectedRole === 'staff' ? 'Staff' : 'Owner'} App</span>
           </button>
         </div>
       </header>
@@ -190,6 +190,7 @@ export function AuthPortalView({
                 onOpenForgot={() => setForgotOpen(true)}
                 onLoginSuccess={(role, identifier) =>
                   onAuthenticated(
+                    role,
                     roleToHomeNav[role],
                     `Signed in (${identifier})`,
                   )
@@ -204,6 +205,7 @@ export function AuthPortalView({
                 onChangeBranch={onChangeBranch}
                 onRegisterSuccess={({ role, fullName, branch }) =>
                   onAuthenticated(
+                    role,
                     roleToHomeNav[role],
                     `Welcome ${fullName}! Account registered at ${branch}`,
                   )
