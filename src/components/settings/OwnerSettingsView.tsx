@@ -190,7 +190,7 @@ export function OwnerSettingsView({
                   <SettingsRow
                     key={row.id}
                     row={row}
-                    onClick={setActiveRow}
+                    onClick={() => onNavigateModule('branches')}
                     isLast={idx === BRANCH_IDENTITY_ROWS.length - 1}
                   />
                 ))}

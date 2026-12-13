@@ -1,6 +1,7 @@
 export type NavTabId =
   | 'home'
   | 'owner-dashboard'
+  | 'branches'
   | 'staff-management'
   | 'roles-permissions'
   | 'staff-notifications'
@@ -944,6 +945,25 @@ export interface OwnerExpenseRecord {
   dateText: string;
   paymentMode: 'UPI' | 'NEFT' | 'Cash' | 'Auto-Debit';
   status: 'paid' | 'due';
+}
+
+export type BranchOperationalStatus = 'active' | 'maintenance' | 'expanding';
+
+export interface BranchDirectoryRecord {
+  id: string;
+  code: string;
+  name: string;
+  address: string;
+  phone: string;
+  supportEmail: string;
+  managerName: string;
+  openingHours: string;
+  totalSeats: number;
+  occupiedSeats: number;
+  lockerCount: number;
+  monthlyCollectionInr: number;
+  status: BranchOperationalStatus;
+  isPrimaryHq?: boolean;
 }
 
 

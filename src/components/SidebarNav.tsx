@@ -28,6 +28,7 @@ import { StatusBadge } from './StatusBadge';
 const SIDEBAR_ITEMS: { id: NavTabId; label: string }[] = [
   { id: 'home', label: 'Staff Dashboard' },
   { id: 'owner-dashboard', label: 'Owner Dashboard' },
+  { id: 'branches', label: 'Branches & HQ' },
   { id: 'staff-management', label: 'Staff & Shifts' },
   { id: 'roles-permissions', label: 'Roles & Permissions' },
   { id: 'students', label: 'Students' },
@@ -64,6 +65,7 @@ const SIDEBAR_ITEMS: { id: NavTabId; label: string }[] = [
 const NAV_ICONS: Record<NavTabId, typeof LayoutDashboard> = {
   home: LayoutDashboard,
   'owner-dashboard': Building2,
+  branches: Building2,
   'staff-management': Users,
   'roles-permissions': ShieldCheck,
   students: Users,

@@ -2,6 +2,7 @@ import {
   BadgeCheck,
   BarChart3,
   Bell,
+  Building2,
   CalendarCheck,
   ClipboardCheck,
   Inbox,
@@ -89,6 +90,7 @@ export const OWNER_ATTENDANCE_BOTTOM_NAV_ITEMS: BottomNavConfig[] = [
 const NAV_ICONS: Record<NavTabId, typeof LayoutDashboard> = {
   home: LayoutDashboard,
   'owner-dashboard': LayoutDashboard,
+  branches: Building2,
   'staff-management': Users,
   'roles-permissions': ShieldCheck,
   'staff-notifications': Bell,

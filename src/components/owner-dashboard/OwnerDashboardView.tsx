@@ -155,6 +155,14 @@ export function OwnerDashboardView({
 
             <button
               type="button"
+              onClick={() => onNavigate('branches')}
+              className="inline-flex items-center gap-1.5 rounded-[10px] border border-[#EAECF0] bg-white px-3 py-2 text-[11.5px] font-semibold text-[#101828] shadow-[0_1px_2px_rgba(16,24,40,0.03)] transition-colors hover:bg-[#F2F4F7]"
+            >
+              <span>Branches</span>
+            </button>
+
+            <button
+              type="button"
               onClick={() => onNavigate('expenses')}
               className="inline-flex items-center gap-1.5 rounded-[10px] border border-[#EAECF0] bg-white px-3 py-2 text-[11.5px] font-semibold text-[#101828] shadow-[0_1px_2px_rgba(16,24,40,0.03)] transition-colors hover:bg-[#F2F4F7]"
             >

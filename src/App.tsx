@@ -33,6 +33,7 @@ import { StatusBadge } from './components/StatusBadge';
 import { TaskCard } from './components/TaskCard';
 import { AddStudentView } from './components/admission/AddStudentView';
 import { AttendanceDashboardView } from './components/attendance/AttendanceDashboardView';
+import { BranchesView } from './components/branches/BranchesView';
 import { CashflowLedgerView } from './components/collections/CashflowLedgerView';
 import { CreateFacilityTicketView } from './components/create-facility-ticket/CreateFacilityTicketView';
 import { CreateRequestView } from './components/create-request/CreateRequestView';
@@ -577,6 +578,14 @@ export function App() {
             }}
             onProfileClick={() => setActiveNav('owner-profile')}
             onNavigate={setActiveNav}
+            onToast={showToast}
+          />
+        ) : activeNav === 'branches' ? (
+          <BranchesView
+            activeBranchName={selectedBranch}
+            onSelectActiveBranch={(branchName) => setSelectedBranch(branchName)}
+            onBack={() => setActiveNav('owner-dashboard')}
+            onProfileClick={() => setActiveNav('owner-profile')}
             onToast={showToast}
           />
         ) : activeNav === 'staff-management' ? (
