@@ -18,6 +18,7 @@ export type NavTabId =
   | 'edit-student-profile'
   | 'my-membership'
   | 'seats'
+  | 'lockers'
   | 'attendance'
   | 'owner-attendance'
   | 'qr-scanner'
@@ -851,6 +852,39 @@ export interface LibraryAnnouncementItem {
   branchTag: string;
   pinned?: boolean;
   tone: 'blue' | 'warning' | 'success';
+}
+
+export type LockerTierId = 'upper' | 'lower';
+
+export type LockerStatus = 'available' | 'occupied' | 'pending' | 'maintenance';
+
+export interface LockerUnit {
+  id: string;
+  code: string;
+  tier: LockerTierId;
+  tierLabel: string;
+  status: LockerStatus;
+  studentName?: string;
+  studentId?: string;
+  seatCode?: string;
+  keyTag: string;
+  depositAmount: number;
+  monthlyRent: number;
+  validUntil?: string;
+  issueNote?: string;
+}
+
+export interface LockerRequestItem {
+  id: string;
+  requestCode: string;
+  studentName: string;
+  studentId: string;
+  seatCode: string;
+  shiftLabel: string;
+  requestedLockerCode: string;
+  tierLabel: string;
+  requestedAt: string;
+  depositStatus: string;
 }
 
 

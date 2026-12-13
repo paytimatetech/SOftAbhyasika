@@ -39,6 +39,7 @@ import { CreateRequestView } from './components/create-request/CreateRequestView
 import { EditStudentProfileView } from './components/edit-student-profile/EditStudentProfileView';
 import { FacilityManagementView } from './components/facilities/FacilityManagementView';
 import { FeesDashboardView } from './components/fees/FeesDashboardView';
+import { LockerManagementView } from './components/lockers/LockerManagementView';
 import { MyMembershipView } from './components/my-membership/MyMembershipView';
 import { OwnerAttendanceLogView } from './components/owner-attendance/OwnerAttendanceLogView';
 import { OwnerDashboardView } from './components/owner-dashboard/OwnerDashboardView';
@@ -433,6 +434,28 @@ export function App() {
             }}
             onProfileClick={() => setActiveSheet({ type: 'settings' })}
             onOpenRequests={() => setActiveNav('requests')}
+            onToast={showToast}
+          />
+        ) : activeNav === 'lockers' ? (
+          <LockerManagementView
+            selectedBranch={selectedBranch}
+            unreadNotifications={unreadNotifications}
+            onBack={() => setActiveNav('home')}
+            onNotificationClick={() => {
+              setUnreadNotifications(0);
+              setActiveSheet({ type: 'notifications' });
+            }}
+            onProfileClick={() => setActiveSheet({ type: 'settings' })}
+            onKeyDepositCollected={(studentName, amount) => {
+              setExtraCollections((c) => c + amount);
+              setExtraTransactions((t) => t + 1);
+              prependActivity({
+                actorName: studentName,
+                description: `Locker key issued (₹${amount.toLocaleString('en-IN')})`,
+                meta: `${selectedBranch} • Key Deposit & Rent`,
+                type: 'payment',
+              });
+            }}
             onToast={showToast}
           />
         ) : activeNav === 'fees' ? (
