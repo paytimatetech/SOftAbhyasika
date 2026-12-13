@@ -96,6 +96,7 @@ const NAV_ICONS: Record<NavTabId, typeof LayoutDashboard> = {
   'request-details': Inbox,
   'create-request': Inbox,
   'student-facilities': Wrench,
+  'create-facility-ticket': Wrench,
   'student-profile': User,
   'edit-student-profile': UserCog,
   'my-membership': BadgeCheck,

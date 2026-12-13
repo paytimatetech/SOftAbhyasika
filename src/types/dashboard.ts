@@ -11,6 +11,7 @@ export type NavTabId =
   | 'request-details'
   | 'create-request'
   | 'student-facilities'
+  | 'create-facility-ticket'
   | 'student-profile'
   | 'edit-student-profile'
   | 'my-membership'
@@ -781,6 +782,23 @@ export interface StudentFacilityTicket {
   reportedAt: string;
   icon: StudentFacilityIconKey;
   technicianNote: string;
+}
+
+export type FacilityTicketCategoryId =
+  | 'ac'
+  | 'electrical'
+  | 'wifi'
+  | 'cleaning'
+  | 'furniture'
+  | 'other';
+
+export type FacilityUrgencyId = 'low' | 'medium' | 'high';
+
+export interface FacilityPhotoAttachment {
+  id: string;
+  fileName: string;
+  fileSize: string;
+  statusText: string;
 }
 
 export interface ShiftScheduleCardItem {

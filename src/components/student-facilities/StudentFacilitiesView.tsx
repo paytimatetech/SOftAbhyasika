@@ -20,6 +20,7 @@ import { CurrentZoneCard, FacilityStatsRow } from './ZoneAndStatsSection';
 interface StudentFacilitiesViewProps {
   onBack: () => void;
   onProfileClick: () => void;
+  onReportIssueClick?: () => void;
   onToast: (message: string) => void;
 }
 
@@ -29,6 +30,7 @@ interface StudentFacilitiesViewProps {
 export function StudentFacilitiesView({
   onBack,
   onProfileClick,
+  onReportIssueClick,
   onToast,
 }: StudentFacilitiesViewProps) {
   const [tickets, setTickets] = useState<StudentFacilityTicket[]>(
@@ -145,7 +147,11 @@ export function StudentFacilitiesView({
             <section aria-label="Report Facility Issue" className="pt-1 text-center">
               <button
                 type="button"
-                onClick={() => setReportModalOpen(true)}
+                onClick={() =>
+                  onReportIssueClick
+                    ? onReportIssueClick()
+                    : setReportModalOpen(true)
+                }
                 className="inline-flex h-[46px] w-full items-center justify-center gap-2 rounded-full bg-[#030B20] px-5 text-[13px] font-semibold text-white shadow-[0_3px_10px_rgba(3,11,32,0.18)] transition-colors hover:bg-[#101828]"
               >
                 <Plus className="h-4 w-4" strokeWidth={2.2} />

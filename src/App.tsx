@@ -34,6 +34,7 @@ import { TaskCard } from './components/TaskCard';
 import { AddStudentView } from './components/admission/AddStudentView';
 import { AttendanceDashboardView } from './components/attendance/AttendanceDashboardView';
 import { CashflowLedgerView } from './components/collections/CashflowLedgerView';
+import { CreateFacilityTicketView } from './components/create-facility-ticket/CreateFacilityTicketView';
 import { CreateRequestView } from './components/create-request/CreateRequestView';
 import { EditStudentProfileView } from './components/edit-student-profile/EditStudentProfileView';
 import { FacilityManagementView } from './components/facilities/FacilityManagementView';
@@ -596,6 +597,22 @@ export function App() {
           <StudentFacilitiesView
             onBack={() => setActiveNav('student-home')}
             onProfileClick={() => setActiveNav('student-profile')}
+            onReportIssueClick={() => setActiveNav('create-facility-ticket')}
+            onToast={showToast}
+          />
+        ) : activeNav === 'create-facility-ticket' ? (
+          <CreateFacilityTicketView
+            onBack={() => setActiveNav('student-facilities')}
+            onProfileClick={() => setActiveNav('student-profile')}
+            onTicketSubmitted={({ category, location }) => {
+              prependActivity({
+                actorName: 'Rahul Sharma',
+                description: `Reported ${category} maintenance issue`,
+                meta: `${location} • Ticket #402`,
+                type: 'swap',
+              });
+              setActiveNav('student-facilities');
+            }}
             onToast={showToast}
           />
         ) : activeNav === 'student-profile' ? (
@@ -766,6 +783,7 @@ export function App() {
           activeNav !== 'request-details' &&
           activeNav !== 'create-request' &&
           activeNav !== 'student-facilities' &&
+          activeNav !== 'create-facility-ticket' &&
           activeNav !== 'student-profile' &&
           activeNav !== 'edit-student-profile' &&
           activeNav !== 'my-membership' && (
