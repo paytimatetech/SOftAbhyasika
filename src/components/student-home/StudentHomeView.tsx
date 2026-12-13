@@ -61,7 +61,7 @@ export function StudentHomeView({ onNavigate, onToast }: StudentHomeViewProps) {
       return;
     }
     if (tab === 'requests') {
-      onNavigate('requests');
+      onNavigate('request-details');
       return;
     }
     if (tab === 'more') {
@@ -122,7 +122,7 @@ export function StudentHomeView({ onNavigate, onToast }: StudentHomeViewProps) {
             <RecentRequestCard
               request={recentRequest}
               onCreateRequest={() => setCreateReqOpen(true)}
-              onInspectRequest={() => onNavigate('requests')}
+              onInspectRequest={() => onNavigate('request-details')}
             />
           </div>
         </div>

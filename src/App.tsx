@@ -44,6 +44,7 @@ import { OwnerProfileView } from './components/profile/OwnerProfileView';
 import { QrScannerView } from './components/qr-scanner/QrScannerView';
 import { RemindersDashboardView } from './components/reminders/RemindersDashboardView';
 import { OwnerReportsView } from './components/reports/OwnerReportsView';
+import { RequestDetailsView } from './components/request-details/RequestDetailsView';
 import { StudentRequestsView } from './components/requests/StudentRequestsView';
 import { RolesPermissionsView } from './components/roles/RolesPermissionsView';
 import { SeatManagementView } from './components/seats/SeatManagementView';
@@ -576,6 +577,12 @@ export function App() {
             onBack={() => setActiveNav('student-home')}
             onToast={showToast}
           />
+        ) : activeNav === 'request-details' ? (
+          <RequestDetailsView
+            onBack={() => setActiveNav('student-home')}
+            onProfileClick={() => setActiveNav('student-profile')}
+            onToast={showToast}
+          />
         ) : activeNav === 'student-profile' ? (
           <StudentProfileView
             onBack={() => setActiveNav('student-home')}
@@ -741,6 +748,7 @@ export function App() {
           activeNav !== 'student-home' &&
           activeNav !== 'student-attendance' &&
           activeNav !== 'student-fees' &&
+          activeNav !== 'request-details' &&
           activeNav !== 'student-profile' &&
           activeNav !== 'edit-student-profile' &&
           activeNav !== 'my-membership' && (

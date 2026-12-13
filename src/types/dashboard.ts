@@ -8,6 +8,7 @@ export type NavTabId =
   | 'student-home'
   | 'student-attendance'
   | 'student-fees'
+  | 'request-details'
   | 'student-profile'
   | 'edit-student-profile'
   | 'my-membership'
@@ -732,6 +733,23 @@ export interface StudentAttendanceSession {
   isAbsentMessage?: boolean;
   status: 'Present' | 'Absent' | 'Late';
   duration: string;
+}
+
+export type StudentRequestTrackingStatus =
+  | 'Pending'
+  | 'Under Review'
+  | 'Approved'
+  | 'Rejected'
+  | 'Cancelled';
+
+export interface RequestAuditEntry {
+  id: string;
+  icon: 'file' | 'admin' | 'inspect';
+  title: string;
+  timestampOrStatus: string;
+  isActiveBadge?: boolean;
+  actorOrPhase: string;
+  detail: string;
 }
 
 export interface ShiftScheduleCardItem {

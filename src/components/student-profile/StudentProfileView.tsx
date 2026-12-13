@@ -75,8 +75,8 @@ export function StudentProfileView({
       return;
     }
     if (tab === 'requests') {
-      onToast('Opening Student Requests');
-      onNavigateTab('requests');
+      onToast('Opening Request Tracking');
+      onNavigateTab('request-details');
       return;
     }
     if (tab === 'home') {

@@ -93,6 +93,7 @@ const NAV_ICONS: Record<NavTabId, typeof LayoutDashboard> = {
   'student-home': LayoutDashboard,
   'student-attendance': CalendarCheck,
   'student-fees': IndianRupee,
+  'request-details': Inbox,
   'student-profile': User,
   'edit-student-profile': UserCog,
   'my-membership': BadgeCheck,
