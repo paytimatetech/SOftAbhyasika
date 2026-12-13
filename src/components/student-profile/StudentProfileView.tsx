@@ -425,7 +425,7 @@ export function StudentProfileView({
                 onClick={() => {
                   setActiveActionModal(null);
                   onToast('Logged out of Student Profile safely');
-                  onBack();
+                  onNavigateTab('auth');
                 }}
                 className="flex-1 rounded-[10px] bg-[#F04438] py-2.5 text-[12px] font-semibold text-white"
               >

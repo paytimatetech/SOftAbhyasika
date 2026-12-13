@@ -10,6 +10,7 @@ import {
   KeyRound,
   LayoutDashboard,
   LayoutGrid,
+  LogIn,
   Menu,
   QrCode,
   Receipt,
@@ -88,6 +89,7 @@ export const OWNER_ATTENDANCE_BOTTOM_NAV_ITEMS: BottomNavConfig[] = [
 ];
 
 const NAV_ICONS: Record<NavTabId, typeof LayoutDashboard> = {
+  auth: LogIn,
   home: LayoutDashboard,
   'owner-dashboard': LayoutDashboard,
   branches: Building2,

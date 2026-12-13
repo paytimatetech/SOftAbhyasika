@@ -10,6 +10,7 @@ import {
   KeyRound,
   LayoutDashboard,
   LayoutGrid,
+  LogIn,
   QrCode,
   Receipt,
   Settings,
@@ -60,9 +61,11 @@ const SIDEBAR_ITEMS: { id: NavTabId; label: string }[] = [
   { id: 'more', label: 'Owner Settings' },
   { id: 'plans-config', label: 'Plans, Fees & Shifts' },
   { id: 'owner-profile', label: 'Owner Profile' },
+  { id: 'auth', label: 'Login / Register' },
 ];
 
 const NAV_ICONS: Record<NavTabId, typeof LayoutDashboard> = {
+  auth: LogIn,
   home: LayoutDashboard,
   'owner-dashboard': Building2,
   branches: Building2,

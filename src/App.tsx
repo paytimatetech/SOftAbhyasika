@@ -33,6 +33,7 @@ import { StatusBadge } from './components/StatusBadge';
 import { TaskCard } from './components/TaskCard';
 import { AddStudentView } from './components/admission/AddStudentView';
 import { AttendanceDashboardView } from './components/attendance/AttendanceDashboardView';
+import { AuthPortalView } from './components/auth/AuthPortalView';
 import { BranchesView } from './components/branches/BranchesView';
 import { CashflowLedgerView } from './components/collections/CashflowLedgerView';
 import { CreateFacilityTicketView } from './components/create-facility-ticket/CreateFacilityTicketView';
@@ -254,18 +255,20 @@ export function App() {
   return (
     <div className="min-h-screen w-full bg-[#F7F8FA] md:flex">
       {/* Tablet & Laptop Sidebar Navigation */}
-      <SidebarNav
-        activeNav={activeNav}
-        onSelect={handleSelectNav}
-        selectedBranch={selectedBranch}
-        selectedShift={selectedShift}
-        profile={STAFF_PROFILE}
-      />
+      {activeNav !== 'auth' && (
+        <SidebarNav
+          activeNav={activeNav}
+          onSelect={handleSelectNav}
+          selectedBranch={selectedBranch}
+          selectedShift={selectedShift}
+          profile={STAFF_PROFILE}
+        />
+      )}
 
       {/* Fluid Main App Viewport (Full width on iPhone/Android, fills remaining space on Tablet/Laptop) */}
       <div
         className={`relative min-h-screen min-w-0 flex-1 bg-[#F7F8FA] ${
-          isAddingStudent ? '' : 'pb-[92px] md:pb-10'
+          isAddingStudent || activeNav === 'auth' ? '' : 'pb-[92px] md:pb-10'
         }`}
       >
         {/* Top Header for Home view only (all dedicated screens provide their own top bars) */}
@@ -294,7 +297,19 @@ export function App() {
         )}
 
         {/* Main Screen Router */}
-        {isAddingStudent ? (
+        {activeNav === 'auth' ? (
+          <AuthPortalView
+            selectedBranch={selectedBranch}
+            branchOptions={BRANCH_OPTIONS}
+            onChangeBranch={(branch) => setSelectedBranch(branch)}
+            onAuthenticated={(targetNav, msg) => {
+              setActiveNav(targetNav);
+              showToast(msg);
+            }}
+            onBackToWorkspace={() => setActiveNav('home')}
+            onToast={showToast}
+          />
+        ) : isAddingStudent ? (
           <AddStudentView
             onBack={() => setIsAddingStudent(false)}
             onClose={() => setIsAddingStudent(false)}
@@ -522,7 +537,7 @@ export function App() {
             onOpenOwnerSettings={() => setActiveNav('more')}
             onLogoutSuccess={() => {
               showToast('Logged out of Owner Profile safely');
-              setActiveNav('home');
+              setActiveNav('auth');
             }}
             onToast={showToast}
           />
@@ -847,6 +862,7 @@ export function App() {
 
         {/* Mobile Fixed Bottom Navigation Bar (hidden on Tablet/Laptop, Add Student, and dedicated Student Profile/Edit footer screens) */}
         {!isAddingStudent &&
+          activeNav !== 'auth' &&
           activeNav !== 'student-home' &&
           activeNav !== 'student-notifications' &&
           activeNav !== 'student-attendance' &&

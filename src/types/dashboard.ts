@@ -1,4 +1,5 @@
 export type NavTabId =
+  | 'auth'
   | 'home'
   | 'owner-dashboard'
   | 'branches'
@@ -965,6 +966,10 @@ export interface BranchDirectoryRecord {
   status: BranchOperationalStatus;
   isPrimaryHq?: boolean;
 }
+
+export type AuthModeId = 'login' | 'register';
+
+export type AuthRoleId = 'student' | 'staff' | 'owner';
 
 
 

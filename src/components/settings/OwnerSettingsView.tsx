@@ -385,7 +385,7 @@ export function OwnerSettingsView({
                 onClick={() => {
                   setLogoutConfirmOpen(false);
                   onToast('Owner session locked safely');
-                  onNavigateModule('home');
+                  onNavigateModule('auth');
                 }}
                 className="flex-1 rounded-[10px] bg-[#F04438] py-2.5 text-[12.5px] font-semibold text-white hover:bg-[#D92D20]"
               >
