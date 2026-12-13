@@ -21,6 +21,7 @@ interface StudentFacilitiesViewProps {
   onBack: () => void;
   onProfileClick: () => void;
   onReportIssueClick?: () => void;
+  onViewTicketDetails?: () => void;
   onToast: (message: string) => void;
 }
 
@@ -31,6 +32,7 @@ export function StudentFacilitiesView({
   onBack,
   onProfileClick,
   onReportIssueClick,
+  onViewTicketDetails,
   onToast,
 }: StudentFacilitiesViewProps) {
   const [tickets, setTickets] = useState<StudentFacilityTicket[]>(
@@ -207,13 +209,27 @@ export function StudentFacilitiesView({
               <p className="mt-1 leading-relaxed">{selectedTicket.technicianNote}</p>
             </div>
 
-            <button
-              type="button"
-              onClick={() => setSelectedTicket(null)}
-              className="mt-4 w-full rounded-full bg-[#101828] py-2.5 text-[12.5px] font-semibold text-white"
-            >
-              Done
-            </button>
+            <div className="mt-4 flex items-center gap-2.5">
+              {onViewTicketDetails && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSelectedTicket(null);
+                    onViewTicketDetails();
+                  }}
+                  className="flex-1 rounded-full border border-[#D0D5DD] bg-white py-2.5 text-[12.5px] font-semibold text-[#101828] transition hover:bg-[#F9FAFB]"
+                >
+                  Full Ticket
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={() => setSelectedTicket(null)}
+                className="flex-1 rounded-full bg-[#101828] py-2.5 text-[12.5px] font-semibold text-white transition hover:bg-[#1D2939]"
+              >
+                Done
+              </button>
+            </div>
           </div>
         </div>
       )}

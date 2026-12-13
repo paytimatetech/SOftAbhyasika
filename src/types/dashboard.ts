@@ -12,6 +12,7 @@ export type NavTabId =
   | 'create-request'
   | 'student-facilities'
   | 'create-facility-ticket'
+  | 'ticket-details'
   | 'student-profile'
   | 'edit-student-profile'
   | 'my-membership'
@@ -799,6 +800,18 @@ export interface FacilityPhotoAttachment {
   fileName: string;
   fileSize: string;
   statusText: string;
+}
+
+export interface TicketStaffMessage {
+  id: string;
+  initials: string;
+  senderName: string;
+  roleBadge?: string;
+  officialBadge?: string;
+  timeText: string;
+  message: string;
+  technicianFooter?: string;
+  isStudentReply?: boolean;
 }
 
 export interface ShiftScheduleCardItem {

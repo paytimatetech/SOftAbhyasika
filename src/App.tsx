@@ -59,6 +59,7 @@ import { StudentFeesView } from './components/student-fees/StudentFeesView';
 import { StudentHomeView } from './components/student-home/StudentHomeView';
 import { StudentProfileView } from './components/student-profile/StudentProfileView';
 import { StudentDirectoryView } from './components/students/StudentDirectoryView';
+import { TicketDetailsView } from './components/ticket-details/TicketDetailsView';
 import {
   BRANCH_OPTIONS,
   CONNECTIVITY_STATUS,
@@ -598,6 +599,7 @@ export function App() {
             onBack={() => setActiveNav('student-home')}
             onProfileClick={() => setActiveNav('student-profile')}
             onReportIssueClick={() => setActiveNav('create-facility-ticket')}
+            onViewTicketDetails={() => setActiveNav('ticket-details')}
             onToast={showToast}
           />
         ) : activeNav === 'create-facility-ticket' ? (
@@ -613,6 +615,12 @@ export function App() {
               });
               setActiveNav('student-facilities');
             }}
+            onToast={showToast}
+          />
+        ) : activeNav === 'ticket-details' ? (
+          <TicketDetailsView
+            onBack={() => setActiveNav('student-facilities')}
+            onProfileClick={() => setActiveNav('student-profile')}
             onToast={showToast}
           />
         ) : activeNav === 'student-profile' ? (
@@ -784,6 +792,7 @@ export function App() {
           activeNav !== 'create-request' &&
           activeNav !== 'student-facilities' &&
           activeNav !== 'create-facility-ticket' &&
+          activeNav !== 'ticket-details' &&
           activeNav !== 'student-profile' &&
           activeNav !== 'edit-student-profile' &&
           activeNav !== 'my-membership' && (
