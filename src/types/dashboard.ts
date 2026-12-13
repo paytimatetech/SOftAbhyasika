@@ -9,6 +9,7 @@ export type NavTabId =
   | 'student-attendance'
   | 'student-fees'
   | 'request-details'
+  | 'create-request'
   | 'student-profile'
   | 'edit-student-profile'
   | 'my-membership'
@@ -750,6 +751,18 @@ export interface RequestAuditEntry {
   isActiveBadge?: boolean;
   actorOrPhase: string;
   detail: string;
+}
+
+export type StudentRequestTypeId =
+  | 'pause'
+  | 'vacate'
+  | 'seat-change'
+  | 'shift-change';
+
+export interface CreateRequestAttachmentItem {
+  id: string;
+  fileName: string;
+  metaText: string;
 }
 
 export interface ShiftScheduleCardItem {

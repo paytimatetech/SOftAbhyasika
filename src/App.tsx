@@ -34,6 +34,7 @@ import { TaskCard } from './components/TaskCard';
 import { AddStudentView } from './components/admission/AddStudentView';
 import { AttendanceDashboardView } from './components/attendance/AttendanceDashboardView';
 import { CashflowLedgerView } from './components/collections/CashflowLedgerView';
+import { CreateRequestView } from './components/create-request/CreateRequestView';
 import { EditStudentProfileView } from './components/edit-student-profile/EditStudentProfileView';
 import { FacilityManagementView } from './components/facilities/FacilityManagementView';
 import { FeesDashboardView } from './components/fees/FeesDashboardView';
@@ -583,6 +584,13 @@ export function App() {
             onProfileClick={() => setActiveNav('student-profile')}
             onToast={showToast}
           />
+        ) : activeNav === 'create-request' ? (
+          <CreateRequestView
+            onBack={() => setActiveNav('student-home')}
+            onProfileClick={() => setActiveNav('student-profile')}
+            onTrackRequests={() => setActiveNav('request-details')}
+            onToast={showToast}
+          />
         ) : activeNav === 'student-profile' ? (
           <StudentProfileView
             onBack={() => setActiveNav('student-home')}
@@ -749,6 +757,7 @@ export function App() {
           activeNav !== 'student-attendance' &&
           activeNav !== 'student-fees' &&
           activeNav !== 'request-details' &&
+          activeNav !== 'create-request' &&
           activeNav !== 'student-profile' &&
           activeNav !== 'edit-student-profile' &&
           activeNav !== 'my-membership' && (
