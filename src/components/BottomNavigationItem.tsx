@@ -90,6 +90,7 @@ const NAV_ICONS: Record<NavTabId, typeof LayoutDashboard> = {
   'staff-notifications': Bell,
   students: Users,
   'student-home': LayoutDashboard,
+  'student-fees': IndianRupee,
   'student-profile': User,
   'edit-student-profile': UserCog,
   'my-membership': BadgeCheck,

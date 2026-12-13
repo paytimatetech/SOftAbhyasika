@@ -6,6 +6,7 @@ export type NavTabId =
   | 'staff-notifications'
   | 'students'
   | 'student-home'
+  | 'student-fees'
   | 'student-profile'
   | 'edit-student-profile'
   | 'my-membership'
@@ -686,6 +687,23 @@ export interface StudentHomeRequestItem {
   statusLabel: string;
   description: string;
   submittedAt: string;
+}
+
+export type StudentPaymentMethodId =
+  | 'UPI'
+  | 'Debit / Credit Card'
+  | 'Net Banking'
+  | 'Desk Counter';
+
+export interface StudentRecentPaymentItem {
+  id: string;
+  iconType: 'bank' | 'cash';
+  title: string;
+  date: string;
+  methodLabel: string;
+  amount: number;
+  statusLabel: 'Paid';
+  receiptRef: string;
 }
 
 export interface ShiftScheduleCardItem {

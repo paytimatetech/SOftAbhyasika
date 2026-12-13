@@ -71,7 +71,7 @@ export function StudentProfileView({
     }
     if (tab === 'fees') {
       onToast('Opening Fees summary');
-      onNavigateTab('fees');
+      onNavigateTab('student-fees');
       return;
     }
     if (tab === 'requests') {

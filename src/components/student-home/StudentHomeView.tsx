@@ -57,7 +57,7 @@ export function StudentHomeView({ onNavigate, onToast }: StudentHomeViewProps) {
       return;
     }
     if (tab === 'fees') {
-      onNavigate('fees');
+      onNavigate('student-fees');
       return;
     }
     if (tab === 'requests') {
@@ -97,12 +97,16 @@ export function StudentHomeView({ onNavigate, onToast }: StudentHomeViewProps) {
           {/* Right Column: Fees & Attendance + Quick Actions + Recent Request */}
           <div className="space-y-4 lg:col-span-6">
             <FeesAndAttendanceSection
-              onViewFees={() => onNavigate('fees')}
+              onViewFees={() => onNavigate('student-fees')}
               onViewAttendanceLogs={() => onNavigate('attendance')}
             />
 
             <StudentQuickActionsGrid
               onSelectAction={(id, targetNav) => {
+                if (id === 'fees-ledger') {
+                  onNavigate('student-fees');
+                  return;
+                }
                 if (id === 'new-requests') {
                   setCreateReqOpen(true);
                   return;
