@@ -50,6 +50,7 @@ import { SeatManagementView } from './components/seats/SeatManagementView';
 import { OwnerSettingsView } from './components/settings/OwnerSettingsView';
 import { StaffManagementView } from './components/staff/StaffManagementView';
 import { StaffNotificationsView } from './components/staff-notifications/StaffNotificationsView';
+import { StudentHomeView } from './components/student-home/StudentHomeView';
 import { StudentProfileView } from './components/student-profile/StudentProfileView';
 import { StudentDirectoryView } from './components/students/StudentDirectoryView';
 import {
@@ -556,9 +557,14 @@ export function App() {
             onNavigate={(tab) => setActiveNav(tab)}
             onToast={showToast}
           />
+        ) : activeNav === 'student-home' ? (
+          <StudentHomeView
+            onNavigate={(tab) => setActiveNav(tab)}
+            onToast={showToast}
+          />
         ) : activeNav === 'student-profile' ? (
           <StudentProfileView
-            onBack={() => setActiveNav('students')}
+            onBack={() => setActiveNav('student-home')}
             onNavigateTab={(tab) => setActiveNav(tab)}
             onToast={showToast}
           />
@@ -718,6 +724,7 @@ export function App() {
 
         {/* Mobile Fixed Bottom Navigation Bar (hidden on Tablet/Laptop, Add Student, and dedicated Student Profile/Edit footer screens) */}
         {!isAddingStudent &&
+          activeNav !== 'student-home' &&
           activeNav !== 'student-profile' &&
           activeNav !== 'edit-student-profile' &&
           activeNav !== 'my-membership' && (

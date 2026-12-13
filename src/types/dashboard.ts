@@ -5,6 +5,7 @@ export type NavTabId =
   | 'roles-permissions'
   | 'staff-notifications'
   | 'students'
+  | 'student-home'
   | 'student-profile'
   | 'edit-student-profile'
   | 'my-membership'
@@ -677,6 +678,14 @@ export interface MembershipHistoryEntry {
   planName: string;
   dateRange: string;
   statusLabel: 'Expired';
+}
+
+export interface StudentHomeRequestItem {
+  id: string;
+  title: string;
+  statusLabel: string;
+  description: string;
+  submittedAt: string;
 }
 
 export interface ShiftScheduleCardItem {

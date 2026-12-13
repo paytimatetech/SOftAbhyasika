@@ -80,7 +80,7 @@ export function StudentProfileView({
       return;
     }
     if (tab === 'home') {
-      onToast('Student Profile Home active');
+      onNavigateTab('student-home');
     }
   };
 
