@@ -91,6 +91,7 @@ const NAV_ICONS: Record<NavTabId, typeof LayoutDashboard> = {
   'staff-notifications': Bell,
   students: Users,
   'student-home': LayoutDashboard,
+  'student-notifications': Bell,
   'student-attendance': CalendarCheck,
   'student-fees': IndianRupee,
   'request-details': Inbox,

@@ -6,6 +6,7 @@ export type NavTabId =
   | 'staff-notifications'
   | 'students'
   | 'student-home'
+  | 'student-notifications'
   | 'student-attendance'
   | 'student-fees'
   | 'request-details'
@@ -821,6 +822,35 @@ export interface ShiftScheduleCardItem {
   assignedCount: number;
   leadName: string;
   statusLabel: 'Live' | 'Scheduled' | 'Standby';
+}
+
+export type StudentNotificationCategory =
+  | 'fee'
+  | 'seat'
+  | 'facility'
+  | 'announcement';
+
+export interface StudentNotificationItem {
+  id: string;
+  category: StudentNotificationCategory;
+  categoryLabel: string;
+  title: string;
+  message: string;
+  timeText: string;
+  unread: boolean;
+  priority?: 'urgent' | 'normal';
+  actionLabel?: string;
+  targetNav?: NavTabId;
+}
+
+export interface LibraryAnnouncementItem {
+  id: string;
+  title: string;
+  summary: string;
+  effectiveWindow: string;
+  branchTag: string;
+  pinned?: boolean;
+  tone: 'blue' | 'warning' | 'success';
 }
 
 

@@ -57,6 +57,7 @@ import { StudentAttendanceView } from './components/student-attendance/StudentAt
 import { StudentFacilitiesView } from './components/student-facilities/StudentFacilitiesView';
 import { StudentFeesView } from './components/student-fees/StudentFeesView';
 import { StudentHomeView } from './components/student-home/StudentHomeView';
+import { StudentNotificationsView } from './components/student-notifications/StudentNotificationsView';
 import { StudentProfileView } from './components/student-profile/StudentProfileView';
 import { StudentDirectoryView } from './components/students/StudentDirectoryView';
 import { TicketDetailsView } from './components/ticket-details/TicketDetailsView';
@@ -569,6 +570,13 @@ export function App() {
             onNavigate={(tab) => setActiveNav(tab)}
             onToast={showToast}
           />
+        ) : activeNav === 'student-notifications' ? (
+          <StudentNotificationsView
+            onBack={() => setActiveNav('student-home')}
+            onProfileClick={() => setActiveNav('student-profile')}
+            onNavigate={(tab) => setActiveNav(tab)}
+            onToast={showToast}
+          />
         ) : activeNav === 'student-attendance' ? (
           <StudentAttendanceView
             onBack={() => setActiveNav('student-home')}
@@ -786,6 +794,7 @@ export function App() {
         {/* Mobile Fixed Bottom Navigation Bar (hidden on Tablet/Laptop, Add Student, and dedicated Student Profile/Edit footer screens) */}
         {!isAddingStudent &&
           activeNav !== 'student-home' &&
+          activeNav !== 'student-notifications' &&
           activeNav !== 'student-attendance' &&
           activeNav !== 'student-fees' &&
           activeNav !== 'request-details' &&

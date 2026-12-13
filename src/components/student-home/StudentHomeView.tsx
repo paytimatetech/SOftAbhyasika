@@ -17,13 +17,13 @@ import {
 
 interface StudentHomeViewProps {
   onNavigate: (tab: NavTabId) => void;
-  onToast: (message: string) => void;
+  onToast?: (message: string) => void;
 }
 
 /**
  * Full-screen responsive Student Home Dashboard (Home Screen STD v2).
  */
-export function StudentHomeView({ onNavigate, onToast }: StudentHomeViewProps) {
+export function StudentHomeView({ onNavigate }: StudentHomeViewProps) {
   const recentRequest = INITIAL_STUDENT_RECENT_REQUEST;
   const [bottomTab, setBottomTab] = useState<
     'home' | 'attendance' | 'fees' | 'requests' | 'more'
@@ -56,7 +56,7 @@ export function StudentHomeView({ onNavigate, onToast }: StudentHomeViewProps) {
     <div className="min-h-screen w-full bg-[#F7F8FA] pb-24 md:pb-10">
       <StudentHomeHeader
         hasUnread
-        onNotificationClick={() => onToast('1 fee reminder & 1 swap update unread')}
+        onNotificationClick={() => onNavigate('student-notifications')}
         onProfileClick={() => onNavigate('student-profile')}
       />
 
