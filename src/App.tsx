@@ -37,6 +37,7 @@ import { CashflowLedgerView } from './components/collections/CashflowLedgerView'
 import { CreateFacilityTicketView } from './components/create-facility-ticket/CreateFacilityTicketView';
 import { CreateRequestView } from './components/create-request/CreateRequestView';
 import { EditStudentProfileView } from './components/edit-student-profile/EditStudentProfileView';
+import { ExpensesView } from './components/expenses/ExpensesView';
 import { FacilityManagementView } from './components/facilities/FacilityManagementView';
 import { FeesDashboardView } from './components/fees/FeesDashboardView';
 import { LockerManagementView } from './components/lockers/LockerManagementView';
@@ -495,6 +496,12 @@ export function App() {
                 type: 'payment',
               });
             }}
+            onToast={showToast}
+          />
+        ) : activeNav === 'expenses' ? (
+          <ExpensesView
+            onBack={() => setActiveNav('owner-dashboard')}
+            onProfileClick={() => setActiveNav('owner-profile')}
             onToast={showToast}
           />
         ) : activeNav === 'reminders' ? (

@@ -28,6 +28,7 @@ export type NavTabId =
   | 'facilities'
   | 'fees'
   | 'owner-fees'
+  | 'expenses'
   | 'reports'
   | 'reminders'
   | 'owner-profile';
@@ -922,6 +923,27 @@ export interface ShiftSlotConfigItem {
   leadStaff: string;
   isActive: boolean;
   isMaintenanceBreak?: boolean;
+}
+
+export type ExpenseCategoryId =
+  | 'utilities'
+  | 'rent'
+  | 'payroll'
+  | 'maintenance'
+  | 'supplies';
+
+export interface OwnerExpenseRecord {
+  id: string;
+  voucherCode: string;
+  title: string;
+  vendorName: string;
+  category: ExpenseCategoryId;
+  categoryLabel: string;
+  branchName: string;
+  amountInr: number;
+  dateText: string;
+  paymentMode: 'UPI' | 'NEFT' | 'Cash' | 'Auto-Debit';
+  status: 'paid' | 'due';
 }
 
 
