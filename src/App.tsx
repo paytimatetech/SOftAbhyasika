@@ -53,6 +53,7 @@ import { OwnerSettingsView } from './components/settings/OwnerSettingsView';
 import { StaffManagementView } from './components/staff/StaffManagementView';
 import { StaffNotificationsView } from './components/staff-notifications/StaffNotificationsView';
 import { StudentAttendanceView } from './components/student-attendance/StudentAttendanceView';
+import { StudentFacilitiesView } from './components/student-facilities/StudentFacilitiesView';
 import { StudentFeesView } from './components/student-fees/StudentFeesView';
 import { StudentHomeView } from './components/student-home/StudentHomeView';
 import { StudentProfileView } from './components/student-profile/StudentProfileView';
@@ -591,6 +592,12 @@ export function App() {
             onTrackRequests={() => setActiveNav('request-details')}
             onToast={showToast}
           />
+        ) : activeNav === 'student-facilities' ? (
+          <StudentFacilitiesView
+            onBack={() => setActiveNav('student-home')}
+            onProfileClick={() => setActiveNav('student-profile')}
+            onToast={showToast}
+          />
         ) : activeNav === 'student-profile' ? (
           <StudentProfileView
             onBack={() => setActiveNav('student-home')}
@@ -758,6 +765,7 @@ export function App() {
           activeNav !== 'student-fees' &&
           activeNav !== 'request-details' &&
           activeNav !== 'create-request' &&
+          activeNav !== 'student-facilities' &&
           activeNav !== 'student-profile' &&
           activeNav !== 'edit-student-profile' &&
           activeNav !== 'my-membership' && (

@@ -10,6 +10,7 @@ export type NavTabId =
   | 'student-fees'
   | 'request-details'
   | 'create-request'
+  | 'student-facilities'
   | 'student-profile'
   | 'edit-student-profile'
   | 'my-membership'
@@ -763,6 +764,23 @@ export interface CreateRequestAttachmentItem {
   id: string;
   fileName: string;
   metaText: string;
+}
+
+export type StudentFacilityStatus = 'Pending' | 'In Progress' | 'Resolved' | 'Closed';
+
+export type StudentFacilityFilterId = 'all' | 'pending' | 'in-progress' | 'resolved';
+
+export type StudentFacilityIconKey = 'ac' | 'power' | 'wifi' | 'cleaning';
+
+export interface StudentFacilityTicket {
+  id: string;
+  ticketCode: string;
+  status: StudentFacilityStatus;
+  title: string;
+  location: string;
+  reportedAt: string;
+  icon: StudentFacilityIconKey;
+  technicianNote: string;
 }
 
 export interface ShiftScheduleCardItem {
