@@ -13,6 +13,7 @@ import {
   QrCode,
   Settings,
   ShieldCheck,
+  SlidersHorizontal,
   User,
   UserCheck,
   UserCog,
@@ -54,6 +55,7 @@ const SIDEBAR_ITEMS: { id: NavTabId; label: string }[] = [
   { id: 'requests', label: 'Student Requests' },
   { id: 'facilities', label: 'Facilities' },
   { id: 'more', label: 'Owner Settings' },
+  { id: 'plans-config', label: 'Plans, Fees & Shifts' },
   { id: 'owner-profile', label: 'Owner Profile' },
 ];
 
@@ -88,6 +90,7 @@ const NAV_ICONS: Record<NavTabId, typeof LayoutDashboard> = {
   facilities: Wrench,
   reminders: Bell,
   more: Settings,
+  'plans-config': SlidersHorizontal,
   'owner-profile': User,
 };
 

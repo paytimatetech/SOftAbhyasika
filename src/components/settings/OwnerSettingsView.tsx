@@ -21,7 +21,11 @@ import {
   PREFERENCES_ROWS,
   STUDY_HALL_OPERATIONS_ROWS,
 } from '../../data/mockOwnerSettings';
-import type { NavTabId, OwnerSettingsRowData } from '../../types/dashboard';
+import type {
+  NavTabId,
+  OwnerSettingsRowData,
+  PlansConfigTabId,
+} from '../../types/dashboard';
 import {
   ApplicationVersionInfo,
   LogoutButton,
@@ -33,13 +37,18 @@ import { SecurityBadge, SettingsRow, SettingsSectionHeader } from './SettingsPar
 
 interface OwnerSettingsViewProps {
   onNavigateModule: (tab: NavTabId) => void;
+  onOpenPlansConfig?: (tab: PlansConfigTabId) => void;
   onToast: (message: string) => void;
 }
 
 /**
  * Full-screen responsive Owner Settings & Administration Panel (Screen 08).
  */
-export function OwnerSettingsView({ onNavigateModule, onToast }: OwnerSettingsViewProps) {
+export function OwnerSettingsView({
+  onNavigateModule,
+  onOpenPlansConfig,
+  onToast,
+}: OwnerSettingsViewProps) {
   const [selectedBranch, setSelectedBranch] = useState(OWNER_BRANCH_OPTIONS[0]);
   const [activeRow, setActiveRow] = useState<OwnerSettingsRowData | null>(null);
   const [logoutConfirmOpen, setLogoutConfirmOpen] = useState(false);
@@ -196,7 +205,28 @@ export function OwnerSettingsView({ onNavigateModule, onToast }: OwnerSettingsVi
                   <SettingsRow
                     key={row.id}
                     row={row}
-                    onClick={setActiveRow}
+                    onClick={(clicked) => {
+                      if (clicked.id === 'seat-room-config') {
+                        onNavigateModule('seats');
+                        return;
+                      }
+                      if (clicked.id === 'membership-plans') {
+                        if (onOpenPlansConfig) onOpenPlansConfig('plans');
+                        else onNavigateModule('plans-config');
+                        return;
+                      }
+                      if (clicked.id === 'fee-configuration') {
+                        if (onOpenPlansConfig) onOpenPlansConfig('fees');
+                        else onNavigateModule('plans-config');
+                        return;
+                      }
+                      if (clicked.id === 'shifts-slots') {
+                        if (onOpenPlansConfig) onOpenPlansConfig('shifts');
+                        else onNavigateModule('plans-config');
+                        return;
+                      }
+                      setActiveRow(clicked);
+                    }}
                     isLast={idx === STUDY_HALL_OPERATIONS_ROWS.length - 1}
                   />
                 ))}

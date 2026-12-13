@@ -23,6 +23,7 @@ export type NavTabId =
   | 'owner-attendance'
   | 'qr-scanner'
   | 'more'
+  | 'plans-config'
   | 'requests'
   | 'facilities'
   | 'fees'
@@ -885,6 +886,42 @@ export interface LockerRequestItem {
   tierLabel: string;
   requestedAt: string;
   depositStatus: string;
+}
+
+export type PlansConfigTabId = 'plans' | 'fees' | 'shifts';
+
+export interface MembershipPlanConfigItem {
+  id: string;
+  name: string;
+  categoryLabel: string;
+  durationDays: number;
+  priceInr: number;
+  activeMembers: number;
+  isActive: boolean;
+  amenities: string[];
+}
+
+export interface FeePolicyConfig {
+  securityDeposit: number;
+  registrationFee: number;
+  gracePeriodDays: number;
+  latePenaltyPerDay: number;
+  annualDiscountPercent: number;
+  gstEnabled: boolean;
+  gstPercent: number;
+  autoSmsReminderHours: number;
+}
+
+export interface ShiftSlotConfigItem {
+  id: string;
+  name: string;
+  startTime: string;
+  endTime: string;
+  maxCapacity: number;
+  enrolledCount: number;
+  leadStaff: string;
+  isActive: boolean;
+  isMaintenanceBreak?: boolean;
 }
 
 

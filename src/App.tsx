@@ -43,6 +43,7 @@ import { LockerManagementView } from './components/lockers/LockerManagementView'
 import { MyMembershipView } from './components/my-membership/MyMembershipView';
 import { OwnerAttendanceLogView } from './components/owner-attendance/OwnerAttendanceLogView';
 import { OwnerDashboardView } from './components/owner-dashboard/OwnerDashboardView';
+import { PlansConfigView } from './components/plans-config/PlansConfigView';
 import { OwnerProfileView } from './components/profile/OwnerProfileView';
 import { QrScannerView } from './components/qr-scanner/QrScannerView';
 import { RemindersDashboardView } from './components/reminders/RemindersDashboardView';
@@ -77,6 +78,7 @@ import type {
   AttendanceActivityRecord,
   AttendanceEventAction,
   NavTabId,
+  PlansConfigTabId,
   QuickActionItem,
   SeatTileData,
   StudentRecord,
@@ -103,6 +105,7 @@ export function App() {
   const [selectedBranch, setSelectedBranch] = useState(BRANCH_OPTIONS[0]);
   const [selectedShift, setSelectedShift] = useState(SHIFT_OPTIONS[0]);
   const [activeNav, setActiveNav] = useState<NavTabId>('home');
+  const [plansConfigTab, setPlansConfigTab] = useState<PlansConfigTabId>('plans');
   const [isAddingStudent, setIsAddingStudent] = useState(false);
   const [tasks, setTasks] = useState<UrgentTaskItem[]>(INITIAL_URGENT_TASKS);
   const [activities, setActivities] = useState<ActivityFeedItem[]>(INITIAL_ACTIVITIES);
@@ -581,6 +584,14 @@ export function App() {
             onProfileClick={() => setActiveNav('owner-profile')}
             onToast={showToast}
           />
+        ) : activeNav === 'plans-config' ? (
+          <PlansConfigView
+            key={plansConfigTab}
+            initialTab={plansConfigTab}
+            onBack={() => setActiveNav('more')}
+            onProfileClick={() => setActiveNav('owner-profile')}
+            onToast={showToast}
+          />
         ) : activeNav === 'staff-notifications' ? (
           <StaffNotificationsView
             onBack={() => setActiveNav('home')}
@@ -800,6 +811,10 @@ export function App() {
         ) : (
           <OwnerSettingsView
             onNavigateModule={(tab) => setActiveNav(tab)}
+            onOpenPlansConfig={(tab) => {
+              setPlansConfigTab(tab);
+              setActiveNav('plans-config');
+            }}
             onToast={showToast}
           />
         )}
