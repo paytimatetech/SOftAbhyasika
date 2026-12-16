@@ -1,11 +1,13 @@
-import { useMemo, useState } from 'react';
-import { Check, Clock, Search, X } from 'lucide-react';
+import { useEffect, useMemo, useState } from 'react';
+import { Check, Clock, Loader2, Search, X } from 'lucide-react';
+import { STAFF_ROLE_FILTERS } from '../../data/mockStaffManagement';
 import {
-  INITIAL_STAFF_ROSTER,
-  SHIFT_SCHEDULES,
-  STAFF_ROLE_FILTERS,
-} from '../../data/mockStaffManagement';
+  createOwnerStaffMember,
+  fetchOwnerStaffRoster,
+  updateOwnerStaffMember,
+} from '../../services/ownerApi';
 import type {
+  ShiftScheduleCardItem,
   StaffDutyStatus,
   StaffRoleCategory,
   StaffRosterMember,
@@ -27,7 +29,9 @@ export function StaffManagementView({
   onProfileClick,
   onToast,
 }: StaffManagementViewProps) {
-  const [roster, setRoster] = useState<StaffRosterMember[]>(INITIAL_STAFF_ROSTER);
+  const [roster, setRoster] = useState<StaffRosterMember[]>([]);
+  const [shifts, setShifts] = useState<ShiftScheduleCardItem[]>([]);
+  const [isLoading, setIsLoading] = useState(true);
   const [selectedShiftFilter, setSelectedShiftFilter] = useState<
     'all' | 'shift-1' | 'shift-2' | 'shift-3'
   >('all');
@@ -51,6 +55,26 @@ export function StaffManagementView({
   const [newBranch, setNewBranch] = useState('Main Branch • Pune');
   const [newShiftId, setNewShiftId] = useState<'shift-1' | 'shift-2' | 'shift-3'>('shift-1');
   const [newSalary, setNewSalary] = useState('18000');
+
+  useEffect(() => {
+    void (async () => {
+      try {
+        const data = await fetchOwnerStaffRoster();
+        setRoster(data.roster);
+        setShifts(data.shifts);
+        if (data.branches.length > 0) {
+          setNewBranch(data.branches[0].name);
+        }
+      } catch (err) {
+        onToast(
+          err instanceof Error ? err.message : 'Unable to load staff roster from server',
+        );
+      } finally {
+        setIsLoading(false);
+      }
+    })();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const kpis = useMemo(() => {
     const onDutyCount = roster.filter((r) => r.status === 'On Duty').length;
@@ -88,27 +112,22 @@ export function StaffManagementView({
     setDraftTerminal(member.terminal);
   };
 
-  const saveShiftReassignment = () => {
+  const saveShiftReassignment = async () => {
     if (!shiftModalTarget) return;
-    const matchedShift =
-      SHIFT_SCHEDULES.find((s) => s.id === draftShiftId) ?? SHIFT_SCHEDULES[0];
-
-    setRoster((prev) =>
-      prev.map((m) =>
-        m.id === shiftModalTarget.id
-          ? {
-              ...m,
-              shiftId: matchedShift.id,
-              shiftLabel: matchedShift.title,
-              shiftTiming: matchedShift.timing,
-              status: draftStatus,
-              terminal: draftTerminal.trim() || m.terminal,
-            }
-          : m,
-      ),
-    );
-    onToast(`Updated shift for ${shiftModalTarget.name} (${matchedShift.title})`);
-    setShiftModalTarget(null);
+    try {
+      const updated = await updateOwnerStaffMember(shiftModalTarget.id, {
+        shiftId: draftShiftId,
+        status: draftStatus,
+        terminal: draftTerminal.trim() || shiftModalTarget.terminal,
+      });
+      setRoster((prev) =>
+        prev.map((m) => (m.id === updated.id ? updated : m)),
+      );
+      onToast(`Saved shift for ${updated.name} (${updated.shiftLabel})`);
+      setShiftModalTarget(null);
+    } catch (err) {
+      onToast(err instanceof Error ? err.message : 'Failed to update shift');
+    }
   };
 
   const togglePermission = (
@@ -126,54 +145,40 @@ export function StaffManagementView({
     setRoster((prev) =>
       prev.map((m) => (m.id === updatedTarget.id ? updatedTarget : m)),
     );
+    void updateOwnerStaffMember(updatedTarget.id, {
+      permissions: updatedTarget.permissions,
+    }).catch((err) =>
+      onToast(err instanceof Error ? err.message : 'Permission save failed'),
+    );
   };
 
-  const handleCreateStaff = () => {
+  const handleCreateStaff = async () => {
     const trimmedName = newName.trim();
     const parsedSalary = Number(newSalary.replace(/[^0-9]/g, '')) || 18000;
-    if (!trimmedName) {
-      onToast('Enter staff member full name');
+    if (!trimmedName || newPhone.replace(/\D/g, '').length < 10) {
+      onToast('Enter staff full name and 10-digit mobile number');
       return;
     }
 
-    const initials = trimmedName
-      .split(/\s+/)
-      .slice(0, 2)
-      .map((p) => p[0]?.toUpperCase() ?? '')
-      .join('');
+    try {
+      const created = await createOwnerStaffMember({
+        fullName: trimmedName,
+        phone: newPhone.trim(),
+        roleTitle: newRoleTitle.trim() || 'Desk Staff',
+        roleCategory: newRoleCat,
+        branchName: newBranch,
+        shiftId: newShiftId,
+        monthlySalary: parsedSalary,
+      });
 
-    const matchedShift =
-      SHIFT_SCHEDULES.find((s) => s.id === newShiftId) ?? SHIFT_SCHEDULES[0];
-
-    const created: StaffRosterMember = {
-      id: `stf-${Date.now()}`,
-      empCode: `EMP-${120 + roster.length}`,
-      initials: initials || 'ST',
-      name: trimmedName,
-      phone: newPhone.trim() || '+91 98200 10000',
-      roleTitle: newRoleTitle.trim() || 'Desk Staff',
-      roleCategory: newRoleCat,
-      branch: newBranch,
-      terminal: 'Desk #01 • Assigned',
-      shiftId: matchedShift.id,
-      shiftLabel: matchedShift.title,
-      shiftTiming: matchedShift.timing,
-      status: 'Scheduled',
-      monthlySalary: parsedSalary,
-      attendanceDays: 'New Joiner',
-      permissions: {
-        collectFees: newRoleCat === 'cashier' || newRoleCat === 'front-desk',
-        seatAllocation: true,
-        manualAttendance: newRoleCat === 'supervisor',
-        exportReports: false,
-      },
-    };
-
-    setRoster((prev) => [created, ...prev]);
-    onToast(`Added ${created.name} to ${matchedShift.title}`);
-    setNewName('');
-    setNewPhone('');
-    setAddModalOpen(false);
+      setRoster((prev) => [created, ...prev]);
+      onToast(`Provisioned ${created.name} (${created.empCode}) in PostgreSQL`);
+      setNewName('');
+      setNewPhone('');
+      setAddModalOpen(false);
+    } catch (err) {
+      onToast(err instanceof Error ? err.message : 'Failed to add staff member');
+    }
   };
 
   return (
@@ -245,8 +250,14 @@ export function StaffManagementView({
             )}
           </div>
 
-          <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
-            {SHIFT_SCHEDULES.map((shift) => {
+          {isLoading ? (
+            <div className="flex items-center justify-center gap-2 rounded-[14px] border border-[#EAECF0] bg-white p-6 text-[12.5px] text-[#667085]">
+              <Loader2 className="h-4 w-4 animate-spin text-[#2684E8]" />
+              <span>Loading shifts &amp; staff roster...</span>
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
+              {shifts.map((shift) => {
               const isSelected = selectedShiftFilter === shift.id;
               const dynamicAssigned = roster.filter((r) => r.shiftId === shift.id).length;
 
@@ -302,7 +313,8 @@ export function StaffManagementView({
                 </button>
               );
             })}
-          </div>
+            </div>
+          )}
         </section>
 
         {/* Search & Role Filters */}
@@ -401,7 +413,7 @@ export function StaffManagementView({
                   Select Shift Slot
                 </label>
                 <div className="mt-1.5 space-y-1.5">
-                  {SHIFT_SCHEDULES.map((sh) => (
+                  {shifts.map((sh) => (
                     <button
                       key={sh.id}
                       type="button"
