@@ -1,10 +1,7 @@
-import { useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { ClipboardEdit, QrCode, Radio } from 'lucide-react';
-import {
-  ATTENDANCE_DATES,
-  ATTENDANCE_FILTER_TABS,
-  INITIAL_ATTENDANCE_EVENTS,
-} from '../../data/mockAttendance';
+import { ATTENDANCE_DATES } from '../../data/mockAttendance';
+import { fetchStaffAttendance } from '../../services/staffApi';
 import type {
   AttendanceActivityRecord,
   AttendanceEventAction,
@@ -20,6 +17,7 @@ import { GateReaderStatus } from './GateReaderStatus';
 interface AttendanceDashboardViewProps {
   selectedBranch: string;
   branchOptions: string[];
+  refreshKey?: number;
   onBranchChange: (branch: string) => void;
   unreadNotifications: number;
   notificationsOpen?: boolean;
@@ -39,6 +37,7 @@ interface AttendanceDashboardViewProps {
 export function AttendanceDashboardView({
   selectedBranch,
   branchOptions,
+  refreshKey = 0,
   onBranchChange,
   unreadNotifications,
   notificationsOpen = false,
@@ -53,13 +52,48 @@ export function AttendanceDashboardView({
   const [dateIndex, setDateIndex] = useState(ATTENDANCE_DATES.length - 1);
   const [searchQuery, setSearchQuery] = useState('');
   const [activeTab, setActiveTab] = useState<AttendanceFilterTabId>('all');
+  const [events, setEvents] = useState<AttendanceActivityRecord[]>([]);
+  const [stats, setStats] = useState({ present: 0, inCount: 0, outCount: 0 });
+  const [liveBranches, setLiveBranches] = useState<string[]>(branchOptions);
+  const [branchLabel, setBranchLabel] = useState(selectedBranch);
+
+  const loadAttendance = useCallback(async () => {
+    try {
+      const data = await fetchStaffAttendance(selectedBranch);
+      setEvents(data.events);
+      setStats({
+        present: data.stats.present,
+        inCount: data.stats.inCount,
+        outCount: data.stats.outCount,
+      });
+      setBranchLabel(data.branch);
+      if (data.branchOptions.length > 0) {
+        setLiveBranches(data.branchOptions);
+      }
+    } catch (err) {
+      onToast(err instanceof Error ? err.message : 'Unable to load attendance logs');
+    }
+  }, [selectedBranch, onToast]);
+
+  useEffect(() => {
+    void loadAttendance();
+  }, [loadAttendance, refreshKey]);
 
   const currentDate = ATTENDANCE_DATES[dateIndex];
+
+  const filterTabs = useMemo(
+    () => [
+      { id: 'all' as const, label: `All Events (${events.length})` },
+      { id: 'checkin' as const, label: `Check-in Only (${events.filter((e) => e.status === 'checkin' || e.status === 'override-checkin').length})` },
+      { id: 'checkout' as const, label: `Check-out Only (${events.filter((e) => e.status === 'checkout' || e.status === 'auto-checkout').length})` },
+    ],
+    [events],
+  );
 
   const filteredEvents = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
 
-    return INITIAL_ATTENDANCE_EVENTS.filter((item) => {
+    return events.filter((item) => {
       if (
         activeTab === 'checkin' &&
         item.status !== 'checkin' &&
@@ -83,14 +117,14 @@ export function AttendanceDashboardView({
         item.zone.toLowerCase().includes(q)
       );
     });
-  }, [activeTab, searchQuery]);
+  }, [events, activeTab, searchQuery]);
 
   return (
     <div className="flex w-full flex-col pb-20 md:pb-24">
       {/* AMS Application Header */}
       <AttendanceHeader
-        selectedBranch={selectedBranch}
-        branchOptions={branchOptions}
+        selectedBranch={branchLabel}
+        branchOptions={liveBranches}
         onBranchChange={onBranchChange}
         unreadNotifications={unreadNotifications}
         notificationsOpen={notificationsOpen}
@@ -169,19 +203,19 @@ export function AttendanceDashboardView({
         >
           <AttendanceStatCard
             label="Present"
-            value={38}
+            value={stats.present}
             description="on desks"
             indicator="present"
           />
           <AttendanceStatCard
             label="In"
-            value={54}
+            value={stats.inCount}
             description="entries total"
             indicator="in"
           />
           <AttendanceStatCard
             label="Out"
-            value={16}
+            value={stats.outCount}
             description="exits total"
             indicator="out"
           />
@@ -197,7 +231,7 @@ export function AttendanceDashboardView({
           </div>
 
           <div className="no-scrollbar -mx-4 flex items-center gap-2 overflow-x-auto px-4 pb-0.5 md:mx-0 md:flex-wrap md:px-0 md:pb-0">
-            {ATTENDANCE_FILTER_TABS.map((tab) => (
+            {filterTabs.map((tab) => (
               <AttendanceFilterChip
                 key={tab.id}
                 label={tab.label}
