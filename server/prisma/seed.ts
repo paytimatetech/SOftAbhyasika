@@ -333,30 +333,124 @@ async function main() {
     },
   });
 
-  // Seats & Students
-  const seatsToSeed = [
-    { code: 'A-12', hallName: 'Study Hall A', status: 'OCCUPIED' as const },
-    { code: 'B-04', hallName: 'Study Hall B', status: 'OCCUPIED' as const },
-    { code: 'C-08', hallName: 'Silent Cubicles', status: 'OCCUPIED' as const },
-    { code: 'C-19', hallName: 'Silent Cubicles', status: 'OCCUPIED' as const },
+  // Seats (Hall A, Hall B, Silent Cubicles) & Students
+  const seatsToSeed: {
+    code: string;
+    hallName: string;
+    status: 'AVAILABLE' | 'OCCUPIED' | 'RESERVED' | 'MAINTENANCE';
+    hasPower?: boolean;
+    isAcZone?: boolean;
+  }[] = [
+    { code: 'A-01', hallName: 'Study Hall A', status: 'AVAILABLE' },
+    { code: 'A-02', hallName: 'Study Hall A', status: 'OCCUPIED' },
+    { code: 'A-03', hallName: 'Study Hall A', status: 'OCCUPIED' },
+    { code: 'A-04', hallName: 'Study Hall A', status: 'AVAILABLE' },
+    { code: 'A-05', hallName: 'Study Hall A', status: 'RESERVED' },
+    { code: 'A-06', hallName: 'Study Hall A', status: 'MAINTENANCE', hasPower: false },
+    { code: 'A-07', hallName: 'Study Hall A', status: 'OCCUPIED' },
+    { code: 'A-08', hallName: 'Study Hall A', status: 'OCCUPIED' },
+    { code: 'A-09', hallName: 'Study Hall A', status: 'AVAILABLE' },
+    { code: 'A-10', hallName: 'Study Hall A', status: 'OCCUPIED' },
+    { code: 'A-11', hallName: 'Study Hall A', status: 'AVAILABLE' },
+    { code: 'A-12', hallName: 'Study Hall A', status: 'OCCUPIED' },
+    { code: 'A-13', hallName: 'Study Hall A', status: 'OCCUPIED' },
+    { code: 'A-14', hallName: 'Study Hall A', status: 'AVAILABLE' },
+    { code: 'A-15', hallName: 'Study Hall A', status: 'RESERVED' },
+    { code: 'A-16', hallName: 'Study Hall A', status: 'AVAILABLE' },
+    { code: 'A-17', hallName: 'Study Hall A', status: 'OCCUPIED' },
+    { code: 'A-18', hallName: 'Study Hall A', status: 'AVAILABLE' },
+    { code: 'B-01', hallName: 'Study Hall B', status: 'AVAILABLE', isAcZone: false },
+    { code: 'B-02', hallName: 'Study Hall B', status: 'OCCUPIED', isAcZone: false },
+    { code: 'B-03', hallName: 'Study Hall B', status: 'AVAILABLE', isAcZone: false },
+    { code: 'B-04', hallName: 'Study Hall B', status: 'AVAILABLE', isAcZone: false },
+    { code: 'B-05', hallName: 'Study Hall B', status: 'OCCUPIED', isAcZone: false },
+    { code: 'B-06', hallName: 'Study Hall B', status: 'MAINTENANCE', isAcZone: false },
+    { code: 'B-07', hallName: 'Study Hall B', status: 'AVAILABLE', isAcZone: false },
+    { code: 'B-08', hallName: 'Study Hall B', status: 'AVAILABLE', isAcZone: false },
+    { code: 'C-01', hallName: 'Silent Cubicles', status: 'AVAILABLE' },
+    { code: 'C-02', hallName: 'Silent Cubicles', status: 'OCCUPIED' },
+    { code: 'C-03', hallName: 'Silent Cubicles', status: 'AVAILABLE' },
+    { code: 'C-04', hallName: 'Silent Cubicles', status: 'RESERVED' },
+    { code: 'C-08', hallName: 'Silent Cubicles', status: 'OCCUPIED' },
+    { code: 'C-19', hallName: 'Silent Cubicles', status: 'OCCUPIED' },
+    { code: 'D-11', hallName: 'Study Hall B', status: 'OCCUPIED' },
   ];
   const seatMap: Record<string, string> = {};
   for (const s of seatsToSeed) {
     const seat = await prisma.seat.upsert({
       where: { branchId_code: { branchId: mainBranch.id, code: s.code } },
       update: {},
-      create: { branchId: mainBranch.id, ...s },
+      create: {
+        branchId: mainBranch.id,
+        code: s.code,
+        hallName: s.hallName,
+        status: s.status,
+        hasPower: s.hasPower ?? true,
+        isAcZone: s.isAcZone ?? true,
+      },
     });
     seatMap[s.code] = seat.id;
   }
 
-  const studentSeeds = [
+  // Lockers (L-01 .. L-12)
+  const lockerSeeds: {
+    code: string;
+    tier: 'UPPER' | 'LOWER';
+    keyTag: string;
+    status: 'AVAILABLE' | 'OCCUPIED' | 'PENDING' | 'MAINTENANCE';
+    validUntil?: string;
+    issueNote?: string;
+  }[] = [
+    { code: 'L-01', tier: 'UPPER', keyTag: 'KEY-L01', status: 'OCCUPIED', validUntil: '18 Nov 2026' },
+    { code: 'L-02', tier: 'UPPER', keyTag: 'KEY-L02', status: 'AVAILABLE' },
+    { code: 'L-03', tier: 'UPPER', keyTag: 'KEY-L03', status: 'OCCUPIED', validUntil: '24 Nov 2026' },
+    { code: 'L-04', tier: 'UPPER', keyTag: 'KEY-L04', status: 'AVAILABLE' },
+    { code: 'L-05', tier: 'LOWER', keyTag: 'KEY-L05', status: 'MAINTENANCE', issueNote: 'Duplicate key replacement pending' },
+    { code: 'L-06', tier: 'LOWER', keyTag: 'KEY-L06', status: 'OCCUPIED', validUntil: '12 Nov 2026' },
+    { code: 'L-07', tier: 'LOWER', keyTag: 'KEY-L07', status: 'AVAILABLE' },
+    { code: 'L-08', tier: 'UPPER', keyTag: 'KEY-L08', status: 'PENDING', issueNote: 'Requested by Rohit Verma (#LR-12)' },
+    { code: 'L-09', tier: 'LOWER', keyTag: 'KEY-L09', status: 'AVAILABLE' },
+    { code: 'L-10', tier: 'UPPER', keyTag: 'KEY-L10', status: 'AVAILABLE' },
+    { code: 'L-11', tier: 'LOWER', keyTag: 'KEY-L11', status: 'OCCUPIED', validUntil: '30 Nov 2026' },
+    { code: 'L-12', tier: 'LOWER', keyTag: 'KEY-L12', status: 'AVAILABLE' },
+  ];
+  const lockerMap: Record<string, string> = {};
+  for (const lk of lockerSeeds) {
+    const locker = await prisma.locker.upsert({
+      where: { branchId_code: { branchId: mainBranch.id, code: lk.code } },
+      update: {},
+      create: {
+        branchId: mainBranch.id,
+        code: lk.code,
+        tier: lk.tier,
+        keyTag: lk.keyTag,
+        depositAmount: 500,
+        monthlyRent: 200,
+        status: lk.status,
+        validUntil: lk.validUntil,
+        issueNote: lk.issueNote,
+      },
+    });
+    lockerMap[lk.code] = locker.id;
+  }
+
+  const studentSeeds: {
+    phone: string;
+    email: string;
+    fullName: string;
+    studentCode: string;
+    seatCode?: string;
+    lockerCode?: string;
+    examGoal: string;
+    status?: 'ACTIVE' | 'ENQUIRY' | 'PAUSED';
+  }[] = [
     {
       phone: '+919820144521',
       email: 'aarav.patel@abhyasika.com',
       fullName: 'Aarav Patel',
       studentCode: 'STU-1024',
       seatCode: 'A-12',
+      lockerCode: 'L-01',
       examGoal: 'UPSC Civil Services',
     },
     {
@@ -365,6 +459,7 @@ async function main() {
       fullName: 'Sneha Joshi',
       studentCode: 'AMS-00126',
       seatCode: 'C-08',
+      lockerCode: 'L-03',
       examGoal: 'MPSC Gazetted',
     },
     {
@@ -374,6 +469,39 @@ async function main() {
       studentCode: 'STU-1071',
       seatCode: 'C-19',
       examGoal: 'CA Final',
+    },
+    {
+      phone: '+919820144524',
+      email: 'aditi.rao@abhyasika.com',
+      fullName: 'Aditi Rao',
+      studentCode: 'STU-1088',
+      seatCode: 'D-11',
+      examGoal: 'UPSC Mains',
+    },
+    {
+      phone: '+919820144525',
+      email: 'rohit.verma@abhyasika.com',
+      fullName: 'Rohit Verma',
+      studentCode: 'STU-1092',
+      seatCode: 'A-08',
+      lockerCode: 'L-06',
+      examGoal: 'GATE Computer Science',
+    },
+    {
+      phone: '+919820144526',
+      email: 'pooja.hegde@abhyasika.com',
+      fullName: 'Pooja Hegde',
+      studentCode: 'STU-1102',
+      seatCode: 'A-07',
+      examGoal: 'NEET PG',
+    },
+    {
+      phone: '+919820144527',
+      email: 'neha.deshmukh@abhyasika.com',
+      fullName: 'Neha Deshmukh',
+      studentCode: 'STU-1089',
+      examGoal: 'Banking & SSC',
+      status: 'ENQUIRY',
     },
   ];
 
@@ -400,8 +528,9 @@ async function main() {
         studentCode: st.studentCode,
         examGoal: st.examGoal,
         govtIdLast4: '8841',
-        seatId: seatMap[st.seatCode],
-        status: 'ACTIVE',
+        seatId: st.seatCode ? seatMap[st.seatCode] : undefined,
+        lockerId: st.lockerCode ? lockerMap[st.lockerCode] : undefined,
+        status: st.status ?? 'ACTIVE',
       },
     });
     studentProfiles[st.studentCode] = prof.id;
@@ -622,7 +751,111 @@ async function main() {
     });
   }
 
-  console.log('Seeded full PostgreSQL Owner dataset cleanly!');
+  // Facility Tickets
+  if ((await prisma.facilityTicket.count()) === 0) {
+    const t1 = await prisma.facilityTicket.create({
+      data: {
+        ticketCode: '#TCK-201',
+        branchId: mainBranch.id,
+        studentId: studentProfiles['STU-1024'],
+        category: 'AC',
+        priority: 'HIGH',
+        status: 'IN_PROGRESS',
+        title: 'AC cooling insufficient in Study Hall A',
+        location: 'Study Hall A • Zone North',
+        description: 'Split unit near Row A venting warm air during afternoon hours.',
+      },
+    });
+    await prisma.ticketReply.create({
+      data: {
+        ticketId: t1.id,
+        senderName: 'Suresh K. (HVAC Tech)',
+        senderRole: 'STAFF',
+        message: 'Assigned to technician • Compressor coil inspection scheduled.',
+        isOfficial: true,
+      },
+    });
+    await prisma.facilityTicket.createMany({
+      data: [
+        {
+          ticketCode: '#TCK-202',
+          branchId: mainBranch.id,
+          studentId: studentProfiles['AMS-00126'],
+          category: 'ELECTRICAL',
+          priority: 'MEDIUM',
+          status: 'PENDING',
+          title: 'Power socket intermittent at Desk C-08',
+          location: 'Silent Cubicles • C-08',
+          description: 'Laptop adapter disconnects intermittently on 6A socket.',
+        },
+        {
+          ticketCode: '#TCK-203',
+          branchId: mainBranch.id,
+          studentId: studentProfiles['STU-1092'],
+          category: 'WIFI',
+          priority: 'LOW',
+          status: 'RESOLVED',
+          title: '5GHz router drops near Row B corner',
+          location: 'Study Hall B • Repeater #2',
+          description: 'Router channel reset and firmware updated.',
+        },
+      ],
+    });
+  }
+
+  // Staff Alerts (for Staff Notifications & Reminders center)
+  if ((await prisma.staffAlert.count()) === 0) {
+    await prisma.staffAlert.createMany({
+      data: [
+        {
+          branchId: mainBranch.id,
+          category: 'seat-request',
+          priority: 'urgent',
+          title: 'Urgent Seat Transfer Approval (#SR-88)',
+          contextChip: 'Aditi Rao • D-11 → B-04',
+          message: 'Student waiting for Silent Zone Morning Shift confirmation before 10:30 AM.',
+          isUnread: true,
+          primaryActionLabel: 'Review Request',
+          targetNav: 'requests',
+        },
+        {
+          branchId: mainBranch.id,
+          category: 'fee-followup',
+          priority: 'urgent',
+          title: 'Overdue Fee Collection Due (#AMS-INV-118)',
+          contextChip: 'Kiran Patil • Desk C-19',
+          message: 'Monthly renewal ₹2,200 overdue by 2 days. Collect at front desk or send WhatsApp link.',
+          isUnread: true,
+          primaryActionLabel: 'Collect Fee',
+          targetNav: 'fees',
+        },
+        {
+          branchId: mainBranch.id,
+          category: 'locker',
+          priority: 'reminder',
+          title: 'Locker Key Issuance Pending (#LR-12)',
+          contextChip: 'Rohit Verma • Locker L-08',
+          message: 'Upper tier locker requested with ₹500 refundable key deposit.',
+          isUnread: true,
+          primaryActionLabel: 'Open Lockers',
+          targetNav: 'lockers',
+        },
+        {
+          branchId: mainBranch.id,
+          category: 'maintenance',
+          priority: 'reminder',
+          title: 'AC Inspection Follow-up (#TCK-201)',
+          contextChip: 'Study Hall A • North Zone',
+          message: 'HVAC technician Suresh K. scheduled to report coolant pressure reading.',
+          isUnread: false,
+          primaryActionLabel: 'View Ticket',
+          targetNav: 'facilities',
+        },
+      ],
+    });
+  }
+
+  console.log('Seeded full PostgreSQL Owner & Staff dataset cleanly!');
 }
 
 main()
