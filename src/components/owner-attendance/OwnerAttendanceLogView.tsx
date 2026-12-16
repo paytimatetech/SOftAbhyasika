@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
   AlertCircle,
   CalendarX2,
@@ -8,11 +8,15 @@ import {
   X,
 } from 'lucide-react';
 import {
-  INITIAL_OWNER_ATTENDANCE_RECORDS,
   OWNER_ATTENDANCE_DATES,
   OWNER_ATTENDANCE_SHIFT_FILTERS,
   OWNER_ATTENDANCE_STATUS_FILTERS,
 } from '../../data/mockOwnerAttendance';
+import {
+  correctOwnerAttendanceRecord,
+  fetchOwnerAttendanceLogs,
+  simulateOwnerAttendanceScan,
+} from '../../services/ownerApi';
 import type {
   OwnerAttendanceConsoleState,
   OwnerAttendanceRecord,
@@ -41,14 +45,41 @@ export function OwnerAttendanceLogView({
   onToast,
 }: OwnerAttendanceLogViewProps) {
   const [selectedDate, setSelectedDate] = useState(OWNER_ATTENDANCE_DATES[0]);
-  const [records, setRecords] = useState<OwnerAttendanceRecord[]>(
-    INITIAL_OWNER_ATTENDANCE_RECORDS,
-  );
+  const [records, setRecords] = useState<OwnerAttendanceRecord[]>([]);
+  const [summaryCounts, setSummaryCounts] = useState({
+    presentCount: 0,
+    absentCount: 0,
+    insideCount: 0,
+  });
   const [activeShift, setActiveShift] = useState<OwnerAttendanceShiftFilter>('all');
   const [activeStatus, setActiveStatus] = useState<OwnerAttendanceStatusFilter>('all');
   const [searchQuery, setSearchQuery] = useState('');
   const [consoleState, setConsoleState] =
     useState<OwnerAttendanceConsoleState>('active');
+
+  const loadAttendance = async () => {
+    setConsoleState('active');
+    try {
+      const data = await fetchOwnerAttendanceLogs();
+      setRecords(data.records);
+      setSummaryCounts({
+        presentCount: data.summary.presentCount,
+        absentCount: data.summary.absentCount,
+        insideCount: data.summary.insideCount,
+      });
+      setConsoleState('active');
+    } catch (err) {
+      setConsoleState('sync-error');
+      onToast(
+        err instanceof Error ? err.message : 'Unable to load attendance logs',
+      );
+    }
+  };
+
+  useEffect(() => {
+    void loadAttendance();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const [detailsModalRecord, setDetailsModalRecord] =
     useState<OwnerAttendanceRecord | null>(null);
@@ -60,23 +91,6 @@ export function OwnerAttendanceLogView({
   const [auditModalRecord, setAuditModalRecord] =
     useState<OwnerAttendanceRecord | null>(null);
   const [qrModalOpen, setQrModalOpen] = useState(false);
-
-  const summaryCounts = useMemo(() => {
-    const absentDelta =
-      records.filter((r) => r.status === 'absent').length -
-      INITIAL_OWNER_ATTENDANCE_RECORDS.filter((r) => r.status === 'absent').length;
-    const insideDelta =
-      records.filter((r) => r.status === 'in-hall' || (r.status === 'late' && r.outValue === 'Inside')).length -
-      INITIAL_OWNER_ATTENDANCE_RECORDS.filter(
-        (r) => r.status === 'in-hall' || (r.status === 'late' && r.outValue === 'Inside'),
-      ).length;
-
-    const presentCount = Math.max(0, 186 - absentDelta);
-    const absentCount = Math.max(0, 24 + absentDelta);
-    const insideCount = Math.max(0, 64 + insideDelta);
-
-    return { presentCount, absentCount, insideCount };
-  }, [records]);
 
   const statusTabs = useMemo(
     () =>
@@ -107,23 +121,18 @@ export function OwnerAttendanceLogView({
     });
   }, [records, activeShift, activeStatus, searchQuery]);
 
-  const handleContextualAction = (rec: OwnerAttendanceRecord) => {
+  const handleContextualAction = async (rec: OwnerAttendanceRecord) => {
     if (rec.actionType === 'punch-out') {
-      const updated: OwnerAttendanceRecord = {
-        ...rec,
-        status: 'present',
-        statusBadgeText: 'Present',
-        outValue: '12:00 PM',
-        durationLabel: 'Duration',
-        durationValue: '5h 46m',
-        remarkTitle: 'Manual Punch Out (Owner)',
-        remarkText: 'Turnstile exit logged manually by Owner Desk.',
-        remarkTone: 'neutral',
-        actionType: 'audit',
-        actionButtonLabel: 'Audit Trail',
-      };
-      setRecords((prev) => prev.map((r) => (r.id === rec.id ? updated : r)));
-      onToast(`Manual punch out recorded for ${rec.name} (12:00 PM)`);
+      try {
+        await correctOwnerAttendanceRecord(rec.id, {
+          status: 'Present',
+          overrideNote: 'Turnstile exit logged manually by Owner Desk.',
+        });
+        await loadAttendance();
+        onToast(`Manual punch out saved for ${rec.name}`);
+      } catch (err) {
+        onToast(err instanceof Error ? err.message : 'Manual punch failed');
+      }
       return;
     }
 
@@ -140,32 +149,20 @@ export function OwnerAttendanceLogView({
     setCorrectModalRecord(rec);
   };
 
-  const applyAttendanceCorrection = () => {
+  const applyAttendanceCorrection = async () => {
     if (!correctModalRecord) return;
 
-    const updated: OwnerAttendanceRecord = {
-      ...correctModalRecord,
-      status: 'manual',
-      statusBadgeText: 'Present (Manual)',
-      inLabel: 'Turnstile In',
-      inValue: correctModalRecord.inValue === '—' ? '06:18 AM' : correctModalRecord.inValue,
-      outLabel: 'Turnstile Out',
-      outValue: correctModalRecord.outValue === '—' ? '12:00 PM' : correctModalRecord.outValue,
-      durationLabel: 'Duration',
-      durationValue:
-        correctModalRecord.durationValue === 'No Swipes'
-          ? '5h 42m'
-          : correctModalRecord.durationValue,
-      remarkTitle: 'Audit Record (Owner Override)',
-      remarkText: correctionReason.trim() || 'Corrected by Owner Admin.',
-      remarkTone: 'neutral',
-      actionType: 'audit',
-      actionButtonLabel: 'Audit Trail',
-    };
-
-    setRecords((prev) => prev.map((r) => (r.id === updated.id ? updated : r)));
-    onToast(`Attendance corrected for ${updated.name}`);
-    setCorrectModalRecord(null);
+    try {
+      await correctOwnerAttendanceRecord(correctModalRecord.id, {
+        status: 'Present',
+        overrideNote: correctionReason.trim() || 'Corrected by Owner Admin.',
+      });
+      await loadAttendance();
+      onToast(`Attendance corrected for ${correctModalRecord.name}`);
+      setCorrectModalRecord(null);
+    } catch (err) {
+      onToast(err instanceof Error ? err.message : 'Correction failed');
+    }
   };
 
   return (
@@ -502,11 +499,18 @@ export function OwnerAttendanceLogView({
               type="button"
               onClick={() => {
                 setQrModalOpen(false);
-                onToast('Simulated pass scan synced to Attendance Log');
+                void simulateOwnerAttendanceScan()
+                  .then((res) => {
+                    onToast(`Recorded live QR scan for ${res.studentName}`);
+                    return loadAttendance();
+                  })
+                  .catch((err) =>
+                    onToast(err instanceof Error ? err.message : 'Scan sync failed'),
+                  );
               }}
               className="mt-4 w-full rounded-[10px] bg-[#101828] py-2.5 text-[12.5px] font-semibold text-white"
             >
-              Close Scanner
+              Simulate Pass Scan &amp; Sync DB
             </button>
           </div>
         </div>
