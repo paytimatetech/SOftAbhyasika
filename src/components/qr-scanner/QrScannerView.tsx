@@ -1,10 +1,11 @@
-import { useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { X } from 'lucide-react';
+import { QR_SHIFT_OPTIONS } from '../../data/mockQrScanner';
 import {
-  INITIAL_RECENT_VERIFICATION,
-  MANUAL_LOOKUP_DIRECTORY,
-  QR_SHIFT_OPTIONS,
-} from '../../data/mockQrScanner';
+  fetchStaffAttendance,
+  revertAttendanceScanApi,
+  submitQrScanApi,
+} from '../../services/staffApi';
 import type {
   RecentQrVerification,
   ScanFeedbackStateId,
@@ -48,8 +49,13 @@ export function QrScannerView({
   onToast,
 }: QrScannerViewProps) {
   const [selectedShift, setSelectedShift] = useState(QR_SHIFT_OPTIONS[0]);
-  const [checkedInCount, setCheckedInCount] = useState(84);
-  const totalStudents = 128;
+  const [checkedInCount, setCheckedInCount] = useState(0);
+  const [totalStudents, setTotalStudents] = useState(1);
+  const [quickCandidates, setQuickCandidates] = useState<
+    { studentCode: string; name: string; seatInfo: string }[]
+  >([]);
+  const [scanCursor, setScanCursor] = useState(0);
+  const [lastLogId, setLastLogId] = useState('');
 
   const [flashEnabled, setFlashEnabled] = useState(false);
   const [cameraFacing, setCameraFacing] = useState<'Rear' | 'Front'>('Rear');
@@ -58,60 +64,109 @@ export function QrScannerView({
   const [lookupQuery, setLookupQuery] = useState('');
   const [feedbackState, setFeedbackState] =
     useState<ScanFeedbackStateId>('success-checkin');
-  const [recentVerification, setRecentVerification] = useState<RecentQrVerification>(
-    INITIAL_RECENT_VERIFICATION,
-  );
+  const [recentVerification, setRecentVerification] = useState<RecentQrVerification>({
+    id: 'standby',
+    name: 'Ready for Scan',
+    initials: 'QR',
+    statusLabel: 'Standby',
+    studentId: '—',
+    seatInfo: 'Select QR or lookup student',
+    timestamp: 'Standby',
+    membershipPlan: '—',
+    validUntil: '—',
+  });
   const [profileModalOpen, setProfileModalOpen] = useState(false);
+
+  const loadScannerState = useCallback(async () => {
+    try {
+      const data = await fetchStaffAttendance(selectedBranch);
+      setCheckedInCount(data.stats.present);
+      setTotalStudents(data.stats.totalStudents);
+      setQuickCandidates(data.studentDirectoryQuickList);
+      if (data.recentVerification) {
+        setRecentVerification(data.recentVerification);
+        setLastLogId(data.recentVerification.logId);
+      }
+    } catch (err) {
+      onToast(err instanceof Error ? err.message : 'Unable to load scanner terminal');
+    }
+  }, [selectedBranch, onToast]);
+
+  useEffect(() => {
+    void loadScannerState();
+  }, [loadScannerState]);
 
   const cycleZoom = () => {
     setZoomLevel((z) => (z === '1x' ? '1.5x' : z === '1.5x' ? '2x' : '1x'));
   };
 
-  const handleSimulateScan = () => {
-    const nextCandidate =
-      MANUAL_LOOKUP_DIRECTORY[
-        (MANUAL_LOOKUP_DIRECTORY.findIndex((s) => s.studentId === recentVerification.studentId) +
-          1) %
-          MANUAL_LOOKUP_DIRECTORY.length
-      ];
-
-    setRecentVerification({
-      ...nextCandidate,
-      timestamp: 'Just now',
-    });
-    setFeedbackState('success-checkin');
-    setCheckedInCount((c) => Math.min(totalStudents, c + 1));
-    onScanVerified?.(nextCandidate.name, nextCandidate.seatInfo, 'in');
-    onToast(`QR verified: ${nextCandidate.name} (${nextCandidate.studentId})`);
+  const handleSimulateScan = async () => {
+    const candidate = quickCandidates[scanCursor % Math.max(quickCandidates.length, 1)];
+    const query = candidate?.studentCode ?? 'STU-1024';
+    try {
+      const res = await submitQrScanApi({
+        studentQuery: query,
+        shiftLabel: selectedShift,
+        gateLabel: 'QR Scanner #01 (Front Gate)',
+      });
+      setScanCursor((i) => i + 1);
+      setRecentVerification(res.verification);
+      setLastLogId(res.logId);
+      setFeedbackState(res.eventType === 'CHECK_OUT' ? 'checkout' : 'success-checkin');
+      await loadScannerState();
+      onScanVerified?.(
+        res.verification.name,
+        res.verification.seatInfo,
+        res.eventType === 'CHECK_OUT' ? 'out' : 'in',
+      );
+      onToast(
+        `${res.eventType === 'CHECK_OUT' ? 'Checked out' : 'QR verified'}: ${res.verification.name} (${res.verification.studentId})`,
+      );
+    } catch (err) {
+      onToast(err instanceof Error ? err.message : 'QR scan verification failed');
+    }
   };
 
-  const handleManualLookup = () => {
-    const q = lookupQuery.trim().toLowerCase();
+  const handleManualLookup = async () => {
+    const q = lookupQuery.trim();
     if (!q) {
-      onToast('Enter phone number or STU-ID to look up student');
+      onToast('Enter phone number, name, or STU-ID to look up student');
       return;
     }
 
-    const match =
-      MANUAL_LOOKUP_DIRECTORY.find(
-        (s) =>
-          s.studentId.toLowerCase().includes(q) ||
-          s.name.toLowerCase().includes(q),
-      ) ?? INITIAL_RECENT_VERIFICATION;
-
-    setRecentVerification({
-      ...match,
-      timestamp: 'Manual Lookup',
-    });
-    setFeedbackState('success-checkin');
-    setLookupQuery('');
-    onToast(`Manual lookup verified for ${match.name} (${match.studentId})`);
+    try {
+      const res = await submitQrScanApi({
+        studentQuery: q,
+        eventType: 'CHECK_IN',
+        shiftLabel: selectedShift,
+        gateLabel: 'Manual Desk Lookup #01',
+      });
+      setRecentVerification(res.verification);
+      setLastLogId(res.logId);
+      setFeedbackState('success-checkin');
+      setLookupQuery('');
+      await loadScannerState();
+      onScanVerified?.(res.verification.name, res.verification.seatInfo, 'in');
+      onToast(`Manual lookup verified for ${res.verification.name} (${res.verification.studentId})`);
+    } catch (err) {
+      onToast(err instanceof Error ? err.message : 'No matching student found');
+    }
   };
 
-  const handleUndoVerification = () => {
-    setCheckedInCount((c) => Math.max(0, c - 1));
-    setFeedbackState('checkout');
-    onToast(`Reverted check-in entry for ${recentVerification.name}`);
+  const handleUndoVerification = async () => {
+    if (!lastLogId) {
+      onToast('No recent scan entry to revert');
+      return;
+    }
+    try {
+      await revertAttendanceScanApi(lastLogId);
+      setLastLogId('');
+      setFeedbackState('checkout');
+      await loadScannerState();
+      onToast(`Reverted check-in entry for ${recentVerification.name}`);
+    } catch (err) {
+      onToast(err instanceof Error ? err.message : 'Unable to revert scan');
+    }
   };
 
   return (
