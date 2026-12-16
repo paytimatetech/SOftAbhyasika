@@ -1,0 +1,600 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ============================================================
+// ENUMS (Strict server-enforced domain values)
+// ============================================================
+
+enum UserRole {
+  OWNER
+  STAFF
+  STUDENT
+}
+
+enum BranchStatus {
+  ACTIVE
+  MAINTENANCE
+  EXPANDING
+}
+
+enum StudentStatus {
+  ACTIVE
+  ENQUIRY
+  PAUSED
+  VACATED
+}
+
+enum SeatStatus {
+  AVAILABLE
+  OCCUPIED
+  RESERVED
+  MAINTENANCE
+}
+
+enum LockerTier {
+  UPPER
+  LOWER
+}
+
+enum LockerStatus {
+  AVAILABLE
+  OCCUPIED
+  PENDING
+  MAINTENANCE
+}
+
+enum AttendanceMethod {
+  QR_SCANNER
+  TURNSTILE
+  MANUAL_OVERRIDE
+  AUTO_CHECKOUT
+}
+
+enum AttendanceEventType {
+  CHECK_IN
+  CHECK_OUT
+}
+
+enum RequestType {
+  SEAT_CHANGE
+  SHIFT_CHANGE
+  MEMBERSHIP_PAUSE
+  DESK_VACATION
+  LOCKER_REQUEST
+}
+
+enum RequestStatus {
+  PENDING
+  APPROVED
+  REJECTED
+  CANCELLED
+}
+
+enum TicketCategory {
+  AC
+  ELECTRICAL
+  WIFI
+  CLEANING
+  FURNITURE
+  OTHER
+}
+
+enum TicketPriority {
+  LOW
+  MEDIUM
+  HIGH
+}
+
+enum TicketStatus {
+  PENDING
+  IN_PROGRESS
+  RESOLVED
+}
+
+enum InvoiceStatus {
+  PENDING
+  PARTIAL
+  OVERDUE
+  PAID
+}
+
+enum PaymentMethod {
+  UPI
+  CASH
+  CARD
+  NEFT
+  AUTO_DEBIT
+}
+
+enum ExpenseCategory {
+  RENT
+  UTILITIES
+  PAYROLL
+  MAINTENANCE
+  SUPPLIES
+}
+
+enum ExpenseStatus {
+  PAID
+  DUE
+}
+
+// ============================================================
+// CORE AUTHENTICATION, RBAC & MULTI-BRANCH MODELS
+// ============================================================
+
+model Branch {
+  id             String       @id @default(uuid()) @db.Uuid
+  code           String       @unique // e.g., BR-01
+  name           String
+  address        String
+  phone          String
+  supportEmail   String
+  managerName    String       @default("Branch Coordinator")
+  openingHours   String
+  seatCapacity   Int          @default(120)
+  lockerCapacity Int          @default(24)
+  gstNumber      String?
+  status         BranchStatus @default(ACTIVE)
+  isPrimaryHq    Boolean      @default(false)
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+
+  users           User[]
+  staffProfiles   StaffProfile[]
+  feePolicy       FeePolicy?
+  seats           Seat[]
+  lockers         Locker[]
+  shiftSlots      ShiftSlot[]
+  membershipPlans MembershipPlan[]
+  studentProfiles StudentProfile[]
+  attendanceLogs  AttendanceLog[]
+  requests        StudentRequest[]
+  tickets         FacilityTicket[]
+  invoices        Invoice[]
+  expenses        Expense[]
+  reminders       ReminderNotice[]
+  auditLogs       AuditLog[]
+}
+
+model FeePolicy {
+  id                    String   @id @default(uuid()) @db.Uuid
+  branchId              String   @unique @db.Uuid
+  securityDeposit       Int      @default(1000)
+  registrationFee       Int      @default(250)
+  gracePeriodDays       Int      @default(3)
+  latePenaltyPerDay     Int      @default(50)
+  annualDiscountPercent Int      @default(10)
+  gstEnabled            Boolean  @default(true)
+  gstPercent            Int      @default(18)
+  autoSmsReminderHours  Int      @default(48)
+  updatedAt             DateTime @updatedAt
+
+  branch Branch @relation(fields: [branchId], references: [id], onDelete: Cascade)
+}
+
+model RolePermissionTemplate {
+  id          String   @id @default(uuid()) @db.Uuid
+  name        String   @unique
+  description String   @default("")
+  baseRole    UserRole
+  permissions Json     // Structured capability matrix flags
+  updatedBy   String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  users User[]
+}
+
+model User {
+  id                String    @id @default(uuid()) @db.Uuid
+  email             String?   @unique
+  phone             String    @unique
+  fullName          String
+  role              UserRole
+  branchId          String    @db.Uuid
+  roleTemplateId    String?   @db.Uuid
+  passwordHash      String    // Argon2/scrypt hash — never plaintext
+  pinHash           String?   // Hashed 4-digit Owner/Staff security PIN
+  isActive          Boolean   @default(true)
+  twoFactorEnabled  Boolean   @default(false)
+  failedLoginCount  Int       @default(0)
+  lockedUntil       DateTime?
+  lastLoginAt       DateTime?
+  createdAt         DateTime  @default(now())
+  updatedAt         DateTime  @updatedAt
+
+  branch           Branch                  @relation(fields: [branchId], references: [id], onDelete: Restrict)
+  roleTemplate     RolePermissionTemplate? @relation(fields: [roleTemplateId], references: [id], onDelete: SetNull)
+  refreshTokens    RefreshToken[]
+  otpCodes         OtpVerification[]
+  studentProfile   StudentProfile?
+  staffProfile     StaffProfile?
+  recordedPayments Payment[]               @relation("PaymentCollectedBy")
+  auditLogs        AuditLog[]              @relation("AuditActor")
+
+  @@index([branchId, role])
+}
+
+model StaffProfile {
+  id             String   @id @default(uuid()) @db.Uuid
+  userId         String   @unique @db.Uuid
+  branchId       String   @db.Uuid
+  empCode        String   @unique // e.g., EMP-101
+  roleTitle      String   // e.g., Front Desk Lead
+  roleCategory   String   // front-desk | cashier | supervisor | maintenance
+  terminalLabel  String   @default("Desk #01 • Main Gate")
+  shiftSlotId    String?  @db.Uuid
+  dutyStatus     String   @default("ON_DUTY") // ON_DUTY | OFF_DUTY | ON_LEAVE
+  monthlySalary  Int      @default(18000)
+  attendanceDays String   @default("24/24 days")
+  permissions    Json
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  user      User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  branch    Branch     @relation(fields: [branchId], references: [id], onDelete: Cascade)
+  shiftSlot ShiftSlot? @relation(fields: [shiftSlotId], references: [id], onDelete: SetNull)
+
+  @@index([branchId, roleCategory])
+}
+
+model RefreshToken {
+  id         String   @id @default(uuid()) @db.Uuid
+  userId     String   @db.Uuid
+  tokenHash  String   @unique // SHA-256 hash of refresh JWT
+  deviceInfo String?
+  ipAddress  String?
+  expiresAt  DateTime
+  revokedAt  DateTime?
+  createdAt  DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+model OtpVerification {
+  id         String    @id @default(uuid()) @db.Uuid
+  userId     String?   @db.Uuid
+  phone      String
+  otpHash    String    // SHA-256 hash of 6-digit OTP
+  purpose    String    // LOGIN | REGISTER | RESET_PIN
+  attempts   Int       @default(0)
+  expiresAt  DateTime
+  verifiedAt DateTime?
+  createdAt  DateTime  @default(now())
+
+  user User? @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([phone, purpose])
+}
+
+model AuditLog {
+  id         String   @id @default(uuid()) @db.Uuid
+  actorId    String?  @db.Uuid
+  actorRole  UserRole?
+  branchId   String?  @db.Uuid
+  action     String   // e.g., FEE_POLICY_UPDATED, MANUAL_ATTENDANCE_OVERRIDE
+  entityType String
+  entityId   String?
+  ipAddress  String?
+  userAgent  String?
+  metadata   Json?
+  createdAt  DateTime @default(now())
+
+  actor  User?   @relation("AuditActor", fields: [actorId], references: [id], onDelete: SetNull)
+  branch Branch? @relation(fields: [branchId], references: [id], onDelete: SetNull)
+
+  @@index([branchId, createdAt])
+  @@index([actorId, createdAt])
+}
+
+// ============================================================
+// OPERATIONS: PLANS, SHIFTS, SEATS, LOCKERS & STUDENTS
+// ============================================================
+
+model MembershipPlan {
+  id            String   @id @default(uuid()) @db.Uuid
+  branchId      String   @db.Uuid
+  name          String
+  categoryLabel String
+  durationDays  Int
+  priceInr      Int
+  amenities     String[]
+  isActive      Boolean  @default(true)
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  branch      Branch       @relation(fields: [branchId], references: [id], onDelete: Cascade)
+  memberships Admission[]
+
+  @@index([branchId, isActive])
+}
+
+model ShiftSlot {
+  id                 String   @id @default(uuid()) @db.Uuid
+  branchId           String   @db.Uuid
+  name               String
+  startTime          String
+  endTime            String
+  maxCapacity        Int
+  leadStaffName      String   @default("Front Desk Staff")
+  isMaintenanceBreak Boolean  @default(false)
+  isActive           Boolean  @default(true)
+  createdAt          DateTime @default(now())
+  updatedAt          DateTime @updatedAt
+
+  branch      Branch         @relation(fields: [branchId], references: [id], onDelete: Cascade)
+  admissions  Admission[]
+  staffRoster StaffProfile[]
+
+  @@index([branchId, isActive])
+}
+
+model Seat {
+  id        String     @id @default(uuid()) @db.Uuid
+  branchId  String     @db.Uuid
+  hallName  String     // Study Hall A, Study Hall B, Silent Cubicles
+  code      String     // e.g., A-12
+  hasPower  Boolean    @default(true)
+  isAcZone  Boolean    @default(true)
+  status    SeatStatus @default(AVAILABLE)
+  createdAt DateTime   @default(now())
+  updatedAt DateTime   @updatedAt
+
+  branch         Branch           @relation(fields: [branchId], references: [id], onDelete: Cascade)
+  studentProfile StudentProfile?
+
+  @@unique([branchId, code])
+  @@index([branchId, hallName, status])
+}
+
+model Locker {
+  id            String       @id @default(uuid()) @db.Uuid
+  branchId      String       @db.Uuid
+  code          String       // e.g., L-08
+  tier          LockerTier
+  keyTag        String
+  depositAmount Int          @default(500)
+  monthlyRent   Int          @default(200)
+  status        LockerStatus @default(AVAILABLE)
+  issueNote     String?
+  createdAt     DateTime     @default(now())
+  updatedAt     DateTime     @updatedAt
+
+  branch         Branch          @relation(fields: [branchId], references: [id], onDelete: Cascade)
+  studentProfile StudentProfile?
+
+  @@unique([branchId, code])
+  @@index([branchId, tier, status])
+}
+
+model StudentProfile {
+  id            String        @id @default(uuid()) @db.Uuid
+  userId        String        @unique @db.Uuid
+  branchId      String        @db.Uuid
+  studentCode   String        @unique // e.g., STU-1024
+  guardianPhone String?
+  dateOfBirth   DateTime?
+  gender        String?
+  examGoal      String?
+  govtIdLast4   String?       // Stored masked — never store full Aadhaar plaintext
+  seatId        String?       @unique @db.Uuid
+  lockerId      String?       @unique @db.Uuid
+  status        StudentStatus @default(ACTIVE)
+  createdAt     DateTime      @default(now())
+  updatedAt     DateTime      @updatedAt
+
+  user           User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  branch         Branch           @relation(fields: [branchId], references: [id], onDelete: Restrict)
+  seat           Seat?            @relation(fields: [seatId], references: [id], onDelete: SetNull)
+  locker         Locker?          @relation(fields: [lockerId], references: [id], onDelete: SetNull)
+  admissions     Admission[]
+  attendanceLogs AttendanceLog[]
+  requests       StudentRequest[]
+  tickets        FacilityTicket[]
+  invoices       Invoice[]
+  notifications  Notification[]
+
+  @@index([branchId, status])
+}
+
+model Admission {
+  id        String   @id @default(uuid()) @db.Uuid
+  studentId String   @db.Uuid
+  planId    String   @db.Uuid
+  shiftId   String   @db.Uuid
+  startDate DateTime
+  endDate   DateTime
+  autoRenew Boolean  @default(false)
+  isCurrent Boolean  @default(true)
+  createdAt DateTime @default(now())
+
+  student StudentProfile @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  plan    MembershipPlan @relation(fields: [planId], references: [id], onDelete: Restrict)
+  shift   ShiftSlot      @relation(fields: [shiftId], references: [id], onDelete: Restrict)
+
+  @@index([studentId, isCurrent])
+}
+
+// ============================================================
+// ATTENDANCE, REQUESTS, FACILITIES & FINANCIAL LEDGER
+// ============================================================
+
+model AttendanceLog {
+  id            String              @id @default(uuid()) @db.Uuid
+  branchId      String              @db.Uuid
+  studentId     String              @db.Uuid
+  eventType     AttendanceEventType
+  method        AttendanceMethod
+  gateLabel     String?
+  shiftLabel    String?
+  seatCode      String?
+  statusLabel   String?             // PRESENT | IN_HALL | ABSENT
+  durationLabel String?
+  checkOutAt    DateTime?
+  overrideNote  String?
+  recordedById  String?             @db.Uuid
+  recordedAt    DateTime            @default(now())
+
+  branch  Branch         @relation(fields: [branchId], references: [id], onDelete: Cascade)
+  student StudentProfile @relation(fields: [studentId], references: [id], onDelete: Cascade)
+
+  @@index([branchId, recordedAt])
+  @@index([studentId, recordedAt])
+}
+
+model StudentRequest {
+  id            String        @id @default(uuid()) @db.Uuid
+  requestCode   String        @unique
+  branchId      String        @db.Uuid
+  studentId     String        @db.Uuid
+  type          RequestType
+  status        RequestStatus @default(PENDING)
+  currentSeat   String?
+  targetSeat    String?
+  reason        String
+  reviewedById  String?       @db.Uuid
+  reviewComment String?
+  createdAt     DateTime      @default(now())
+  updatedAt     DateTime      @updatedAt
+
+  branch  Branch         @relation(fields: [branchId], references: [id], onDelete: Cascade)
+  student StudentProfile @relation(fields: [studentId], references: [id], onDelete: Cascade)
+
+  @@index([branchId, status])
+}
+
+model FacilityTicket {
+  id          String         @id @default(uuid()) @db.Uuid
+  ticketCode  String         @unique
+  branchId    String         @db.Uuid
+  studentId   String         @db.Uuid
+  category    TicketCategory
+  priority    TicketPriority @default(MEDIUM)
+  status      TicketStatus   @default(PENDING)
+  title       String
+  location    String
+  description String
+  photoKey    String?        // Private storage key — never raw client path
+  createdAt   DateTime       @default(now())
+  updatedAt   DateTime       @updatedAt
+
+  branch  Branch        @relation(fields: [branchId], references: [id], onDelete: Cascade)
+  student StudentProfile @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  replies TicketReply[]
+
+  @@index([branchId, status])
+}
+
+model TicketReply {
+  id            String   @id @default(uuid()) @db.Uuid
+  ticketId      String   @db.Uuid
+  senderName    String
+  senderRole    UserRole
+  message       String
+  isOfficial    Boolean  @default(false)
+  createdAt     DateTime @default(now())
+
+  ticket FacilityTicket @relation(fields: [ticketId], references: [id], onDelete: Cascade)
+
+  @@index([ticketId, createdAt])
+}
+
+model Invoice {
+  id            String        @id @default(uuid()) @db.Uuid
+  invoiceNumber String        @unique
+  branchId      String        @db.Uuid
+  studentId     String        @db.Uuid
+  totalAmount   Int
+  paidAmount    Int           @default(0)
+  status        InvoiceStatus @default(PENDING)
+  dueDate       DateTime
+  createdAt     DateTime      @default(now())
+  updatedAt     DateTime      @updatedAt
+
+  branch   Branch         @relation(fields: [branchId], references: [id], onDelete: Cascade)
+  student  StudentProfile @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  payments Payment[]
+
+  @@index([branchId, status])
+}
+
+model Payment {
+  id            String        @id @default(uuid()) @db.Uuid
+  receiptNumber String        @unique
+  invoiceId     String        @db.Uuid
+  amount        Int
+  method        PaymentMethod
+  idempotencyKey String?      @unique // Prevents duplicate payment entries
+  gatewayRef    String?
+  collectedById String?       @db.Uuid
+  paidAt        DateTime      @default(now())
+
+  invoice     Invoice @relation(fields: [invoiceId], references: [id], onDelete: Restrict)
+  collectedBy User?   @relation("PaymentCollectedBy", fields: [collectedById], references: [id], onDelete: SetNull)
+
+  @@index([invoiceId])
+}
+
+model Expense {
+  id          String          @id @default(uuid()) @db.Uuid
+  voucherCode String          @unique
+  branchId    String          @db.Uuid
+  title       String
+  vendorName  String
+  category    ExpenseCategory
+  amountInr   Int
+  paymentMode PaymentMethod
+  status      ExpenseStatus   @default(PAID)
+  incurredAt  DateTime        @default(now())
+  loggedById  String?         @db.Uuid
+
+  branch Branch @relation(fields: [branchId], references: [id], onDelete: Cascade)
+
+  @@index([branchId, incurredAt])
+}
+
+model Notification {
+  id        String   @id @default(uuid()) @db.Uuid
+  studentId String   @db.Uuid
+  category  String
+  title     String
+  message   String
+  isRead    Boolean  @default(false)
+  createdAt DateTime @default(now())
+
+  student StudentProfile @relation(fields: [studentId], references: [id], onDelete: Cascade)
+
+  @@index([studentId, isRead])
+}
+
+model ReminderNotice {
+  id          String    @id @default(uuid()) @db.Uuid
+  branchId    String    @db.Uuid
+  studentName String
+  studentCode String
+  deskCode    String
+  location    String
+  shiftLabel  String
+  category    String    // RENEWAL | FEE_DUE
+  status      String    // DUE_SOON | OVERDUE | SCHEDULED | SENT
+  title       String
+  message     String
+  dueDateText String
+  planOrInv   String
+  amountInr   Int
+  sentAt      DateTime?
+  createdAt   DateTime  @default(now())
+
+  branch Branch @relation(fields: [branchId], references: [id], onDelete: Cascade)
+
+  @@index([branchId, status])
+}
