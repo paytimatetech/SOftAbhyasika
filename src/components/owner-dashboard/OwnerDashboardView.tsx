@@ -1,14 +1,19 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { ArrowLeftRight, BarChart3, Plus, X } from 'lucide-react';
+import { OWNER_DASHBOARD_BRANCH_FILTERS } from '../../data/mockOwnerDashboard';
 import {
-  ACTIVE_STAFF_ON_DUTY,
-  BRANCH_SUMMARY_LIST,
-  INITIAL_OWNER_APPROVALS,
-  OWNER_DASHBOARD_BRANCH_FILTERS,
-  OWNER_KPI_METRICS,
-  OWNER_WEEKLY_INTAKE,
-} from '../../data/mockOwnerDashboard';
-import type { NavTabId, OwnerApprovalItem } from '../../types/dashboard';
+  createOwnerExpense,
+  decideOwnerApprovalRequest,
+  fetchOwnerDashboardOverview,
+} from '../../services/ownerApi';
+import type {
+  BranchSummaryItem,
+  NavTabId,
+  OwnerApprovalItem,
+  OwnerKpiMetric,
+  OwnerWeeklyIntakeItem,
+  StaffOnDutyItem,
+} from '../../types/dashboard';
 import { BranchPerformanceSection } from './BranchPerformanceSection';
 import { OwnerApprovalsAndStaff } from './OwnerApprovalsAndStaff';
 import { OwnerCommandGrid } from './OwnerCommandGrid';
@@ -37,75 +42,95 @@ export function OwnerDashboardView({
   onToast,
 }: OwnerDashboardViewProps) {
   const [selectedBranch, setSelectedBranch] = useState(OWNER_DASHBOARD_BRANCH_FILTERS[0]);
-  const [approvals, setApprovals] = useState<OwnerApprovalItem[]>(INITIAL_OWNER_APPROVALS);
+  const [kpis, setKpis] = useState<OwnerKpiMetric[]>([]);
+  const [branchSummaries, setBranchSummaries] = useState<BranchSummaryItem[]>([]);
+  const [approvals, setApprovals] = useState<OwnerApprovalItem[]>([]);
+  const [activeStaff, setActiveStaff] = useState<StaffOnDutyItem[]>([]);
+  const [weeklyData, setWeeklyData] = useState<OwnerWeeklyIntakeItem[]>([]);
   const [expenseModalOpen, setExpenseModalOpen] = useState(false);
   const [expenseTitle, setExpenseTitle] = useState('');
   const [expenseAmount, setExpenseAmount] = useState('1200');
   const [extraExpense, setExtraExpense] = useState(0);
 
+  const loadDashboard = async () => {
+    try {
+      const data = await fetchOwnerDashboardOverview();
+      setKpis(data.kpis);
+      setBranchSummaries(data.branchSummaries);
+      setApprovals(data.approvals);
+      setActiveStaff(data.activeStaff);
+      setWeeklyData(data.weeklyData);
+    } catch (err) {
+      onToast(
+        err instanceof Error ? err.message : 'Unable to load Owner HQ metrics',
+      );
+    }
+  };
+
+  useEffect(() => {
+    void loadDashboard();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   const visibleKpis = useMemo(() => {
-    if (selectedBranch === 'Main Branch • Pune') {
-      return OWNER_KPI_METRICS.map((k) =>
-        k.id === 'kpi-rev'
-          ? { ...k, value: '₹1,28,450', subtitle: 'Main Branch • POS #01–04' }
-          : k.id === 'kpi-occ'
-            ? { ...k, value: '82.5%', subtitle: '198 / 240 seats occupied' }
-            : k,
-      );
-    }
-    if (selectedBranch === 'FC Road Annexe') {
-      return OWNER_KPI_METRICS.map((k) =>
-        k.id === 'kpi-rev'
-          ? { ...k, value: '₹1,18,900', subtitle: 'FC Road Annexe • BR-02' }
-          : k.id === 'kpi-occ'
-            ? { ...k, value: '88.8%', subtitle: '142 / 160 seats occupied' }
-            : k,
-      );
-    }
-    if (selectedBranch === 'Kothrud Study Wing') {
-      return OWNER_KPI_METRICS.map((k) =>
-        k.id === 'kpi-rev'
-          ? { ...k, value: '₹95,450', subtitle: 'Kothrud Wing • BR-03' }
-          : k.id === 'kpi-occ'
-            ? { ...k, value: '75.7%', subtitle: '106 / 140 seats occupied' }
-            : k,
-      );
-    }
     if (extraExpense > 0) {
-      const adjusted = Math.max(0, 342800 - extraExpense);
-      return OWNER_KPI_METRICS.map((k) =>
+      return kpis.map((k) =>
         k.id === 'kpi-rev'
           ? {
               ...k,
-              value: `₹${adjusted.toLocaleString('en-IN')}`,
               subtitle: `Net after ₹${extraExpense.toLocaleString('en-IN')} logged expense`,
             }
           : k,
       );
     }
-    return OWNER_KPI_METRICS;
-  }, [selectedBranch, extraExpense]);
+    return kpis;
+  }, [kpis, extraExpense]);
 
-  const handleApprove = (item: OwnerApprovalItem) => {
-    setApprovals((prev) => prev.filter((a) => a.id !== item.id));
-    onToast(`${item.code} approved & recorded in Owner Audit Trail`);
+  const handleApprove = async (item: OwnerApprovalItem) => {
+    try {
+      await decideOwnerApprovalRequest(item.id, 'APPROVED');
+      setApprovals((prev) => prev.filter((a) => a.id !== item.id));
+      onToast(`${item.code} approved & recorded in PostgreSQL Audit Trail`);
+    } catch (err) {
+      onToast(err instanceof Error ? err.message : 'Approval update failed');
+    }
   };
 
-  const handleDecline = (item: OwnerApprovalItem) => {
-    setApprovals((prev) => prev.filter((a) => a.id !== item.id));
-    onToast(`${item.code} declined and flagged to branch lead`);
+  const handleDecline = async (item: OwnerApprovalItem) => {
+    try {
+      await decideOwnerApprovalRequest(item.id, 'REJECTED');
+      setApprovals((prev) => prev.filter((a) => a.id !== item.id));
+      onToast(`${item.code} declined and logged to branch lead`);
+    } catch (err) {
+      onToast(err instanceof Error ? err.message : 'Decline update failed');
+    }
   };
 
-  const handleSaveExpense = () => {
+  const handleSaveExpense = async () => {
     const amt = Number(expenseAmount.replace(/[^0-9]/g, ''));
     if (!expenseTitle.trim() || !amt || amt <= 0) {
       onToast('Enter expense description and valid amount');
       return;
     }
-    setExtraExpense((prev) => prev + amt);
-    onToast(`Logged ₹${amt.toLocaleString('en-IN')} expense (${expenseTitle.trim()})`);
-    setExpenseTitle('');
-    setExpenseModalOpen(false);
+    try {
+      await createOwnerExpense({
+        title: expenseTitle.trim(),
+        vendorName: 'Owner Petty Cash',
+        category: 'supplies',
+        branchName:
+          selectedBranch === 'All Branches' ? 'Main Branch • Pune' : selectedBranch,
+        amountInr: amt,
+        paymentMode: 'UPI',
+        status: 'paid',
+      });
+      setExtraExpense((prev) => prev + amt);
+      onToast(`Logged ₹${amt.toLocaleString('en-IN')} expense (${expenseTitle.trim()})`);
+      setExpenseTitle('');
+      setExpenseModalOpen(false);
+      void loadDashboard();
+    } catch (err) {
+      onToast(err instanceof Error ? err.message : 'Failed to log expense');
+    }
   };
 
   return (
@@ -185,7 +210,7 @@ export function OwnerDashboardView({
 
         {/* Multi-Branch Performance Row */}
         <BranchPerformanceSection
-          branches={BRANCH_SUMMARY_LIST}
+          branches={branchSummaries}
           selectedBranchFilter={selectedBranch}
           onSelectBranch={(b) => {
             setSelectedBranch(b);
@@ -197,7 +222,7 @@ export function OwnerDashboardView({
         <div className="grid grid-cols-1 gap-5 lg:grid-cols-12 lg:items-start">
           <div className="space-y-5 lg:col-span-7">
             <OwnerRevenueChartCard
-              weeklyData={OWNER_WEEKLY_INTAKE}
+              weeklyData={weeklyData}
               onOpenLedger={() => onNavigate('owner-fees')}
             />
             <OwnerCommandGrid onNavigate={onNavigate} />
@@ -206,9 +231,9 @@ export function OwnerDashboardView({
           <div className="lg:col-span-5">
             <OwnerApprovalsAndStaff
               approvals={approvals}
-              onApprove={handleApprove}
-              onReject={handleDecline}
-              staffList={ACTIVE_STAFF_ON_DUTY}
+              onApprove={(it) => void handleApprove(it)}
+              onReject={(it) => void handleDecline(it)}
+              staffList={activeStaff}
               onManageStaff={() => onNavigate('staff-management')}
             />
           </div>
