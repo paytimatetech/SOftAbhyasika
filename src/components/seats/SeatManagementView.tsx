@@ -1,10 +1,14 @@
-import { useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { BookOpen, ChevronDown, MapPin, User } from 'lucide-react';
 import {
-  HALL_SEAT_MATRICES,
   SEAT_SHIFT_OPTIONS,
   STUDY_HALL_TABS,
 } from '../../data/mockSeats';
+import {
+  allocateSeatApi,
+  fetchStaffSeats,
+  toggleSeatMaintenanceApi,
+} from '../../services/staffApi';
 import type { SeatShiftId, SeatTileData, StudyHallId } from '../../types/dashboard';
 import { NotificationIcon } from '../NotificationIcon';
 import {
@@ -45,15 +49,50 @@ export function SeatManagementView({
   onViewProfile,
   onToast,
 }: SeatManagementViewProps) {
-  const [matrices, setMatrices] =
-    useState<Record<StudyHallId, SeatTileData[]>>(HALL_SEAT_MATRICES);
+  const [matrices, setMatrices] = useState<Record<StudyHallId, SeatTileData[]>>({
+    'hall-a': [],
+    'hall-b': [],
+    'silent-cubicles': [],
+  });
+  const [liveBranchOptions, setLiveBranchOptions] = useState<string[]>(branchOptions);
   const [activeHall, setActiveHall] = useState<StudyHallId>('hall-a');
   const [activeShift, setActiveShift] = useState<SeatShiftId>('morning');
   const [selectedSeatByHall, setSelectedSeatByHall] = useState<Record<StudyHallId, string>>({
-    'hall-a': 'a4',
-    'hall-b': 'hb-1',
-    'silent-cubicles': 'sc-1',
+    'hall-a': '',
+    'hall-b': '',
+    'silent-cubicles': '',
   });
+
+  const loadSeats = useCallback(async () => {
+    try {
+      const data = await fetchStaffSeats(selectedBranch);
+      setMatrices(data.matrices);
+      if (data.branchOptions.length > 0) {
+        setLiveBranchOptions(data.branchOptions);
+      }
+      setSelectedSeatByHall((prev) => ({
+        'hall-a':
+          prev['hall-a'] && data.matrices['hall-a'].some((s) => s.id === prev['hall-a'])
+            ? prev['hall-a']
+            : data.matrices['hall-a'][0]?.id ?? '',
+        'hall-b':
+          prev['hall-b'] && data.matrices['hall-b'].some((s) => s.id === prev['hall-b'])
+            ? prev['hall-b']
+            : data.matrices['hall-b'][0]?.id ?? '',
+        'silent-cubicles':
+          prev['silent-cubicles'] &&
+          data.matrices['silent-cubicles'].some((s) => s.id === prev['silent-cubicles'])
+            ? prev['silent-cubicles']
+            : data.matrices['silent-cubicles'][0]?.id ?? '',
+      }));
+    } catch (err) {
+      onToast(err instanceof Error ? err.message : 'Unable to load seat matrix');
+    }
+  }, [selectedBranch, onToast]);
+
+  useEffect(() => {
+    void loadSeats();
+  }, [loadSeats]);
 
   const currentHallMeta = STUDY_HALL_TABS.find((h) => h.id === activeHall) ?? STUDY_HALL_TABS[0];
 
@@ -85,63 +124,57 @@ export function SeatManagementView({
   const selectedSeat =
     currentSeats.find((s) => s.id === selectedSeatId) ?? currentSeats[0];
 
-  // Live capacity summary across the branch (60 total: 18 available, 38 occupied, 04 maint on Morning Hall A default)
   const statValues = useMemo(() => {
-    if (activeHall === 'hall-a' && activeShift === 'morning') {
-      const maintCount = currentSeats.filter((s) => s.status === 'maintenance').length;
-      const maintDelta = maintCount - 2; // Hall A starts with 2 maintenance tiles (A6, D6) out of 04 branch total
-      const availCount = 18 - Math.max(0, maintDelta);
-      const totalMaint = Math.max(0, 4 + maintDelta);
-      return {
-        total: '60',
-        available: String(availCount).padStart(2, '0'),
-        availableDesc: `${Math.round((availCount / 60) * 100)}% Free`,
-        occupied: '38',
-        occupiedDesc: '63% Full',
-        maint: String(totalMaint).padStart(2, '0'),
-      };
-    }
-
-    const total = currentSeats.length;
-    const avail = currentSeats.filter((s) => s.status === 'available').length;
-    const occ = currentSeats.filter((s) => s.status === 'occupied').length;
-    const maint = currentSeats.filter((s) => s.status === 'maintenance').length;
+    const allSeats = [
+      ...matrices['hall-a'],
+      ...matrices['hall-b'],
+      ...matrices['silent-cubicles'],
+    ];
+    const source = activeHall === 'hall-a' && allSeats.length > 0 ? allSeats : currentSeats;
+    const total = Math.max(source.length, 1);
+    const avail = source.filter((s) => s.status === 'available').length;
+    const occ = source.filter((s) => s.status === 'occupied').length;
+    const maint = source.filter((s) => s.status === 'maintenance').length;
     return {
-      total: String(total).padStart(2, '0'),
+      total: String(source.length).padStart(2, '0'),
       available: String(avail).padStart(2, '0'),
       availableDesc: `${Math.round((avail / total) * 100)}% Free`,
       occupied: String(occ).padStart(2, '0'),
       occupiedDesc: `${Math.round((occ / total) * 100)}% Full`,
       maint: String(maint).padStart(2, '0'),
     };
-  }, [currentSeats, activeHall, activeShift]);
+  }, [matrices, currentSeats, activeHall]);
 
-  const handleToggleIssue = (seat: SeatTileData) => {
+  const handleToggleIssue = async (seat: SeatTileData) => {
     const nextIsMaintenance = seat.status !== 'maintenance';
-    setMatrices((prev) => ({
-      ...prev,
-      [activeHall]: prev[activeHall].map((item) =>
-        item.id === seat.id
-          ? {
-              ...item,
-              status: nextIsMaintenance ? 'maintenance' : 'available',
-              shortLabel: nextIsMaintenance ? 'Fix' : 'Free',
-              maintenanceNote: nextIsMaintenance
-                ? 'Marked offline by Rahul S. for desk inspection.'
-                : undefined,
-            }
-          : item,
-      ),
-    }));
-    onToast(
-      nextIsMaintenance
-        ? `${seat.displayCode} marked for Maintenance`
-        : `${seat.displayCode} restored to Available`,
-    );
+    try {
+      await toggleSeatMaintenanceApi(seat.id, nextIsMaintenance);
+      await loadSeats();
+      onToast(
+        nextIsMaintenance
+          ? `${seat.displayCode} marked for Maintenance`
+          : `${seat.displayCode} restored to Available`,
+      );
+    } catch (err) {
+      onToast(err instanceof Error ? err.message : 'Unable to update seat status');
+    }
   };
 
-  const handleAllocateSeat = (seat: SeatTileData, shift: SeatShiftId) => {
-    onToast(`Opened quick seat allocation for ${seat.displayCode} (${shift} shift)`);
+  const handleAllocateSeat = async (seat: SeatTileData, shift: SeatShiftId) => {
+    const query = window.prompt(
+      `Enter Student Code (e.g. STU-1089) or full name to assign Seat ${seat.displayCode}:`,
+    );
+    if (!query || !query.trim()) {
+      onTransferSeat(seat);
+      return;
+    }
+    try {
+      const res = await allocateSeatApi(seat.id, query.trim(), shift);
+      await loadSeats();
+      onToast(`Assigned Seat ${res.seatCode} to ${res.assignedTo} (${res.studentCode})`);
+    } catch (err) {
+      onToast(err instanceof Error ? err.message : 'Unable to allocate seat');
+    }
   };
 
   return (
@@ -205,7 +238,7 @@ export function SeatManagementView({
               onChange={(e) => onBranchChange(e.target.value)}
               className="appearance-none bg-transparent pr-5 text-[12.5px] font-semibold text-[#101828] focus:outline-none"
             >
-              {branchOptions.map((branch) => (
+              {liveBranchOptions.map((branch) => (
                 <option key={branch} value={branch}>
                   {branch}
                 </option>
@@ -289,7 +322,7 @@ export function SeatManagementView({
               hallTitle={currentHallMeta.label.replace('Study ', '')}
               subtitle={currentHallMeta.subtitle}
               seats={currentSeats}
-              selectedSeatId={selectedSeat.id}
+              selectedSeatId={selectedSeat?.id ?? ''}
               onSelectSeat={(seat) =>
                 setSelectedSeatByHall((prev) => ({ ...prev, [activeHall]: seat.id }))
               }
@@ -297,19 +330,25 @@ export function SeatManagementView({
           </div>
 
           <div className="lg:col-span-5">
-            <SelectedSeatDetailCard
-              seat={selectedSeat}
-              activeShift={activeShift}
-              onTransferSeat={onTransferSeat}
-              onViewProfile={onViewProfile}
-              onAllocateSeat={handleAllocateSeat}
-              onCallStudent={(seat) =>
-                onToast(
-                  `Calling ${seat.assignedStudent?.name ?? 'member'} (${seat.assignedStudent?.phone ?? ''})`,
-                )
-              }
-              onMarkIssue={handleToggleIssue}
-            />
+            {selectedSeat ? (
+              <SelectedSeatDetailCard
+                seat={selectedSeat}
+                activeShift={activeShift}
+                onTransferSeat={onTransferSeat}
+                onViewProfile={onViewProfile}
+                onAllocateSeat={handleAllocateSeat}
+                onCallStudent={(seat) =>
+                  onToast(
+                    `Calling ${seat.assignedStudent?.name ?? 'member'} (${seat.assignedStudent?.phone ?? ''})`,
+                  )
+                }
+                onMarkIssue={handleToggleIssue}
+              />
+            ) : (
+              <div className="rounded-[16px] border border-[#EAECF0] bg-white p-6 text-center text-[13px] text-[#667085]">
+                Loading desk layout from PostgreSQL...
+              </div>
+            )}
           </div>
         </div>
       </main>
