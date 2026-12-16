@@ -1,6 +1,10 @@
-import { useState } from 'react';
-import { X } from 'lucide-react';
-import { INITIAL_BRANCH_DIRECTORY } from '../../data/mockBranches';
+import { useEffect, useState } from 'react';
+import { AlertCircle, Loader2, RefreshCw, X } from 'lucide-react';
+import {
+  createOwnerBranch,
+  fetchOwnerBranches,
+  updateOwnerBranch,
+} from '../../services/ownerApi';
 import type {
   BranchDirectoryRecord,
   BranchOperationalStatus,
@@ -17,7 +21,7 @@ interface BranchesViewProps {
 }
 
 /**
- * Full-screen responsive Owner Multi-Branch Management & Location CRUD Console.
+ * Full-screen responsive Owner Multi-Branch Management backed by PostgreSQL (`/api/owner/branches`).
  */
 export function BranchesView({
   activeBranchName,
@@ -26,10 +30,12 @@ export function BranchesView({
   onProfileClick,
   onToast,
 }: BranchesViewProps) {
-  const [branches, setBranches] = useState<BranchDirectoryRecord[]>(
-    INITIAL_BRANCH_DIRECTORY,
-  );
+  const [branches, setBranches] = useState<BranchDirectoryRecord[]>([]);
+  const [isLoading, setIsLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
+
   const [modalOpen, setModalOpen] = useState(false);
+  const [isSaving, setIsSaving] = useState(false);
   const [editingBranch, setEditingBranch] =
     useState<BranchDirectoryRecord | null>(null);
 
@@ -41,6 +47,27 @@ export function BranchesView({
   const [totalSeats, setTotalSeats] = useState('120');
   const [lockerCount, setLockerCount] = useState('20');
   const [status, setStatus] = useState<BranchOperationalStatus>('active');
+
+  const loadBranches = async () => {
+    setIsLoading(true);
+    setLoadError(null);
+    try {
+      const list = await fetchOwnerBranches();
+      setBranches(list);
+    } catch (err) {
+      const msg =
+        err instanceof Error ? err.message : 'Unable to load branches from server';
+      setLoadError(msg);
+      onToast(msg);
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    void loadBranches();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const openAddBranch = () => {
     setEditingBranch(null);
@@ -68,58 +95,54 @@ export function BranchesView({
     setModalOpen(true);
   };
 
-  const handleSaveBranch = () => {
+  const handleSaveBranch = async () => {
     const cleanName = name.trim();
     const cleanAddr = address.trim();
-    if (!cleanName || !cleanAddr) {
-      onToast('Enter branch name and full street address');
+    if (cleanName.length < 2 || cleanAddr.length < 5) {
+      onToast('Enter branch name and full street address (min 5 chars)');
       return;
     }
 
     const seatsNum = Number(totalSeats) || 100;
     const lockersNum = Number(lockerCount) || 16;
 
-    if (editingBranch) {
-      setBranches((prev) =>
-        prev.map((b) =>
-          b.id === editingBranch.id
-            ? {
-                ...b,
-                name: cleanName,
-                address: cleanAddr,
-                phone: phone.trim() || b.phone,
-                managerName: managerName.trim() || b.managerName,
-                openingHours: openingHours.trim() || b.openingHours,
-                totalSeats: seatsNum,
-                lockerCount: lockersNum,
-                status,
-              }
-            : b,
-        ),
-      );
-      onToast(`Updated details for ${cleanName}`);
-    } else {
-      const nextCode = `BR-0${branches.length + 1}`;
-      const created: BranchDirectoryRecord = {
-        id: `br-${Date.now()}`,
-        code: nextCode,
-        name: cleanName,
-        address: cleanAddr,
-        phone: phone.trim() || '+91 20 2500 4100',
-        supportEmail: `${nextCode.toLowerCase()}@abhyasikastudy.in`,
-        managerName: managerName.trim() || 'Branch Coordinator',
-        openingHours: openingHours.trim() || '06:00 AM – 11:00 PM',
-        totalSeats: seatsNum,
-        occupiedSeats: 0,
-        lockerCount: lockersNum,
-        monthlyCollectionInr: 0,
-        status,
-      };
-      setBranches((prev) => [...prev, created]);
-      onToast(`Launched new study center ${cleanName} (${nextCode})`);
+    setIsSaving(true);
+    try {
+      if (editingBranch) {
+        const updated = await updateOwnerBranch(editingBranch.id, {
+          name: cleanName,
+          address: cleanAddr,
+          phone: phone.trim() || editingBranch.phone,
+          managerName: managerName.trim() || editingBranch.managerName,
+          openingHours: openingHours.trim() || editingBranch.openingHours,
+          seatCapacity: seatsNum,
+          lockerCapacity: lockersNum,
+          status,
+        });
+        setBranches((prev) =>
+          prev.map((b) => (b.id === updated.id ? updated : b)),
+        );
+        onToast(`Saved changes for ${updated.name}`);
+      } else {
+        const created = await createOwnerBranch({
+          name: cleanName,
+          address: cleanAddr,
+          phone: phone.trim() || '+91 20 2500 4100',
+          managerName: managerName.trim() || 'Branch Coordinator',
+          openingHours: openingHours.trim() || '06:00 AM – 11:00 PM',
+          seatCapacity: seatsNum,
+          lockerCapacity: lockersNum,
+          status,
+        });
+        setBranches((prev) => [...prev, created]);
+        onToast(`Launched new study center ${created.name} (${created.code})`);
+      }
+      setModalOpen(false);
+    } catch (err) {
+      onToast(err instanceof Error ? err.message : 'Failed to save branch');
+    } finally {
+      setIsSaving(false);
     }
-
-    setModalOpen(false);
   };
 
   return (
@@ -133,26 +156,47 @@ export function BranchesView({
       <main className="mx-auto w-full max-w-[1440px] space-y-5 px-4 pt-4 md:px-6 md:pt-5 lg:px-8">
         <NetworkKpiGrid branches={branches} />
 
-        <section
-          aria-label="Study Center Directory"
-          className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3"
-        >
-          {branches.map((branch) => (
-            <BranchDirectoryCard
-              key={branch.id}
-              branch={branch}
-              isCurrentWorkspace={
-                branch.name.toLowerCase().includes(activeBranchName.toLowerCase()) ||
-                activeBranchName.toLowerCase().includes('main') && Boolean(branch.isPrimaryHq)
-              }
-              onEdit={openEditBranch}
-              onSwitchWorkspace={(chosen) => {
-                onSelectActiveBranch(chosen.name);
-                onToast(`Switched active workspace to ${chosen.name}`);
-              }}
-            />
-          ))}
-        </section>
+        {isLoading ? (
+          <div className="flex items-center justify-center gap-2 rounded-[16px] border border-[#EAECF0] bg-white p-10 text-[13px] font-medium text-[#667085]">
+            <Loader2 className="h-4.5 w-4.5 animate-spin text-[#2684E8]" />
+            <span>Loading live study branches from PostgreSQL...</span>
+          </div>
+        ) : loadError ? (
+          <div className="rounded-[16px] border border-[#FDA29B] bg-[#FEF3F2] p-5 text-center">
+            <AlertCircle className="mx-auto h-6 w-6 text-[#B42318]" />
+            <p className="mt-2 text-[13px] font-semibold text-[#B42318]">{loadError}</p>
+            <button
+              type="button"
+              onClick={() => void loadBranches()}
+              className="mt-3 inline-flex items-center gap-1.5 rounded-[10px] bg-[#101828] px-3.5 py-2 text-[12px] font-semibold text-white"
+            >
+              <RefreshCw className="h-3.5 w-3.5" />
+              <span>Retry</span>
+            </button>
+          </div>
+        ) : (
+          <section
+            aria-label="Study Center Directory"
+            className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3"
+          >
+            {branches.map((branch) => (
+              <BranchDirectoryCard
+                key={branch.id}
+                branch={branch}
+                isCurrentWorkspace={
+                  branch.name.toLowerCase().includes(activeBranchName.toLowerCase()) ||
+                  (activeBranchName.toLowerCase().includes('main') &&
+                    Boolean(branch.isPrimaryHq))
+                }
+                onEdit={openEditBranch}
+                onSwitchWorkspace={(chosen) => {
+                  onSelectActiveBranch(chosen.name);
+                  onToast(`Switched active workspace to ${chosen.name}`);
+                }}
+              />
+            ))}
+          </section>
+        )}
       </main>
 
       {/* Add / Edit Branch Modal */}
@@ -300,10 +344,11 @@ export function BranchesView({
               </button>
               <button
                 type="button"
-                onClick={handleSaveBranch}
-                className="flex-1 rounded-[10px] bg-[#101828] py-2.5 text-[12.5px] font-semibold text-white hover:bg-[#1D2939]"
+                disabled={isSaving}
+                onClick={() => void handleSaveBranch()}
+                className="flex-1 rounded-[10px] bg-[#101828] py-2.5 text-[12.5px] font-semibold text-white hover:bg-[#1D2939] disabled:opacity-60"
               >
-                Save Branch
+                {isSaving ? 'Saving...' : 'Save Branch'}
               </button>
             </div>
           </div>
