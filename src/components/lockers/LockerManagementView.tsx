@@ -1,9 +1,13 @@
-import { useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Search } from 'lucide-react';
 import {
-  INITIAL_LOCKER_REQUESTS,
-  INITIAL_LOCKERS,
-} from '../../data/mockLockers';
+  approveLockerRequestApi,
+  assignLockerApi,
+  declineLockerRequestApi,
+  fetchStaffLockers,
+  releaseLockerApi,
+  toggleLockerMaintenanceApi,
+} from '../../services/staffApi';
 import type {
   LockerRequestItem,
   LockerStatus,
@@ -39,16 +43,33 @@ export function LockerManagementView({
   onKeyDepositCollected,
   onToast,
 }: LockerManagementViewProps) {
-  const [lockers, setLockers] = useState<LockerUnit[]>(INITIAL_LOCKERS);
-  const [requests, setRequests] = useState<LockerRequestItem[]>(
-    INITIAL_LOCKER_REQUESTS,
-  );
+  const [lockers, setLockers] = useState<LockerUnit[]>([]);
+  const [requests, setRequests] = useState<LockerRequestItem[]>([]);
   const [tierFilter, setTierFilter] = useState<'all' | LockerTierId>('all');
   const [statusFilter, setStatusFilter] = useState<'all' | LockerStatus>('all');
   const [searchQuery, setSearchQuery] = useState('');
-  const [selectedLockerId, setSelectedLockerId] = useState<string>('L-08');
+  const [selectedLockerId, setSelectedLockerId] = useState<string>('');
   const [assignStudentName, setAssignStudentName] = useState('');
   const [assignSeatCode, setAssignSeatCode] = useState('');
+
+  const loadLockers = useCallback(async () => {
+    try {
+      const data = await fetchStaffLockers(selectedBranch);
+      setLockers(data.lockers);
+      setRequests(data.requests);
+      setSelectedLockerId((prev) =>
+        prev && data.lockers.some((l) => l.id === prev)
+          ? prev
+          : data.lockers[0]?.id ?? '',
+      );
+    } catch (err) {
+      onToast(err instanceof Error ? err.message : 'Unable to load locker vault');
+    }
+  }, [selectedBranch, onToast]);
+
+  useEffect(() => {
+    void loadLockers();
+  }, [loadLockers]);
 
   const counts = useMemo(() => {
     const occupied = lockers.filter((l) => l.status === 'occupied').length;
@@ -88,121 +109,72 @@ export function LockerManagementView({
     }
   };
 
-  const handleApproveRequest = (req: LockerRequestItem) => {
-    setRequests((prev) => prev.filter((r) => r.id !== req.id));
-    setLockers((prev) =>
-      prev.map((l) =>
-        l.code === req.requestedLockerCode
-          ? {
-              ...l,
-              status: 'occupied',
-              studentName: req.studentName,
-              studentId: req.studentId,
-              seatCode: req.seatCode,
-              validUntil: '24 Nov 2026',
-              issueNote: undefined,
-            }
-          : l,
-      ),
-    );
-    onKeyDepositCollected?.(req.studentName, 700);
-    onToast(
-      `Approved ${req.requestCode} • Key ${req.requestedLockerCode} issued to ${req.studentName}`,
-    );
+  const handleApproveRequest = async (req: LockerRequestItem) => {
+    try {
+      const res = await approveLockerRequestApi(req.id);
+      await loadLockers();
+      onKeyDepositCollected?.(req.studentName, res.amountCollected);
+      onToast(
+        `Approved ${req.requestCode} • Key ${res.lockerCode} issued to ${req.studentName}`,
+      );
+    } catch (err) {
+      onToast(err instanceof Error ? err.message : 'Failed to approve locker request');
+    }
   };
 
-  const handleDeclineRequest = (req: LockerRequestItem) => {
-    setRequests((prev) => prev.filter((r) => r.id !== req.id));
-    setLockers((prev) =>
-      prev.map((l) =>
-        l.code === req.requestedLockerCode
-          ? {
-              ...l,
-              status: 'available',
-              studentName: undefined,
-              studentId: undefined,
-              seatCode: undefined,
-              issueNote: undefined,
-            }
-          : l,
-      ),
-    );
-    onToast(`Declined ${req.requestCode} • Locker ${req.requestedLockerCode} released`);
+  const handleDeclineRequest = async (req: LockerRequestItem) => {
+    try {
+      await declineLockerRequestApi(req.id);
+      await loadLockers();
+      onToast(`Declined ${req.requestCode} • Locker ${req.requestedLockerCode} released`);
+    } catch (err) {
+      onToast(err instanceof Error ? err.message : 'Failed to decline locker request');
+    }
   };
 
-  const handleAssignLocker = (locker: LockerUnit) => {
+  const handleAssignLocker = async (locker: LockerUnit) => {
     const student = assignStudentName.trim();
     if (!student) {
-      onToast('Enter student full name before issuing key');
+      onToast('Enter student full name or STU-ID before issuing key');
       return;
     }
-    const seat = assignSeatCode.trim() || 'A-12';
-    setLockers((prev) =>
-      prev.map((l) =>
-        l.id === locker.id
-          ? {
-              ...l,
-              status: 'occupied',
-              studentName: student,
-              seatCode: seat,
-              validUntil: '24 Nov 2026',
-              issueNote: undefined,
-            }
-          : l,
-      ),
-    );
-    setRequests((prev) =>
-      prev.filter((r) => r.requestedLockerCode !== locker.code),
-    );
-    const total = locker.depositAmount + locker.monthlyRent;
-    onKeyDepositCollected?.(student, total);
-    setAssignStudentName('');
-    setAssignSeatCode('');
-    onToast(`Issued ${locker.code} (${locker.keyTag}) to ${student}`);
+    try {
+      const res = await assignLockerApi(locker.id, student, assignSeatCode.trim() || undefined);
+      await loadLockers();
+      onKeyDepositCollected?.(res.assignedTo, res.total);
+      setAssignStudentName('');
+      setAssignSeatCode('');
+      onToast(`Issued ${res.lockerCode} (${locker.keyTag}) to ${res.assignedTo}`);
+    } catch (err) {
+      onToast(err instanceof Error ? err.message : 'Failed to assign locker');
+    }
   };
 
-  const handleReleaseLocker = (locker: LockerUnit) => {
-    setLockers((prev) =>
-      prev.map((l) =>
-        l.id === locker.id
-          ? {
-              ...l,
-              status: 'available',
-              studentName: undefined,
-              studentId: undefined,
-              seatCode: undefined,
-              validUntil: undefined,
-            }
-          : l,
-      ),
-    );
-    onToast(
-      `Returned ${locker.keyTag} • Refunded ₹${locker.depositAmount} deposit`,
-    );
+  const handleReleaseLocker = async (locker: LockerUnit) => {
+    try {
+      const res = await releaseLockerApi(locker.id);
+      await loadLockers();
+      onToast(
+        `Returned ${locker.keyTag} • Refunded ₹${res.refundInr} deposit`,
+      );
+    } catch (err) {
+      onToast(err instanceof Error ? err.message : 'Failed to release locker');
+    }
   };
 
-  const handleToggleMaintenance = (locker: LockerUnit) => {
+  const handleToggleMaintenance = async (locker: LockerUnit) => {
     const becomingMaint = locker.status !== 'maintenance';
-    setLockers((prev) =>
-      prev.map((l) =>
-        l.id === locker.id
-          ? {
-              ...l,
-              status: becomingMaint ? 'maintenance' : 'available',
-              studentName: becomingMaint ? l.studentName : undefined,
-              seatCode: becomingMaint ? l.seatCode : undefined,
-              issueNote: becomingMaint
-                ? 'Flagged for latch / duplicate key servicing'
-                : undefined,
-            }
-          : l,
-      ),
-    );
-    onToast(
-      becomingMaint
-        ? `Locker ${locker.code} marked under maintenance`
-        : `Locker ${locker.code} restored to Available`,
-    );
+    try {
+      await toggleLockerMaintenanceApi(locker.id, becomingMaint);
+      await loadLockers();
+      onToast(
+        becomingMaint
+          ? `Locker ${locker.code} marked under maintenance`
+          : `Locker ${locker.code} restored to Available`,
+      );
+    } catch (err) {
+      onToast(err instanceof Error ? err.message : 'Failed to update locker status');
+    }
   };
 
   return (
