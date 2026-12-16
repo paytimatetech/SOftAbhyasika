@@ -1,6 +1,9 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { ArrowLeft, ShieldCheck, User, X } from 'lucide-react';
-import { INITIAL_REMINDER_RECORDS, REMINDER_FILTER_TABS } from '../../data/mockReminders';
+import {
+  fetchOwnerReminders,
+  sendOwnerReminderNotice,
+} from '../../services/ownerApi';
 import type {
   ReminderCategoryTabId,
   ReminderFilterTabId,
@@ -33,16 +36,36 @@ export function RemindersDashboardView({
   onProfileClick,
   onToast,
 }: RemindersDashboardViewProps) {
-  const [records, setRecords] = useState<StudentReminderItem[]>(INITIAL_REMINDER_RECORDS);
-  const [originalStatuses] = useState(() =>
-    Object.fromEntries(INITIAL_REMINDER_RECORDS.map((r) => [r.id, r.status])),
-  );
+  const [records, setRecords] = useState<StudentReminderItem[]>([]);
+  const [summaryStats, setSummaryStats] = useState({
+    dueSoon: 0,
+    overdue: 0,
+    scheduled: 0,
+    sent: 0,
+  });
   const [categoryTab, setCategoryTab] = useState<ReminderCategoryTabId>('renewals');
   const [filterTab, setFilterTab] = useState<ReminderFilterTabId>('all');
 
   const [detailModalItem, setDetailModalItem] = useState<StudentReminderItem | null>(null);
   const [noticeModalItem, setNoticeModalItem] = useState<StudentReminderItem | null>(null);
   const [scheduleDateInput, setScheduleDateInput] = useState('12 Oct 2026');
+
+  const loadReminders = async () => {
+    try {
+      const data = await fetchOwnerReminders();
+      setRecords(data.reminders);
+      setSummaryStats(data.summary);
+    } catch (err) {
+      onToast(
+        err instanceof Error ? err.message : 'Unable to load reminders from server',
+      );
+    }
+  };
+
+  useEffect(() => {
+    void loadReminders();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const filteredRecords = useMemo(() => {
     return records.filter((item) => {
@@ -66,15 +89,18 @@ export function RemindersDashboardView({
       return;
     }
 
-    const nextStatus = item.status === 'completed' ? originalStatuses[item.id] : 'completed';
-    setRecords((prev) =>
-      prev.map((rec) => (rec.id === item.id ? { ...rec, status: nextStatus } : rec)),
-    );
-    onToast(
-      nextStatus === 'completed'
-        ? `Marked reminder completed for ${item.name}`
-        : `Reopened reminder for ${item.name}`,
-    );
+    void sendOwnerReminderNotice(item.id)
+      .then(() => {
+        setRecords((prev) =>
+          prev.map((rec) =>
+            rec.id === item.id ? { ...rec, status: 'completed' } : rec,
+          ),
+        );
+        onToast(`Marked & dispatched notice for ${item.name}`);
+      })
+      .catch((err) =>
+        onToast(err instanceof Error ? err.message : 'Failed to dispatch reminder'),
+      );
   };
 
   const handleConfirmNotice = () => {
@@ -93,11 +119,15 @@ export function RemindersDashboardView({
       return;
     }
 
-    setRecords((prev) =>
-      prev.map((rec) => (rec.id === noticeModalItem.id ? { ...rec, status: 'completed' } : rec)),
-    );
-    onToast(`Authorized & sent reminder notice to ${noticeModalItem.name}`);
-    setNoticeModalItem(null);
+    void sendOwnerReminderNotice(noticeModalItem.id)
+      .then(() => {
+        onToast(`Authorized & sent reminder notice to ${noticeModalItem.name}`);
+        setNoticeModalItem(null);
+        return loadReminders();
+      })
+      .catch((err) =>
+        onToast(err instanceof Error ? err.message : 'Failed to send notice'),
+      );
   };
 
   return (
@@ -144,9 +174,9 @@ export function RemindersDashboardView({
           aria-label="Reminder Summary Statistics"
           className="grid grid-cols-3 gap-2.5 sm:gap-3"
         >
-          <ReminderSummaryCard label="Due Soon" count={12} badgeText="48h" tone="amber" />
-          <ReminderSummaryCard label="Overdue" count={8} badgeText="Action" tone="red" />
-          <ReminderSummaryCard label="Scheduled" count={6} badgeText="Queued" tone="grey" />
+          <ReminderSummaryCard label="Due Soon" count={summaryStats.dueSoon} badgeText="48h" tone="amber" />
+          <ReminderSummaryCard label="Overdue" count={summaryStats.overdue} badgeText="Action" tone="red" />
+          <ReminderSummaryCard label="Scheduled" count={summaryStats.scheduled} badgeText="Queued" tone="grey" />
         </section>
 
         {/* 4. Reminder Category Selector + 5. Reminder Filters */}
@@ -155,13 +185,20 @@ export function RemindersDashboardView({
             <ReminderCategorySelector
               value={categoryTab}
               onChange={setCategoryTab}
-              renewalsCount={14}
-              feeDuesCount={12}
+              renewalsCount={records.filter((r) => r.category === 'renewals').length}
+              feeDuesCount={records.filter((r) => r.category === 'fee-dues').length}
             />
           </div>
 
           <div className="no-scrollbar -mx-4 flex items-center gap-2 overflow-x-auto px-4 pb-0.5 md:mx-0 md:flex-wrap md:px-0 md:pb-0">
-            {REMINDER_FILTER_TABS.map((tab) => (
+            {(
+              [
+                { id: 'all' as const, label: 'All', count: records.length },
+                { id: 'due-soon' as const, label: 'Due Soon', count: summaryStats.dueSoon },
+                { id: 'overdue' as const, label: 'Overdue', count: summaryStats.overdue },
+                { id: 'scheduled' as const, label: 'Scheduled', count: summaryStats.scheduled },
+              ]
+            ).map((tab) => (
               <ReminderFilterChip
                 key={tab.id}
                 label={`${tab.label} (${tab.count})`}
