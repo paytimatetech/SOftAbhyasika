@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
   Activity,
   CheckCircle2,
@@ -77,6 +77,12 @@ import {
   STAFF_PROFILE,
 } from './data/mockDashboard';
 import { ROLE_ALLOWED_TABS, ROLE_HOME_NAV } from './data/roleAccess';
+import {
+  type BackendUserDto,
+  logoutSession,
+  mapBackendRoleToFrontend,
+  restoreAuthenticatedUser,
+} from './services/authApi';
 import type {
   ActivityFeedItem,
   AttendanceActivityRecord,
@@ -110,6 +116,7 @@ export function App() {
   const [selectedBranch, setSelectedBranch] = useState(BRANCH_OPTIONS[0]);
   const [selectedShift, setSelectedShift] = useState(SHIFT_OPTIONS[0]);
   const [activeRole, setActiveRole] = useState<AuthRoleId>('student');
+  const [authUser, setAuthUser] = useState<BackendUserDto | null>(null);
   const [activeNav, setActiveNav] = useState<NavTabId>('auth');
   const [plansConfigTab, setPlansConfigTab] = useState<PlansConfigTabId>('plans');
   const [isAddingStudent, setIsAddingStudent] = useState(false);
@@ -150,6 +157,24 @@ export function App() {
       return metric;
     });
   }, [resolvedCount, extraCollections, extraTransactions]);
+
+  useEffect(() => {
+    let cancelled = false;
+    void (async () => {
+      const user = await restoreAuthenticatedUser();
+      if (cancelled || !user) return;
+      const role = mapBackendRoleToFrontend(user.role);
+      setAuthUser(user);
+      setActiveRole(role);
+      if (user.branch?.name) {
+        setSelectedBranch(user.branch.name);
+      }
+      setActiveNav((prev) => (prev === 'auth' ? ROLE_HOME_NAV[role] : prev));
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   const showToast = (message: string) => {
     setToastMessage(message);
@@ -251,6 +276,8 @@ export function App() {
   const handleSelectNav = (id: NavTabId) => {
     setIsAddingStudent(false);
     if (id === 'auth') {
+      void logoutSession();
+      setAuthUser(null);
       setActiveNav('auth');
       return;
     }
@@ -278,10 +305,13 @@ export function App() {
         <SidebarNav
           activeRole={activeRole}
           activeNav={activeNav}
+          authUser={authUser}
           onSelect={handleSelectNav}
           onSwitchAccount={() => {
             setActiveSheet(null);
             setIsAddingStudent(false);
+            void logoutSession();
+            setAuthUser(null);
             setActiveNav('auth');
             showToast('Signed out — choose Student, Staff, or Owner portal');
           }}
@@ -331,7 +361,8 @@ export function App() {
             selectedBranch={selectedBranch}
             branchOptions={BRANCH_OPTIONS}
             onChangeBranch={(branch) => setSelectedBranch(branch)}
-            onAuthenticated={(role, targetNav, msg) => {
+            onAuthenticated={(role, targetNav, msg, user) => {
+              setAuthUser(user ?? null);
               setActiveRole(role);
               setIsAddingStudent(false);
               setActiveNav(targetNav);
@@ -575,6 +606,8 @@ export function App() {
           <OwnerProfileView
             onOpenOwnerSettings={() => setActiveNav('more')}
             onLogoutSuccess={() => {
+              void logoutSession();
+              setAuthUser(null);
               showToast('Logged out of Owner Profile safely');
               setActiveNav('auth');
             }}
@@ -1148,6 +1181,8 @@ export function App() {
               type="button"
               onClick={() => {
                 setActiveSheet(null);
+                void logoutSession();
+                setAuthUser(null);
                 setActiveNav('auth');
                 showToast('Signed out — switch Student, Staff, or Owner login');
               }}

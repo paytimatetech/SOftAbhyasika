@@ -1,14 +1,22 @@
 import { useState } from 'react';
 import {
+  AlertCircle,
   ArrowRight,
   Building2,
   Eye,
   EyeOff,
   KeyRound,
+  Loader2,
   Lock,
   Phone,
   Smartphone,
 } from 'lucide-react';
+import {
+  type BackendUserDto,
+  loginWithPassword,
+  sendOtpCode,
+  verifyOtpLogin,
+} from '../../services/authApi';
 import type { AuthRoleId } from '../../types/dashboard';
 
 interface LoginFormSectionProps {
@@ -16,13 +24,13 @@ interface LoginFormSectionProps {
   selectedBranch: string;
   branchOptions: string[];
   onChangeBranch: (b: string) => void;
-  onLoginSuccess: (role: AuthRoleId, identifier: string) => void;
+  onLoginSuccess: (user: BackendUserDto) => void;
   onOpenForgot: () => void;
   onToast: (message: string) => void;
 }
 
 /**
- * Interactive Login Form supporting Student OTP / Password and Staff/Owner PIN & Password flows.
+ * Backend-connected Login Form supporting Student OTP / Password and Staff/Owner credentials.
  */
 export function LoginFormSection({
   selectedRole,
@@ -45,55 +53,115 @@ export function LoginFormSection({
   const [password, setPassword] = useState('Abhyasika@2026');
   const [showPassword, setShowPassword] = useState(false);
   const [otpSent, setOtpSent] = useState(false);
-  const [otpCode, setOtpCode] = useState('482910');
+  const [otpCode, setOtpCode] = useState('');
   const [rememberDevice, setRememberDevice] = useState(true);
+  const [isSendingOtp, setIsSendingOtp] = useState(false);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [formError, setFormError] = useState<string | null>(null);
 
-  const handleSendOtp = () => {
+  const handleSendOtp = async () => {
+    setFormError(null);
     const digits = phone.replace(/\D/g, '');
     if (digits.length < 10) {
-      onToast('Enter a valid 10-digit registered mobile number');
+      const msg = 'Enter a valid 10-digit registered mobile number';
+      setFormError(msg);
+      onToast(msg);
       return;
     }
-    setOtpSent(true);
-    setOtpCode('482910');
-    onToast(`6-digit OTP sent to +91 ${digits.slice(-10)} (Demo: 482910)`);
+    setIsSendingOtp(true);
+    try {
+      const res = await sendOtpCode(digits.slice(-10), 'LOGIN');
+      setOtpSent(true);
+      if (res.devOtpPreview) {
+        setOtpCode(res.devOtpPreview);
+        onToast(`OTP sent (Dev Preview: ${res.devOtpPreview})`);
+      } else {
+        onToast(res.message);
+      }
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'Failed to dispatch OTP';
+      setFormError(msg);
+      onToast(msg);
+    } finally {
+      setIsSendingOtp(false);
+    }
   };
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    setFormError(null);
 
-    if (selectedRole === 'student') {
+    if (selectedRole === 'student' && loginMethod === 'otp') {
       const digits = phone.replace(/\D/g, '');
       if (digits.length < 10) {
-        onToast('Enter a valid 10-digit student mobile number');
+        setFormError('Enter a valid 10-digit student mobile number');
         return;
       }
-      if (loginMethod === 'otp') {
-        if (otpCode.trim().length < 4) {
-          onToast('Enter the 6-digit OTP sent to your mobile');
-          return;
-        }
-      } else if (password.trim().length < 6) {
-        onToast('Password must be at least 6 characters');
+      if (!/^\d{6}$/.test(otpCode.trim())) {
+        setFormError('Click Send OTP and enter the 6-digit verification code');
         return;
       }
-      onLoginSuccess('student', `+91 ${digits.slice(-10)}`);
+      setIsSubmitting(true);
+      try {
+        const res = await verifyOtpLogin({
+          phone: digits.slice(-10),
+          otp: otpCode.trim(),
+          purpose: 'LOGIN',
+        });
+        onLoginSuccess(res.user);
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : 'OTP verification failed';
+        setFormError(msg);
+        onToast(msg);
+      } finally {
+        setIsSubmitting(false);
+      }
       return;
     }
 
-    if (!staffEmail.trim()) {
-      onToast('Enter registered staff/owner email or mobile ID');
+    const identifier =
+      selectedRole === 'student'
+        ? `+91${phone.replace(/\D/g, '').slice(-10)}`
+        : staffEmail.trim();
+
+    if (selectedRole === 'student' && phone.replace(/\D/g, '').length < 10) {
+      setFormError('Enter a valid 10-digit student mobile number');
+      return;
+    }
+    if (selectedRole !== 'student' && !identifier) {
+      setFormError('Enter registered staff/owner email or mobile number');
       return;
     }
     if (password.trim().length < 4) {
-      onToast('Enter your password or 4-digit security PIN');
+      setFormError('Enter your password');
       return;
     }
-    onLoginSuccess(selectedRole, staffEmail.trim());
+
+    setIsSubmitting(true);
+    try {
+      const res = await loginWithPassword(identifier, password);
+      onLoginSuccess(res.user);
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'Login failed';
+      setFormError(msg);
+      onToast(msg);
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   return (
     <form onSubmit={handleSubmit} className="mt-5 space-y-3.5">
+      {formError && (
+        <div
+          role="alert"
+          className="flex items-start gap-2 rounded-[11px] border border-[#FDA29B] bg-[#FEF3F2] px-3 py-2.5 text-[12px] font-medium text-[#B42318]"
+        >
+          <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
+          <span>{formError}</span>
+        </div>
+      )}
+
       {/* Branch Context Selector */}
       <div>
         <label className="text-[11px] font-semibold text-[#344054]">
@@ -120,7 +188,10 @@ export function LoginFormSection({
         <div className="grid grid-cols-2 gap-1.5 rounded-[11px] bg-[#F2F4F7] p-1">
           <button
             type="button"
-            onClick={() => setLoginMethod('otp')}
+            onClick={() => {
+              setFormError(null);
+              setLoginMethod('otp');
+            }}
             className={`inline-flex items-center justify-center gap-1.5 rounded-[8px] py-1.5 text-[11.5px] font-semibold transition-colors ${
               loginMethod === 'otp'
                 ? 'bg-white text-[#101828] shadow-xs'
@@ -132,7 +203,10 @@ export function LoginFormSection({
           </button>
           <button
             type="button"
-            onClick={() => setLoginMethod('password')}
+            onClick={() => {
+              setFormError(null);
+              setLoginMethod('password');
+            }}
             className={`inline-flex items-center justify-center gap-1.5 rounded-[8px] py-1.5 text-[11.5px] font-semibold transition-colors ${
               loginMethod === 'password'
                 ? 'bg-white text-[#101828] shadow-xs'
@@ -161,7 +235,7 @@ export function LoginFormSection({
                 type="tel"
                 value={phone}
                 onChange={(e) => setPhone(e.target.value)}
-                placeholder="98201 44521"
+                placeholder="9820144521"
                 className="h-[42px] w-full rounded-[12px] border border-[#EAECF0] bg-[#F7F8FA] pl-9 pr-3 text-[13px] font-medium text-[#101828] focus:border-[#2684E8] focus:bg-white focus:outline-none"
               />
             </div>
@@ -171,8 +245,8 @@ export function LoginFormSection({
         <div>
           <label className="text-[11px] font-semibold text-[#344054]">
             {selectedRole === 'owner'
-              ? 'Owner Email or Master ID *'
-              : 'Staff Desk Email or Employee ID *'}
+              ? 'Owner Email or Phone *'
+              : 'Staff Desk Email or Phone *'}
           </label>
           <input
             type="text"
@@ -197,10 +271,15 @@ export function LoginFormSection({
             </span>
             <button
               type="button"
-              onClick={handleSendOtp}
-              className="text-[11px] font-semibold text-[#2684E8] hover:text-[#175CD3]"
+              disabled={isSendingOtp}
+              onClick={() => void handleSendOtp()}
+              className="text-[11px] font-semibold text-[#2684E8] hover:text-[#175CD3] disabled:opacity-50"
             >
-              {otpSent ? 'Resend OTP' : 'Send OTP'}
+              {isSendingOtp
+                ? 'Sending...'
+                : otpSent
+                  ? 'Resend OTP'
+                  : 'Send OTP'}
             </button>
           </div>
           <input
@@ -208,18 +287,18 @@ export function LoginFormSection({
             maxLength={6}
             value={otpCode}
             onChange={(e) => setOtpCode(e.target.value)}
-            placeholder="Enter 6-digit code"
+            placeholder="Tap Send OTP"
             className="mt-2 h-[40px] w-full rounded-[10px] border border-[#EAECF0] bg-white px-3 text-center text-[15px] font-bold tracking-[0.35em] text-[#101828] focus:border-[#2684E8] focus:outline-none"
           />
           <p className="mt-1.5 text-[10.5px] text-[#667085]">
-            Demo verification code pre-filled (`482910`) for quick portal preview.
+            Server-verified CSPRNG OTP with 5-min expiry &amp; 3-attempt lock.
           </p>
         </div>
       ) : (
         <div>
           <div className="flex items-center justify-between">
             <label className="text-[11px] font-semibold text-[#344054]">
-              {selectedRole === 'owner' ? 'Password / Owner PIN *' : 'Password *'}
+              Password *
             </label>
             <button
               type="button"
@@ -262,23 +341,33 @@ export function LoginFormSection({
             onChange={(e) => setRememberDevice(e.target.checked)}
             className="h-3.5 w-3.5 accent-[#101828]"
           />
-          Keep terminal signed in for 30 days
+          Keep secure HttpOnly session active
         </span>
       </label>
 
       <button
         type="submit"
-        className="inline-flex h-[44px] w-full items-center justify-center gap-2 rounded-[12px] bg-[#101828] text-[13px] font-semibold text-white shadow-[0_2px_8px_rgba(16,24,40,0.16)] transition-colors hover:bg-[#1D2939]"
+        disabled={isSubmitting}
+        className="inline-flex h-[44px] w-full items-center justify-center gap-2 rounded-[12px] bg-[#101828] text-[13px] font-semibold text-white shadow-[0_2px_8px_rgba(16,24,40,0.16)] transition-colors hover:bg-[#1D2939] disabled:opacity-60"
       >
-        <span>
-          Sign In to{' '}
-          {selectedRole === 'student'
-            ? 'Student Portal'
-            : selectedRole === 'staff'
-              ? 'Staff Desk'
-              : 'Owner HQ'}
-        </span>
-        <ArrowRight className="h-4 w-4" strokeWidth={2} />
+        {isSubmitting ? (
+          <>
+            <Loader2 className="h-4 w-4 animate-spin" />
+            <span>Verifying Credentials...</span>
+          </>
+        ) : (
+          <>
+            <span>
+              Sign In to{' '}
+              {selectedRole === 'student'
+                ? 'Student Portal'
+                : selectedRole === 'staff'
+                  ? 'Staff Desk'
+                  : 'Owner HQ'}
+            </span>
+            <ArrowRight className="h-4 w-4" strokeWidth={2} />
+          </>
+        )}
       </button>
     </form>
   );

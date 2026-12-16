@@ -25,6 +25,7 @@ import {
   Wrench,
 } from 'lucide-react';
 import { ROLE_PORTAL_META, ROLE_SIDEBAR_ITEMS } from '../data/roleAccess';
+import type { BackendUserDto } from '../services/authApi';
 import type { AuthRoleId, NavTabId } from '../types/dashboard';
 import { StatusBadge } from './StatusBadge';
 
@@ -69,6 +70,7 @@ const NAV_ICONS: Record<NavTabId, typeof LayoutDashboard> = {
 interface SidebarNavProps {
   activeRole: AuthRoleId;
   activeNav: NavTabId;
+  authUser?: BackendUserDto | null;
   onSelect: (id: NavTabId) => void;
   onSwitchAccount: () => void;
   selectedBranch: string;
@@ -82,6 +84,7 @@ interface SidebarNavProps {
 export function SidebarNav({
   activeRole,
   activeNav,
+  authUser,
   onSelect,
   onSwitchAccount,
   selectedBranch,
@@ -89,6 +92,23 @@ export function SidebarNav({
 }: SidebarNavProps) {
   const sidebarItems = ROLE_SIDEBAR_ITEMS[activeRole];
   const meta = ROLE_PORTAL_META[activeRole];
+
+  const displayName = authUser?.fullName ?? meta.userName;
+  const displayInitials = authUser?.fullName
+    ? authUser.fullName
+        .split(' ')
+        .filter(Boolean)
+        .slice(0, 2)
+        .map((part) => part[0]?.toUpperCase() ?? '')
+        .join('')
+    : meta.userInitials;
+  const displayRole = authUser
+    ? authUser.studentProfile?.studentCode
+      ? `Student • ${authUser.studentProfile.studentCode}`
+      : authUser.role === 'OWNER'
+        ? 'Library Owner • Master'
+        : 'Front Desk Staff'
+    : meta.userRoleLabel;
 
   return (
     <aside
@@ -150,11 +170,11 @@ export function SidebarNav({
       <div className="mt-3 rounded-[14px] border border-[#EAECF0] bg-[#F7F8FA] p-3">
         <div className="flex items-center gap-2.5">
           <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#101828] text-[12px] font-semibold text-white">
-            {meta.userInitials}
+            {displayInitials}
           </div>
           <div className="min-w-0 flex-1">
-            <p className="truncate text-[12.5px] font-semibold text-[#101828]">{meta.userName}</p>
-            <p className="truncate text-[10.5px] text-[#667085]">{meta.userRoleLabel}</p>
+            <p className="truncate text-[12.5px] font-semibold text-[#101828]">{displayName}</p>
+            <p className="truncate text-[10.5px] text-[#667085]">{displayRole}</p>
           </div>
         </div>
         <div className="mt-2.5 flex items-center justify-between border-t border-[#EAECF0] pt-2">

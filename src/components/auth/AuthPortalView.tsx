@@ -2,11 +2,19 @@ import { useState } from 'react';
 import {
   ArrowLeft,
   Building2,
+  Loader2,
   ShieldCheck,
   UserCheck,
   Users,
   X,
 } from 'lucide-react';
+import {
+  type BackendUserDto,
+  loginWithPassword,
+  mapBackendRoleToFrontend,
+  sendOtpCode,
+  verifyOtpLogin,
+} from '../../services/authApi';
 import type { AuthModeId, AuthRoleId, NavTabId } from '../../types/dashboard';
 import { AuthBrandPanel } from './AuthBrandPanel';
 import { LoginFormSection } from './LoginFormSection';
@@ -16,13 +24,18 @@ interface AuthPortalViewProps {
   selectedBranch: string;
   branchOptions: string[];
   onChangeBranch: (branch: string) => void;
-  onAuthenticated: (role: AuthRoleId, targetNav: NavTabId, message: string) => void;
+  onAuthenticated: (
+    role: AuthRoleId,
+    targetNav: NavTabId,
+    message: string,
+    user?: BackendUserDto,
+  ) => void;
   onBackToWorkspace: (role: AuthRoleId) => void;
   onToast: (message: string) => void;
 }
 
 /**
- * Full-screen responsive Login & Register Authentication Portal for Students, Staff & Owners.
+ * Full-screen responsive Login & Register Portal connected to PostgreSQL Auth APIs.
  */
 export function AuthPortalView({
   selectedBranch,
@@ -34,8 +47,15 @@ export function AuthPortalView({
 }: AuthPortalViewProps) {
   const [authMode, setAuthMode] = useState<AuthModeId>('login');
   const [selectedRole, setSelectedRole] = useState<AuthRoleId>('student');
+  const [demoLoadingRole, setDemoLoadingRole] = useState<AuthRoleId | null>(null);
+
+  // Forgot Password / OTP Reset Modal state
   const [forgotOpen, setForgotOpen] = useState(false);
-  const [recoveryInput, setRecoveryInput] = useState('');
+  const [recoveryPhone, setRecoveryPhone] = useState('');
+  const [recoveryOtpSent, setRecoveryOtpSent] = useState(false);
+  const [recoveryOtp, setRecoveryOtp] = useState('');
+  const [recoveryNewPassword, setRecoveryNewPassword] = useState('');
+  const [isRecovering, setIsRecovering] = useState(false);
 
   const roleToHomeNav: Record<AuthRoleId, NavTabId> = {
     student: 'student-home',
@@ -43,25 +63,98 @@ export function AuthPortalView({
     owner: 'owner-dashboard',
   };
 
-  const handleQuickDemoLogin = (role: AuthRoleId) => {
-    setSelectedRole(role);
-    const label =
-      role === 'student'
-        ? 'Rahul Sharma (Student Portal)'
-        : role === 'staff'
-          ? 'Rahul Sharma (Front Desk Staff)'
-          : 'Tejas Sharma (Owner HQ)';
-    onAuthenticated(role, roleToHomeNav[role], `Signed in as ${label}`);
+  const handleBackendSuccess = (user: BackendUserDto, actionText: string) => {
+    const resolvedRole = mapBackendRoleToFrontend(user.role);
+    if (user.branch?.name) {
+      onChangeBranch(user.branch.name);
+    }
+    onAuthenticated(
+      resolvedRole,
+      roleToHomeNav[resolvedRole],
+      `${actionText} • ${user.fullName} (${user.role})`,
+      user,
+    );
   };
 
-  const handleResetRequest = () => {
-    if (!recoveryInput.trim()) {
-      onToast('Enter registered mobile number or email');
+  const handleQuickDemoLogin = async (role: AuthRoleId) => {
+    setSelectedRole(role);
+    setDemoLoadingRole(role);
+    const identifier =
+      role === 'student'
+        ? '+919820144521'
+        : role === 'staff'
+          ? 'rahul.desk@abhyasika.com'
+          : 'tejas.sharma@abhyasika.com';
+
+    try {
+      const res = await loginWithPassword(identifier, 'Abhyasika@2026');
+      handleBackendSuccess(res.user, 'Signed in');
+    } catch (err) {
+      const msg =
+        err instanceof Error ? err.message : 'Unable to reach backend server';
+      onToast(msg);
+    } finally {
+      setDemoLoadingRole(null);
+    }
+  };
+
+  const handleSendRecoveryOtp = async () => {
+    const digits = recoveryPhone.replace(/\D/g, '');
+    if (digits.length < 10) {
+      onToast('Enter your registered 10-digit mobile number');
       return;
     }
-    setForgotOpen(false);
-    setRecoveryInput('');
-    onToast('OTP password/PIN reset link dispatched via SMS & Email');
+    setIsRecovering(true);
+    try {
+      const res = await sendOtpCode(digits.slice(-10), 'RESET_PASSWORD');
+      setRecoveryOtpSent(true);
+      if (res.devOtpPreview) {
+        setRecoveryOtp(res.devOtpPreview);
+        onToast(`Reset OTP sent (Dev Preview: ${res.devOtpPreview})`);
+      } else {
+        onToast(res.message);
+      }
+    } catch (err) {
+      onToast(err instanceof Error ? err.message : 'Failed to dispatch reset OTP');
+    } finally {
+      setIsRecovering(false);
+    }
+  };
+
+  const handleConfirmPasswordReset = async () => {
+    const digits = recoveryPhone.replace(/\D/g, '');
+    if (digits.length < 10 || !/^\d{6}$/.test(recoveryOtp.trim())) {
+      onToast('Enter mobile number and 6-digit reset OTP');
+      return;
+    }
+    if (
+      recoveryNewPassword.length < 8 ||
+      !/[A-Z]/.test(recoveryNewPassword) ||
+      !/[a-z]/.test(recoveryNewPassword) ||
+      !/[0-9]/.test(recoveryNewPassword)
+    ) {
+      onToast('New password needs 8+ chars with uppercase, lowercase & number');
+      return;
+    }
+
+    setIsRecovering(true);
+    try {
+      const res = await verifyOtpLogin({
+        phone: digits.slice(-10),
+        otp: recoveryOtp.trim(),
+        purpose: 'RESET_PASSWORD',
+        newPassword: recoveryNewPassword,
+      });
+      setForgotOpen(false);
+      setRecoveryOtp('');
+      setRecoveryNewPassword('');
+      setRecoveryOtpSent(false);
+      handleBackendSuccess(res.user, 'Password reset & signed in');
+    } catch (err) {
+      onToast(err instanceof Error ? err.message : 'Password reset failed');
+    } finally {
+      setIsRecovering(false);
+    }
   };
 
   return (
@@ -89,7 +182,15 @@ export function AuthPortalView({
             className="inline-flex items-center gap-1.5 rounded-full border border-[#EAECF0] bg-[#F7F8FA] px-3 py-1.5 text-[11.5px] font-semibold text-[#101828] transition-colors hover:bg-[#EAECF0]"
           >
             <ArrowLeft className="h-3.5 w-3.5" strokeWidth={1.9} />
-            <span>Continue to {selectedRole === 'student' ? 'Student' : selectedRole === 'staff' ? 'Staff' : 'Owner'} App</span>
+            <span>
+              Preview{' '}
+              {selectedRole === 'student'
+                ? 'Student'
+                : selectedRole === 'staff'
+                  ? 'Staff'
+                  : 'Owner'}{' '}
+              UI
+            </span>
           </button>
         </div>
       </header>
@@ -98,7 +199,7 @@ export function AuthPortalView({
       <main className="mx-auto grid w-full max-w-[1280px] grid-cols-1 gap-6 px-4 py-6 md:px-6 md:py-10 lg:grid-cols-12 lg:items-stretch">
         <AuthBrandPanel
           selectedRole={selectedRole}
-          onQuickDemoLogin={handleQuickDemoLogin}
+          onQuickDemoLogin={(role) => void handleQuickDemoLogin(role)}
         />
 
         {/* Auth Form Card */}
@@ -141,8 +242,8 @@ export function AuthPortalView({
               </h2>
               <p className="mt-1 text-[12.5px] text-[#667085]">
                 {authMode === 'login'
-                  ? 'Choose your role below and sign in to access your portal.'
-                  : 'Register as a Student member, Staff operator, or Library Owner.'}
+                  ? 'Authenticated via PostgreSQL JWT + HttpOnly Refresh Sessions.'
+                  : 'Register a verified Student membership or new Owner branch.'}
               </p>
             </div>
 
@@ -188,13 +289,7 @@ export function AuthPortalView({
                 branchOptions={branchOptions}
                 onChangeBranch={onChangeBranch}
                 onOpenForgot={() => setForgotOpen(true)}
-                onLoginSuccess={(role, identifier) =>
-                  onAuthenticated(
-                    role,
-                    roleToHomeNav[role],
-                    `Signed in (${identifier})`,
-                  )
-                }
+                onLoginSuccess={(user) => handleBackendSuccess(user, 'Signed in')}
                 onToast={onToast}
               />
             ) : (
@@ -203,56 +298,52 @@ export function AuthPortalView({
                 selectedBranch={selectedBranch}
                 branchOptions={branchOptions}
                 onChangeBranch={onChangeBranch}
-                onRegisterSuccess={({ role, fullName, branch }) =>
-                  onAuthenticated(
-                    role,
-                    roleToHomeNav[role],
-                    `Welcome ${fullName}! Account registered at ${branch}`,
-                  )
+                onSwitchToLogin={() => setAuthMode('login')}
+                onRegisterSuccess={(user) =>
+                  handleBackendSuccess(user, 'Account registered')
                 }
                 onToast={onToast}
               />
             )}
 
-            {/* Mobile/Tablet Quick Demo Login Strip */}
+            {/* Mobile/Tablet Quick DB Sign-In Strip */}
             <div className="mt-5 border-t border-[#EAECF0] pt-4 lg:hidden">
               <p className="text-center text-[10.5px] font-semibold uppercase tracking-[0.06em] text-[#667085]">
-                Quick Demo Portal Sign-In
+                1-Tap Seeded Account Login
               </p>
               <div className="mt-2.5 grid grid-cols-3 gap-2">
-                <button
-                  type="button"
-                  onClick={() => handleQuickDemoLogin('student')}
-                  className="rounded-[10px] border border-[#EAECF0] bg-[#F7F8FA] py-2 text-[11.5px] font-semibold text-[#101828] hover:bg-[#EAECF0]"
-                >
-                  Student
-                </button>
-                <button
-                  type="button"
-                  onClick={() => handleQuickDemoLogin('staff')}
-                  className="rounded-[10px] border border-[#EAECF0] bg-[#F7F8FA] py-2 text-[11.5px] font-semibold text-[#101828] hover:bg-[#EAECF0]"
-                >
-                  Staff Desk
-                </button>
-                <button
-                  type="button"
-                  onClick={() => handleQuickDemoLogin('owner')}
-                  className="rounded-[10px] border border-[#EAECF0] bg-[#F7F8FA] py-2 text-[11.5px] font-semibold text-[#101828] hover:bg-[#EAECF0]"
-                >
-                  Owner HQ
-                </button>
+                {(['student', 'staff', 'owner'] as const).map((r) => (
+                  <button
+                    key={r}
+                    type="button"
+                    disabled={demoLoadingRole !== null}
+                    onClick={() => void handleQuickDemoLogin(r)}
+                    className="inline-flex items-center justify-center gap-1 rounded-[10px] border border-[#EAECF0] bg-[#F7F8FA] py-2 text-[11.5px] font-semibold text-[#101828] hover:bg-[#EAECF0] disabled:opacity-60"
+                  >
+                    {demoLoadingRole === r && (
+                      <Loader2 className="h-3 w-3 animate-spin" />
+                    )}
+                    <span>
+                      {r === 'student'
+                        ? 'Student'
+                        : r === 'staff'
+                          ? 'Staff Desk'
+                          : 'Owner HQ'}
+                    </span>
+                  </button>
+                ))}
               </div>
             </div>
 
             <div className="mt-4 flex items-center justify-center gap-1.5 text-[11px] text-[#667085]">
               <ShieldCheck className="h-3.5 w-3.5 text-[#12B76A]" strokeWidth={2} />
-              <span>256-bit TLS Encrypted • Abhyasika Study OS</span>
+              <span>Scrypt Password Hash • HttpOnly Refresh Rotation</span>
             </div>
           </div>
         </section>
       </main>
 
-      {/* Forgot Password / Reset PIN Modal */}
+      {/* Forgot Password / OTP Reset Modal */}
       {forgotOpen && (
         <div
           className="fixed inset-0 z-50 flex items-end justify-center bg-[#101828]/45 p-0 backdrop-blur-[2px] sm:items-center sm:p-4"
@@ -265,10 +356,10 @@ export function AuthPortalView({
             <div className="flex items-start justify-between border-b border-[#EAECF0] pb-3">
               <div>
                 <p className="text-[10.5px] font-semibold uppercase tracking-[0.06em] text-[#2684E8]">
-                  ACCOUNT RECOVERY
+                  OTP ACCOUNT RECOVERY
                 </p>
                 <h3 className="mt-0.5 text-[15px] font-semibold text-[#101828]">
-                  Reset Password or Desk PIN
+                  Reset Password via OTP
                 </h3>
               </div>
               <button
@@ -280,18 +371,60 @@ export function AuthPortalView({
               </button>
             </div>
 
-            <p className="mt-3 text-[12px] text-[#667085]">
-              Enter your registered mobile number or AMS portal email to receive an
-              OTP verification link.
-            </p>
+            <div className="mt-3 space-y-3">
+              <div>
+                <label className="text-[11px] font-semibold text-[#344054]">
+                  Registered Mobile Number *
+                </label>
+                <div className="mt-1 flex gap-2">
+                  <input
+                    type="tel"
+                    value={recoveryPhone}
+                    onChange={(e) => setRecoveryPhone(e.target.value)}
+                    placeholder="9820144521"
+                    className="h-[40px] flex-1 rounded-[10px] border border-[#EAECF0] bg-[#F7F8FA] px-3 text-[12.5px] text-[#101828]"
+                  />
+                  <button
+                    type="button"
+                    disabled={isRecovering}
+                    onClick={() => void handleSendRecoveryOtp()}
+                    className="rounded-[10px] border border-[#EAECF0] bg-[#F2F4F7] px-3 text-[11.5px] font-semibold text-[#101828] hover:bg-[#EAECF0]"
+                  >
+                    {recoveryOtpSent ? 'Resend' : 'Send OTP'}
+                  </button>
+                </div>
+              </div>
 
-            <input
-              type="text"
-              value={recoveryInput}
-              onChange={(e) => setRecoveryInput(e.target.value)}
-              placeholder="+91 98201 44521 or email@abhyasika.com"
-              className="mt-3 h-[42px] w-full rounded-[11px] border border-[#EAECF0] bg-[#F7F8FA] px-3 text-[12.5px] text-[#101828] focus:border-[#2684E8] focus:bg-white focus:outline-none"
-            />
+              {recoveryOtpSent && (
+                <>
+                  <div>
+                    <label className="text-[11px] font-semibold text-[#344054]">
+                      6-Digit Reset OTP *
+                    </label>
+                    <input
+                      type="text"
+                      maxLength={6}
+                      value={recoveryOtp}
+                      onChange={(e) => setRecoveryOtp(e.target.value)}
+                      placeholder="6-digit OTP"
+                      className="mt-1 h-[40px] w-full rounded-[10px] border border-[#EAECF0] bg-[#F7F8FA] px-3 text-center text-[14px] font-bold tracking-[0.3em] text-[#101828]"
+                    />
+                  </div>
+                  <div>
+                    <label className="text-[11px] font-semibold text-[#344054]">
+                      New Strong Password *
+                    </label>
+                    <input
+                      type="password"
+                      value={recoveryNewPassword}
+                      onChange={(e) => setRecoveryNewPassword(e.target.value)}
+                      placeholder="8+ chars (Uppercase, Lowercase, Number)"
+                      className="mt-1 h-[40px] w-full rounded-[10px] border border-[#EAECF0] bg-[#F7F8FA] px-3 text-[12.5px] text-[#101828]"
+                    />
+                  </div>
+                </>
+              )}
+            </div>
 
             <div className="mt-4 flex gap-2.5">
               <button
@@ -303,10 +436,11 @@ export function AuthPortalView({
               </button>
               <button
                 type="button"
-                onClick={handleResetRequest}
-                className="flex-1 rounded-[10px] bg-[#101828] py-2.5 text-[12.5px] font-semibold text-white hover:bg-[#1D2939]"
+                disabled={!recoveryOtpSent || isRecovering}
+                onClick={() => void handleConfirmPasswordReset()}
+                className="flex-1 rounded-[10px] bg-[#101828] py-2.5 text-[12.5px] font-semibold text-white hover:bg-[#1D2939] disabled:opacity-50"
               >
-                Send Recovery OTP
+                {isRecovering ? 'Updating...' : 'Reset & Sign In'}
               </button>
             </div>
           </div>
