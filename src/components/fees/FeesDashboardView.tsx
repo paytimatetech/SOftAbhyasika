@@ -1,6 +1,10 @@
-import { useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Building2, Plus, Receipt, User, X } from 'lucide-react';
-import { INITIAL_PAYMENT_RECORDS, PAYMENT_FILTER_TABS } from '../../data/mockFees';
+import {
+  collectStaffFeeApi,
+  fetchStaffFees,
+  type StaffFeesResponse,
+} from '../../services/staffApi';
 import type { PaymentFilterTabId, StudentPaymentRecord } from '../../types/dashboard';
 import { NotificationIcon } from '../NotificationIcon';
 import { ComplianceAuditCard } from './ComplianceAuditCard';
@@ -29,7 +33,17 @@ export function FeesDashboardView({
   onPaymentRecorded,
   onToast,
 }: FeesDashboardViewProps) {
-  const [records, setRecords] = useState<StudentPaymentRecord[]>(INITIAL_PAYMENT_RECORDS);
+  const [records, setRecords] = useState<StudentPaymentRecord[]>([]);
+  const [summary, setSummary] = useState<StaffFeesResponse['summary']>({
+    outstandingInr: 0,
+    pendingStudents: 0,
+    overdueInr: 0,
+    overdueCount: 0,
+    partialInr: 0,
+    partialCount: 0,
+    todayInr: 0,
+    todayReceiptsCount: 0,
+  });
   const [searchQuery, setSearchQuery] = useState('');
   const [activeFilter, setActiveFilter] = useState<PaymentFilterTabId>('all');
   const [isSyncing, setIsSyncing] = useState(false);
@@ -41,19 +55,30 @@ export function FeesDashboardView({
     null,
   );
 
-  const [todayExtra, setTodayExtra] = useState(0);
-  const [todayReceiptsExtra, setTodayReceiptsExtra] = useState(0);
+  const loadFees = useCallback(async () => {
+    try {
+      const data = await fetchStaffFees();
+      setRecords(data.records);
+      setSummary(data.summary);
+    } catch (err) {
+      onToast(err instanceof Error ? err.message : 'Unable to load fees ledger');
+    }
+  }, [onToast]);
 
-  const summaryMetrics = useMemo(() => {
-    const outstandingTotal = Math.max(0, 84500 - todayExtra);
-    const todayTotal = 18500 + todayExtra;
-    const receiptCount = 11 + todayReceiptsExtra;
-    return {
-      outstanding: `₹${outstandingTotal.toLocaleString('en-IN')}`,
-      today: `₹${todayTotal.toLocaleString('en-IN')}`,
-      receiptCount,
-    };
-  }, [todayExtra, todayReceiptsExtra]);
+  useEffect(() => {
+    void loadFees();
+  }, [loadFees]);
+
+  const filterTabs = useMemo(
+    () => [
+      { id: 'all' as const, label: 'All', count: records.length },
+      { id: 'pending' as const, label: 'Pending', count: records.filter((r) => r.status === 'pending').length },
+      { id: 'partial' as const, label: 'Partial', count: records.filter((r) => r.status === 'partial').length },
+      { id: 'overdue' as const, label: 'Overdue', count: records.filter((r) => r.status === 'overdue').length },
+      { id: 'paid' as const, label: 'Paid', count: records.filter((r) => r.status === 'paid').length },
+    ],
+    [records],
+  );
 
   const filteredRecords = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
@@ -74,50 +99,36 @@ export function FeesDashboardView({
     setPaymentAmountInput(String(record.balanceAmount || 1500));
   };
 
-  const handleConfirmPayment = () => {
+  const handleConfirmPayment = async () => {
     const target = paymentModalRecord ?? records.find((r) => r.status !== 'paid');
     if (!target) {
       setPaymentModalRecord(null);
       return;
     }
 
-    const amount = Math.max(100, Number(paymentAmountInput) || target.balanceAmount);
-    const applied = Math.min(amount, target.balanceAmount);
-
-    setRecords((prev) =>
-      prev.map((item) => {
-        if (item.id !== target.id) return item;
-        const nextReceived = item.receivedAmount + applied;
-        const nextBalance = Math.max(0, item.invoiceAmount - nextReceived);
-        const fullyPaid = nextBalance === 0;
-        return {
-          ...item,
-          receivedAmount: nextReceived,
-          balanceAmount: nextBalance,
-          status: fullyPaid ? 'paid' : 'partial',
-          statusLabel: fullyPaid ? 'Paid in Full' : 'Partially Paid',
-          balanceLabel: fullyPaid ? 'BALANCE' : 'BALANCE DUE',
-          receiptNumber: fullyPaid ? `REC-${883 + todayReceiptsExtra}` : item.receiptNumber,
-          dueDateTitle: fullyPaid ? 'Payment Date' : item.dueDateTitle,
-          dueDateLabel: fullyPaid ? 'Paid Today' : item.dueDateLabel,
-        };
-      }),
-    );
-
-    setTodayExtra((v) => v + applied);
-    setTodayReceiptsExtra((c) => c + 1);
-    setPaymentModalRecord(null);
-    onPaymentRecorded?.(target.name, applied, paymentMethod);
-    onToast(`Recorded ₹${applied.toLocaleString('en-IN')} (${paymentMethod}) for ${target.name}`);
+    const amount = Math.max(10, Number(paymentAmountInput) || target.balanceAmount);
+    try {
+      const res = await collectStaffFeeApi({
+        invoiceId: target.id,
+        amount,
+        method: paymentMethod,
+      });
+      await loadFees();
+      setPaymentModalRecord(null);
+      onPaymentRecorded?.(res.studentName, res.amount, paymentMethod);
+      onToast(
+        `Recorded ₹${res.amount.toLocaleString('en-IN')} (${paymentMethod}) • ${res.receiptNumber}`,
+      );
+    } catch (err) {
+      onToast(err instanceof Error ? err.message : 'Unable to record payment');
+    }
   };
 
-  const handleSync = () => {
+  const handleSync = async () => {
     setIsSyncing(true);
-    onToast('Syncing Main Desk Terminal ledger...');
-    window.setTimeout(() => {
-      setIsSyncing(false);
-      onToast('Digital ledger reconciled (UPI & Cash)');
-    }, 800);
+    await loadFees();
+    setIsSyncing(false);
+    onToast('Digital ledger reconciled with PostgreSQL');
   };
 
   return (
@@ -197,26 +208,26 @@ export function FeesDashboardView({
         >
           <PaymentSummaryCard
             label="OUTSTANDING"
-            amount={summaryMetrics.outstanding}
-            description="28 students pending."
+            amount={`₹${summary.outstandingInr.toLocaleString('en-IN')}`}
+            description={`${summary.pendingStudents} students pending.`}
             tone="neutral"
           />
           <PaymentSummaryCard
             label="OVERDUE"
-            amount="₹38,200"
-            description="14 invoices past due."
+            amount={`₹${summary.overdueInr.toLocaleString('en-IN')}`}
+            description={`${summary.overdueCount} invoices past due.`}
             tone="danger"
           />
           <PaymentSummaryCard
             label="PARTIAL"
-            amount="₹21,800"
-            description="09 invoices balance."
+            amount={`₹${summary.partialInr.toLocaleString('en-IN')}`}
+            description={`${String(summary.partialCount).padStart(2, '0')} invoices balance.`}
             tone="warning"
           />
           <PaymentSummaryCard
             label="TODAY"
-            amount={summaryMetrics.today}
-            description={`${summaryMetrics.receiptCount} shift receipts.`}
+            amount={`₹${summary.todayInr.toLocaleString('en-IN')}`}
+            description={`${summary.todayReceiptsCount} shift receipts.`}
             tone="success"
           />
         </section>
@@ -233,16 +244,16 @@ export function FeesDashboardView({
               onFilterClick={() => {
                 setActiveFilter('all');
                 setSearchQuery('');
-                onToast('Showing all 42 active billing records');
+                onToast(`Showing all ${records.length} active billing records`);
               }}
             />
           </div>
 
           <div className="no-scrollbar -mx-4 flex items-center gap-2 overflow-x-auto px-4 pb-0.5 md:mx-0 md:flex-wrap md:px-0 md:pb-0">
-            {PAYMENT_FILTER_TABS.map((tab) => (
+            {filterTabs.map((tab) => (
               <PaymentFilterChip
                 key={tab.id}
-                label={typeof tab.count === 'number' ? `${tab.label} (${tab.count})` : tab.label}
+                label={`${tab.label} (${tab.count})`}
                 selected={activeFilter === tab.id}
                 onClick={() => setActiveFilter(tab.id)}
               />
