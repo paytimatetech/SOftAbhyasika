@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Calendar, Mail, Phone, ShieldCheck, X } from 'lucide-react';
 import {
   ACCOUNT_IDENTITY_ROWS,
@@ -6,6 +6,10 @@ import {
   SECURITY_GOVERNANCE_ROWS,
   SUPPORT_LEGAL_ROWS,
 } from '../../data/mockOwnerProfile';
+import {
+  fetchOwnerProfileData,
+  updateOwnerProfileData,
+} from '../../services/ownerApi';
 import type { OwnerProfileSettingRow } from '../../types/dashboard';
 import { OwnerProfileCard } from './OwnerProfileCard';
 import {
@@ -46,7 +50,27 @@ export function OwnerProfileView({
     'Password + 2FA',
   );
 
-  const handleSaveProfile = () => {
+  useEffect(() => {
+    void (async () => {
+      try {
+        const res = await fetchOwnerProfileData();
+        setOwnerData((prev) => ({
+          ...prev,
+          initials: res.profile.initials,
+          name: res.profile.name,
+          location: res.profile.location,
+          branchContext: res.profile.branchContext,
+          phone: res.profile.phone,
+          email: res.profile.email,
+          tenure: res.profile.tenure,
+        }));
+      } catch {
+        // Retain fallback safely if offline
+      }
+    })();
+  }, []);
+
+  const handleSaveProfile = async () => {
     const trimmedName = editName.trim() || ownerData.name;
     const parts = trimmedName.split(/\s+/);
     const nextInitials =
@@ -54,15 +78,23 @@ export function OwnerProfileView({
         ? `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase()
         : trimmedName.slice(0, 2).toUpperCase();
 
-    setOwnerData((prev) => ({
-      ...prev,
-      name: trimmedName,
-      initials: nextInitials,
-      phone: editPhone.trim() || prev.phone,
-      email: editEmail.trim() || prev.email,
-    }));
-    setEditModalOpen(false);
-    onToast('Owner profile updated');
+    try {
+      await updateOwnerProfileData({
+        fullName: trimmedName,
+        email: editEmail.trim() || undefined,
+      });
+      setOwnerData((prev) => ({
+        ...prev,
+        name: trimmedName,
+        initials: nextInitials,
+        phone: editPhone.trim() || prev.phone,
+        email: editEmail.trim() || prev.email,
+      }));
+      setEditModalOpen(false);
+      onToast('Owner profile saved to PostgreSQL');
+    } catch (err) {
+      onToast(err instanceof Error ? err.message : 'Failed to update profile');
+    }
   };
 
   return (
