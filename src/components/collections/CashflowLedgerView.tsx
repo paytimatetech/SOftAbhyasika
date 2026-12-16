@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
   CheckCircle2,
   Printer,
@@ -7,16 +7,18 @@ import {
   Wallet,
   X,
 } from 'lucide-react';
+import { MONTH_SELECTOR_OPTIONS } from '../../data/mockCollections';
 import {
-  CASHFLOW_FILTER_TABS,
-  CASHFLOW_SUMMARY_CARDS,
-  INITIAL_CASHFLOW_RECORDS,
-  SEVEN_DAY_INTAKE_DATA,
-} from '../../data/mockCollections';
+  collectLedgerInvoice,
+  fetchOwnerCashflowLedger,
+  recordDirectLedgerPayment,
+} from '../../services/ownerApi';
 import type {
   CashflowFilterTabId,
   CashflowLedgerRecord,
+  CashflowSummaryCardItem,
   ConsoleViewStateMode,
+  IntakeTrendBar,
 } from '../../types/dashboard';
 import { CashflowHeader, MonthSelector } from './CashflowHeader';
 import { ConsoleViewStatePanel } from './ConsoleViewStatePanel';
@@ -43,11 +45,21 @@ export function CashflowLedgerView({
   onPaymentRecorded,
   onToast,
 }: CashflowLedgerViewProps) {
-  const [selectedMonth, setSelectedMonth] = useState('Oct 2026');
-  const [records, setRecords] = useState<CashflowLedgerRecord[]>(INITIAL_CASHFLOW_RECORDS);
+  const [selectedMonth, setSelectedMonth] = useState(MONTH_SELECTOR_OPTIONS[0]);
+  const [records, setRecords] = useState<CashflowLedgerRecord[]>([]);
+  const [sevenDayTrend, setSevenDayTrend] = useState<IntakeTrendBar[]>([]);
+  const [ledgerStats, setLedgerStats] = useState({
+    collectedTotal: 0,
+    outstandingTotal: 0,
+    overdueCount: 0,
+    pendingCount: 0,
+    paidCount: 0,
+    receiptsCount: 0,
+    avgTicket: 0,
+  });
   const [searchQuery, setSearchQuery] = useState('');
   const [activeFilter, setActiveFilter] = useState<CashflowFilterTabId>('all');
-  const [consoleMode, setConsoleMode] = useState<ConsoleViewStateMode>('active');
+  const [consoleMode, setConsoleMode] = useState<ConsoleViewStateMode>('skeleton');
 
   const [collectTarget, setCollectTarget] = useState<CashflowLedgerRecord | null>(null);
   const [isNewRecordOpen, setIsNewRecordOpen] = useState(false);
@@ -59,72 +71,84 @@ export function CashflowLedgerView({
   const [receiptRecord, setReceiptRecord] = useState<CashflowLedgerRecord | null>(null);
   const [ledgerRecord, setLedgerRecord] = useState<CashflowLedgerRecord | null>(null);
 
-  const [collectedDelta, setCollectedDelta] = useState(0);
-  const [receiptDelta, setReceiptDelta] = useState(0);
+  const loadLedger = async () => {
+    setConsoleMode('skeleton');
+    try {
+      const data = await fetchOwnerCashflowLedger();
+      setRecords(data.records);
+      setSevenDayTrend(data.sevenDayTrend);
+      setLedgerStats(data.summary);
+      setConsoleMode('active');
+    } catch (err) {
+      setConsoleMode('active');
+      onToast(
+        err instanceof Error ? err.message : 'Unable to load cashflow ledger',
+      );
+    }
+  };
 
-  const summaryCards = useMemo(() => {
-    const baseCollected = 128450 + collectedDelta;
-    const baseOutstanding = Math.max(0, 28400 - collectedDelta);
-    const baseReceipts = 64 + receiptDelta;
-    const overdueCount = records.filter((r) => r.status === 'overdue').length + 6;
+  useEffect(() => {
+    void loadLedger();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
-    return CASHFLOW_SUMMARY_CARDS.map((card) => {
-      if (card.id === 'collected') {
-        return {
-          ...card,
-          label: `Collected (${selectedMonth.split(' ')[0]})`,
-          amount: `₹${baseCollected.toLocaleString('en-IN')}`,
-        };
-      }
-      if (card.id === 'outstanding') {
-        return {
-          ...card,
-          amount: `₹${baseOutstanding.toLocaleString('en-IN')}`,
-        };
-      }
-      if (card.id === 'overdue-slips') {
-        return {
-          ...card,
-          amount: `${overdueCount} Accounts`,
-        };
-      }
-      if (card.id === 'receipts-cut') {
-        return {
-          ...card,
-          amount: `${baseReceipts}`,
-        };
-      }
-      return card;
-    });
-  }, [collectedDelta, receiptDelta, records, selectedMonth]);
+  const summaryCards = useMemo<CashflowSummaryCardItem[]>(
+    () => [
+      {
+        id: 'collected',
+        label: `Collected (${selectedMonth.split(' ')[0]})`,
+        amount: `₹${ledgerStats.collectedTotal.toLocaleString('en-IN')}`,
+        subtext: 'Live PostgreSQL intake.',
+        indicatorVariant: 'green',
+      },
+      {
+        id: 'outstanding',
+        label: 'Outstanding',
+        amount: `₹${ledgerStats.outstandingTotal.toLocaleString('en-IN')}`,
+        subtext: `${ledgerStats.pendingCount + ledgerStats.overdueCount} unpaid desks.`,
+        indicatorVariant: 'amber',
+      },
+      {
+        id: 'overdue-slips',
+        label: 'Overdue Slips',
+        amount: `${ledgerStats.overdueCount} Accounts`,
+        subtext: 'Require reminder.',
+        indicatorVariant: 'action-badge',
+        badgeText: 'Action',
+      },
+      {
+        id: 'receipts-cut',
+        label: 'Receipts Cut',
+        amount: `${ledgerStats.receiptsCount}`,
+        subtext: `Avg ticket ₹${ledgerStats.avgTicket.toLocaleString('en-IN')}.`,
+        indicatorVariant: 'none',
+      },
+    ],
+    [ledgerStats, selectedMonth],
+  );
 
-  const filterTabs = useMemo(() => {
-    const pendingDelta =
-      records.filter((r) => r.status === 'pending').length -
-      INITIAL_CASHFLOW_RECORDS.filter((r) => r.status === 'pending').length;
-    const overdueDelta =
-      records.filter((r) => r.status === 'overdue').length -
-      INITIAL_CASHFLOW_RECORDS.filter((r) => r.status === 'overdue').length;
-    const paidDelta =
-      records.filter((r) => r.status === 'paid').length -
-      INITIAL_CASHFLOW_RECORDS.filter((r) => r.status === 'paid').length;
-
-    return CASHFLOW_FILTER_TABS.map((tab) => {
-      if (tab.id === 'all') {
-        return { ...tab, count: tab.count + (records.length - INITIAL_CASHFLOW_RECORDS.length) };
-      }
-      if (tab.id === 'pending') {
-        return { ...tab, count: Math.max(0, tab.count + pendingDelta) };
-      }
-      if (tab.id === 'overdue') {
-        return { ...tab, count: Math.max(0, tab.count + overdueDelta) };
-      }
-      if (tab.id === 'paid') {
-        return { ...tab, count: Math.max(0, tab.count + paidDelta) };
-      }
-      return tab;
-    });
-  }, [records]);
+  const filterTabs = useMemo(
+    () => [
+      { id: 'all' as const, label: 'All', count: records.length },
+      {
+        id: 'pending' as const,
+        label: 'Pending',
+        count: records.filter((r) => r.status === 'pending').length,
+      },
+      {
+        id: 'overdue' as const,
+        label: 'Overdue',
+        count: records.filter((r) => r.status === 'overdue').length,
+        hasRedDot: true,
+      },
+      {
+        id: 'paid' as const,
+        label: 'Paid',
+        count: records.filter((r) => r.status === 'paid').length,
+      },
+    ],
+    [records],
+  );
 
   const filteredRecords = useMemo(() => {
     const query = searchQuery.trim().toLowerCase();
@@ -145,78 +169,84 @@ export function CashflowLedgerView({
     });
   }, [records, activeFilter, searchQuery]);
 
-  const confirmCollection = () => {
+  const confirmCollection = async () => {
     if (!collectTarget) return;
+    try {
+      const res = await collectLedgerInvoice({
+        invoiceId: collectTarget.id,
+        amount: collectTarget.invoiceAmount,
+        method: paymentMethod,
+      });
 
-    const utrRef =
-      paymentMethod === 'UPI'
-        ? `UPI/${Math.floor(2170000 + Math.random() * 80000)}`
-        : `CASH/${Math.floor(4100 + Math.random() * 900)}`;
+      const updated: CashflowLedgerRecord = {
+        ...collectTarget,
+        status: 'paid',
+        statusText: 'Paid',
+        shift: `${collectTarget.shift.split('•')[0].trim()} • Paid via ${paymentMethod}`,
+        termOrDateLabel: 'Receipt',
+        termOrDateValue: res.receiptNumber,
+        paymentMethod,
+        paymentReference: res.receiptNumber,
+        clearanceStatus: 'Owner Cleared',
+        signedBy: 'Owner Ledger',
+      };
 
-    const updated: CashflowLedgerRecord = {
-      ...collectTarget,
-      status: 'paid',
-      statusText: 'Paid (24 Oct)',
-      shift: `${collectTarget.shift.split('•')[0].trim()} • Paid via ${paymentMethod}`,
-      termOrDateLabel: 'Reference',
-      termOrDateValue: utrRef,
-      paymentMethod,
-      paymentReference: utrRef,
-      clearanceStatus: 'Cleared',
-      signedBy: 'Cashier Desk #01',
-    };
-
-    setRecords((prev) => prev.map((r) => (r.id === updated.id ? updated : r)));
-    setCollectedDelta((d) => d + collectTarget.invoiceAmount);
-    setReceiptDelta((r) => r + 1);
-    onPaymentRecorded?.(collectTarget.studentName, collectTarget.invoiceAmount, paymentMethod);
-    onToast(
-      `₹${collectTarget.invoiceAmount.toLocaleString('en-IN')} collected via ${paymentMethod} for ${collectTarget.studentName}`,
-    );
-    setCollectTarget(null);
-    setReceiptRecord(updated);
+      await loadLedger();
+      onPaymentRecorded?.(collectTarget.studentName, collectTarget.invoiceAmount, paymentMethod);
+      onToast(
+        `₹${collectTarget.invoiceAmount.toLocaleString('en-IN')} collected (${res.receiptNumber})`,
+      );
+      setCollectTarget(null);
+      setReceiptRecord(updated);
+    } catch (err) {
+      onToast(err instanceof Error ? err.message : 'Payment settlement failed');
+    }
   };
 
-  const confirmCustomRecord = () => {
+  const confirmCustomRecord = async () => {
     const parsedAmount = Number(customAmount.replace(/[^0-9]/g, ''));
     if (!customStudentName.trim() || !parsedAmount || parsedAmount <= 0) {
       onToast('Enter student name and a valid fee amount');
       return;
     }
 
-    const utrRef =
-      paymentMethod === 'UPI'
-        ? `UPI/${Math.floor(2180000 + Math.random() * 80000)}`
-        : `CASH/${Math.floor(5100 + Math.random() * 900)}`;
+    try {
+      const res = await recordDirectLedgerPayment({
+        studentName: customStudentName.trim(),
+        deskCode: customDesk.trim() || 'A-09',
+        amount: parsedAmount,
+        method: paymentMethod,
+      });
 
-    const newRec: CashflowLedgerRecord = {
-      id: `cf-${Date.now()}`,
-      studentName: customStudentName.trim(),
-      desk: customDesk.trim() || 'A-09',
-      studentId: `AMS-00${Math.floor(130 + Math.random() * 70)}`,
-      shift: `Morning Shift • Paid via ${paymentMethod}`,
-      invoiceAmount: parsedAmount,
-      status: 'paid',
-      statusText: 'Paid (24 Oct)',
-      invoiceRef: `#AMS-INV-${Math.floor(130 + Math.random() * 60)}`,
-      termOrDateLabel: 'Reference',
-      termOrDateValue: utrRef,
-      paymentMethod,
-      paymentReference: utrRef,
-      clearanceStatus: 'Cleared',
-      signedBy: 'Cashier Desk #01',
-    };
+      const newRec: CashflowLedgerRecord = {
+        id: res.invoiceNumber,
+        studentName: customStudentName.trim(),
+        desk: customDesk.trim() || 'A-09',
+        studentId: 'AMS-MEMBER',
+        shift: `Morning Shift • Paid via ${paymentMethod}`,
+        invoiceAmount: parsedAmount,
+        status: 'paid',
+        statusText: 'Paid',
+        invoiceRef: res.invoiceNumber,
+        termOrDateLabel: 'Receipt',
+        termOrDateValue: res.receiptNumber,
+        paymentMethod,
+        paymentReference: res.receiptNumber,
+        clearanceStatus: 'Owner Cleared',
+        signedBy: 'Owner Ledger',
+      };
 
-    setRecords((prev) => [newRec, ...prev]);
-    setCollectedDelta((d) => d + parsedAmount);
-    setReceiptDelta((r) => r + 1);
-    onPaymentRecorded?.(newRec.studentName, parsedAmount, paymentMethod);
-    onToast(
-      `Receipt generated for ${newRec.studentName} (₹${parsedAmount.toLocaleString('en-IN')})`,
-    );
-    setCustomStudentName('');
-    setIsNewRecordOpen(false);
-    setReceiptRecord(newRec);
+      await loadLedger();
+      onPaymentRecorded?.(newRec.studentName, parsedAmount, paymentMethod);
+      onToast(
+        `Receipt ${res.receiptNumber} saved (₹${parsedAmount.toLocaleString('en-IN')})`,
+      );
+      setCustomStudentName('');
+      setIsNewRecordOpen(false);
+      setReceiptRecord(newRec);
+    } catch (err) {
+      onToast(err instanceof Error ? err.message : 'Failed to record direct payment');
+    }
   };
 
   return (
@@ -264,7 +294,7 @@ export function CashflowLedgerView({
           </section>
 
           <div className="lg:col-span-7">
-            <SevenDayIntakeChart bars={SEVEN_DAY_INTAKE_DATA} />
+            <SevenDayIntakeChart bars={sevenDayTrend} />
           </div>
         </div>
 
