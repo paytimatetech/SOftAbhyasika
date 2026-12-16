@@ -1,9 +1,10 @@
-import { useMemo, useState } from 'react';
-import { Search, X } from 'lucide-react';
+import { useEffect, useMemo, useState } from 'react';
+import { AlertCircle, Loader2, RefreshCw, Search, X } from 'lucide-react';
 import {
-  EXPENSE_BRANCH_FILTERS,
-  INITIAL_OWNER_EXPENSES,
-} from '../../data/mockExpenses';
+  createOwnerExpense,
+  fetchOwnerExpenses,
+  markOwnerExpensePaid,
+} from '../../services/ownerApi';
 import type { ExpenseCategoryId, OwnerExpenseRecord } from '../../types/dashboard';
 import {
   ExpenseCategoryBreakdown,
@@ -19,30 +20,58 @@ interface ExpensesViewProps {
 }
 
 /**
- * Full-screen responsive Owner Expenses & Vendor Payouts Ledger.
+ * Full-screen responsive Owner Expenses & Vendor Payouts Ledger backed by PostgreSQL.
  */
 export function ExpensesView({
   onBack,
   onProfileClick,
   onToast,
 }: ExpensesViewProps) {
-  const [expenses, setExpenses] = useState<OwnerExpenseRecord[]>(
-    INITIAL_OWNER_EXPENSES,
-  );
-  const [branchFilter, setBranchFilter] = useState(EXPENSE_BRANCH_FILTERS[0]);
+  const [expenses, setExpenses] = useState<OwnerExpenseRecord[]>([]);
+  const [branchOptions, setBranchOptions] = useState<string[]>(['All Branches']);
+  const [isLoading, setIsLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
+
+  const [branchFilter, setBranchFilter] = useState('All Branches');
   const [statusFilter, setStatusFilter] = useState<'all' | 'paid' | 'due'>('all');
   const [searchQuery, setSearchQuery] = useState('');
 
   // Add Expense Modal State
   const [addModalOpen, setAddModalOpen] = useState(false);
+  const [isSaving, setIsSaving] = useState(false);
   const [title, setTitle] = useState('');
   const [vendor, setVendor] = useState('');
   const [category, setCategory] = useState<ExpenseCategoryId>('utilities');
-  const [branch, setBranch] = useState('Main Branch • Pune');
+  const [branch, setBranch] = useState('All Branches');
   const [amount, setAmount] = useState('2400');
   const [paymentMode, setPaymentMode] =
     useState<OwnerExpenseRecord['paymentMode']>('UPI');
   const [status, setStatus] = useState<'paid' | 'due'>('paid');
+
+  const loadExpenses = async () => {
+    setIsLoading(true);
+    setLoadError(null);
+    try {
+      const data = await fetchOwnerExpenses();
+      setExpenses(data.expenses);
+      setBranchOptions(data.branches);
+      if (data.branches.length > 1) {
+        setBranch(data.branches[1]);
+      }
+    } catch (err) {
+      const msg =
+        err instanceof Error ? err.message : 'Unable to load expense vouchers';
+      setLoadError(msg);
+      onToast(msg);
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    void loadExpenses();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const stats = useMemo(() => {
     const totalOpex = expenses.reduce((sum, e) => sum + e.amountInr, 0);
@@ -72,15 +101,7 @@ export function ExpensesView({
     });
   }, [expenses, branchFilter, statusFilter, searchQuery]);
 
-  const categoryLabels: Record<ExpenseCategoryId, string> = {
-    utilities: 'Electricity & AC',
-    rent: 'Rent & Lease',
-    payroll: 'Staff Payroll',
-    maintenance: 'Maintenance',
-    supplies: 'Pantry & Supplies',
-  };
-
-  const handleSaveExpense = () => {
+  const handleSaveExpense = async () => {
     const cleanTitle = title.trim();
     const numeric = Number(amount.replace(/[^0-9]/g, ''));
     if (!cleanTitle || !numeric) {
@@ -88,35 +109,41 @@ export function ExpensesView({
       return;
     }
 
-    const next: OwnerExpenseRecord = {
-      id: `exp-${Date.now()}`,
-      voucherCode: `EXP-${1049 + expenses.length}`,
-      title: cleanTitle,
-      vendorName: vendor.trim() || 'Local Service Vendor',
-      category,
-      categoryLabel: categoryLabels[category],
-      branchName: branch,
-      amountInr: numeric,
-      dateText: status === 'paid' ? 'Today • Paid' : 'Due Next Week',
-      paymentMode,
-      status,
-    };
+    setIsSaving(true);
+    try {
+      const created = await createOwnerExpense({
+        title: cleanTitle,
+        vendorName: vendor.trim() || 'Local Service Vendor',
+        category,
+        branchName: branch,
+        amountInr: numeric,
+        paymentMode,
+        status,
+      });
 
-    setExpenses((prev) => [next, ...prev]);
-    setTitle('');
-    setVendor('');
-    setAmount('2400');
-    setAddModalOpen(false);
-    onToast(`Logged ${next.voucherCode} (₹${numeric.toLocaleString('en-IN')})`);
+      setExpenses((prev) => [created, ...prev]);
+      setTitle('');
+      setVendor('');
+      setAmount('2400');
+      setAddModalOpen(false);
+      onToast(`Logged ${created.voucherCode} (₹${numeric.toLocaleString('en-IN')})`);
+    } catch (err) {
+      onToast(err instanceof Error ? err.message : 'Failed to log expense');
+    } finally {
+      setIsSaving(false);
+    }
   };
 
-  const handleMarkPaid = (item: OwnerExpenseRecord) => {
-    setExpenses((prev) =>
-      prev.map((e) =>
-        e.id === item.id ? { ...e, status: 'paid', dateText: 'Today • Paid' } : e,
-      ),
-    );
-    onToast(`Settled ${item.voucherCode} (₹${item.amountInr.toLocaleString('en-IN')})`);
+  const handleMarkPaid = async (item: OwnerExpenseRecord) => {
+    try {
+      const updated = await markOwnerExpensePaid(item.id);
+      setExpenses((prev) =>
+        prev.map((e) => (e.id === updated.id ? updated : e)),
+      );
+      onToast(`Settled ${updated.voucherCode} (₹${updated.amountInr.toLocaleString('en-IN')})`);
+    } catch (err) {
+      onToast(err instanceof Error ? err.message : 'Failed to settle bill');
+    }
   };
 
   return (
@@ -155,7 +182,7 @@ export function ExpensesView({
               aria-label="Filter by Branch"
               className="h-[42px] rounded-[12px] border border-[#EAECF0] bg-white px-3 text-[12.5px] font-semibold text-[#101828] focus:border-[#2684E8] focus:outline-none"
             >
-              {EXPENSE_BRANCH_FILTERS.map((b) => (
+              {branchOptions.map((b) => (
                 <option key={b} value={b}>
                   {b}
                 </option>
@@ -187,21 +214,41 @@ export function ExpensesView({
           </div>
         </section>
 
-        <div className="grid grid-cols-1 gap-5 lg:grid-cols-12 lg:items-start">
-          <div className="space-y-3 lg:col-span-7">
-            {filteredExpenses.map((item) => (
-              <ExpenseVoucherCard
-                key={item.id}
-                item={item}
-                onMarkPaid={handleMarkPaid}
-              />
-            ))}
+        {isLoading ? (
+          <div className="flex items-center justify-center gap-2 rounded-[16px] border border-[#EAECF0] bg-white p-10 text-[13px] font-medium text-[#667085]">
+            <Loader2 className="h-4.5 w-4.5 animate-spin text-[#2684E8]" />
+            <span>Loading PostgreSQL expense ledger...</span>
           </div>
+        ) : loadError ? (
+          <div className="rounded-[16px] border border-[#FDA29B] bg-[#FEF3F2] p-5 text-center">
+            <AlertCircle className="mx-auto h-6 w-6 text-[#B42318]" />
+            <p className="mt-2 text-[13px] font-semibold text-[#B42318]">{loadError}</p>
+            <button
+              type="button"
+              onClick={() => void loadExpenses()}
+              className="mt-3 inline-flex items-center gap-1.5 rounded-[10px] bg-[#101828] px-3.5 py-2 text-[12px] font-semibold text-white"
+            >
+              <RefreshCw className="h-3.5 w-3.5" />
+              <span>Retry</span>
+            </button>
+          </div>
+        ) : (
+          <div className="grid grid-cols-1 gap-5 lg:grid-cols-12 lg:items-start">
+            <div className="space-y-3 lg:col-span-7">
+              {filteredExpenses.map((item) => (
+                <ExpenseVoucherCard
+                  key={item.id}
+                  item={item}
+                  onMarkPaid={(it) => void handleMarkPaid(it)}
+                />
+              ))}
+            </div>
 
-          <div className="lg:col-span-5">
-            <ExpenseCategoryBreakdown expenses={expenses} />
+            <div className="lg:col-span-5">
+              <ExpenseCategoryBreakdown expenses={expenses} />
+            </div>
           </div>
-        </div>
+        )}
       </main>
 
       {/* Log Expense Modal */}
@@ -299,7 +346,7 @@ export function ExpensesView({
                     onChange={(e) => setBranch(e.target.value)}
                     className="mt-1 h-[40px] w-full rounded-[10px] border border-[#EAECF0] bg-[#F7F8FA] px-2.5 text-[12px] text-[#101828]"
                   >
-                    {EXPENSE_BRANCH_FILTERS.map((b) => (
+                    {branchOptions.map((b) => (
                       <option key={b} value={b}>
                         {b}
                       </option>
@@ -355,10 +402,11 @@ export function ExpensesView({
               </button>
               <button
                 type="button"
-                onClick={handleSaveExpense}
-                className="flex-1 rounded-[10px] bg-[#101828] py-2.5 text-[12.5px] font-semibold text-white hover:bg-[#1D2939]"
+                disabled={isSaving}
+                onClick={() => void handleSaveExpense()}
+                className="flex-1 rounded-[10px] bg-[#101828] py-2.5 text-[12.5px] font-semibold text-white hover:bg-[#1D2939] disabled:opacity-60"
               >
-                Save Voucher
+                {isSaving ? 'Saving...' : 'Save Voucher'}
               </button>
             </div>
           </div>
