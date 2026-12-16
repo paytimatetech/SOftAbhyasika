@@ -1,10 +1,13 @@
-import { useState } from 'react';
-import { X } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import { AlertCircle, Loader2, RefreshCw, X } from 'lucide-react';
 import {
-  INITIAL_FEE_POLICY,
-  INITIAL_MEMBERSHIP_PLANS,
-  INITIAL_SHIFT_SLOTS,
-} from '../../data/mockPlansConfig';
+  createMembershipPlan,
+  createShiftSlot,
+  fetchOwnerOperationsConfig,
+  saveFeePolicyConfig,
+  updateMembershipPlan,
+  updateShiftSlot,
+} from '../../services/ownerApi';
 import type {
   FeePolicyConfig,
   MembershipPlanConfigItem,
@@ -15,6 +18,17 @@ import { FeePolicyPanel, ShiftsConfigPanel } from './FeeAndShiftsPanels';
 import { MembershipPlansPanel } from './MembershipPlansPanel';
 import { PlansConfigHeader } from './PlansConfigHeader';
 
+const DEFAULT_FEE_POLICY: FeePolicyConfig = {
+  securityDeposit: 1000,
+  registrationFee: 250,
+  gracePeriodDays: 3,
+  latePenaltyPerDay: 50,
+  annualDiscountPercent: 10,
+  gstEnabled: true,
+  gstPercent: 18,
+  autoSmsReminderHours: 48,
+};
+
 interface PlansConfigViewProps {
   initialTab?: PlansConfigTabId;
   onBack: () => void;
@@ -23,7 +37,7 @@ interface PlansConfigViewProps {
 }
 
 /**
- * Full-screen responsive Owner Plans, Fee Configuration & Shifts CRUD Console.
+ * Full-screen responsive Owner Plans, Fee Configuration & Shifts CRUD Console backed by PostgreSQL.
  */
 export function PlansConfigView({
   initialTab = 'plans',
@@ -32,12 +46,13 @@ export function PlansConfigView({
   onToast,
 }: PlansConfigViewProps) {
   const [activeTab, setActiveTab] = useState<PlansConfigTabId>(initialTab);
-  const [plans, setPlans] = useState<MembershipPlanConfigItem[]>(
-    INITIAL_MEMBERSHIP_PLANS,
-  );
-  const [feePolicy, setFeePolicy] = useState<FeePolicyConfig>(INITIAL_FEE_POLICY);
+  const [branchId, setBranchId] = useState<string | undefined>(undefined);
+  const [plans, setPlans] = useState<MembershipPlanConfigItem[]>([]);
+  const [feePolicy, setFeePolicy] = useState<FeePolicyConfig>(DEFAULT_FEE_POLICY);
   const [ownerPin, setOwnerPin] = useState('');
-  const [shifts, setShifts] = useState<ShiftSlotConfigItem[]>(INITIAL_SHIFT_SLOTS);
+  const [shifts, setShifts] = useState<ShiftSlotConfigItem[]>([]);
+  const [isLoading, setIsLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
 
   // Plan Modal State
   const [editingPlan, setEditingPlan] = useState<MembershipPlanConfigItem | null>(null);
@@ -54,6 +69,30 @@ export function PlansConfigView({
   const [shiftStart, setShiftStart] = useState('06:00 AM');
   const [shiftEnd, setShiftEnd] = useState('12:00 PM');
   const [shiftCap, setShiftCap] = useState('120');
+
+  const loadConfig = async () => {
+    setIsLoading(true);
+    setLoadError(null);
+    try {
+      const data = await fetchOwnerOperationsConfig();
+      setBranchId(data.branch.id);
+      setPlans(data.plans);
+      setFeePolicy(data.feePolicy);
+      setShifts(data.shifts);
+    } catch (err) {
+      const msg =
+        err instanceof Error ? err.message : 'Unable to load operations configuration';
+      setLoadError(msg);
+      onToast(msg);
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    void loadConfig();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const openCreatePlan = () => {
     setEditingPlan(null);
@@ -73,7 +112,7 @@ export function PlansConfigView({
     setIsPlanModalOpen(true);
   };
 
-  const handleSavePlan = () => {
+  const handleSavePlan = async () => {
     const cleanName = planName.trim();
     const numericPrice = Number(planPrice.replace(/[^0-9]/g, ''));
     const numericDays = Number(planDays.replace(/[^0-9]/g, '')) || 30;
@@ -82,36 +121,31 @@ export function PlansConfigView({
       return;
     }
 
-    if (editingPlan) {
-      setPlans((prev) =>
-        prev.map((p) =>
-          p.id === editingPlan.id
-            ? {
-                ...p,
-                name: cleanName,
-                categoryLabel: planCategory.trim() || p.categoryLabel,
-                priceInr: numericPrice,
-                durationDays: numericDays,
-              }
-            : p,
-        ),
-      );
-      onToast(`Updated "${cleanName}" (₹${numericPrice.toLocaleString('en-IN')})`);
-    } else {
-      const created: MembershipPlanConfigItem = {
-        id: `plan-${Date.now()}`,
-        name: cleanName,
-        categoryLabel: planCategory.trim() || 'Main Branch Zone',
-        priceInr: numericPrice,
-        durationDays: numericDays,
-        activeMembers: 0,
-        isActive: true,
-        amenities: ['Wi-Fi 6 Access', 'Power Socket'],
-      };
-      setPlans((prev) => [created, ...prev]);
-      onToast(`Created plan "${cleanName}"`);
+    try {
+      if (editingPlan) {
+        const updated = await updateMembershipPlan(editingPlan.id, {
+          name: cleanName,
+          categoryLabel: planCategory.trim() || editingPlan.categoryLabel,
+          priceInr: numericPrice,
+          durationDays: numericDays,
+        });
+        setPlans((prev) => prev.map((p) => (p.id === updated.id ? updated : p)));
+        onToast(`Updated "${updated.name}" (₹${updated.priceInr.toLocaleString('en-IN')})`);
+      } else {
+        const created = await createMembershipPlan({
+          branchId,
+          name: cleanName,
+          categoryLabel: planCategory.trim() || 'Main Branch Zone',
+          priceInr: numericPrice,
+          durationDays: numericDays,
+        });
+        setPlans((prev) => [created, ...prev]);
+        onToast(`Created plan "${created.name}"`);
+      }
+      setIsPlanModalOpen(false);
+    } catch (err) {
+      onToast(err instanceof Error ? err.message : 'Failed to save plan');
     }
-    setIsPlanModalOpen(false);
   };
 
   const openCreateShift = () => {
@@ -132,43 +166,56 @@ export function PlansConfigView({
     setIsShiftModalOpen(true);
   };
 
-  const handleSaveShift = () => {
+  const handleSaveShift = async () => {
     const cleanName = shiftName.trim();
     const cap = Number(shiftCap.replace(/[^0-9]/g, '')) || 0;
     if (!cleanName) {
       onToast('Enter shift slot title');
       return;
     }
-    if (editingShift) {
-      setShifts((prev) =>
-        prev.map((s) =>
-          s.id === editingShift.id
-            ? {
-                ...s,
-                name: cleanName,
-                startTime: shiftStart.trim() || s.startTime,
-                endTime: shiftEnd.trim() || s.endTime,
-                maxCapacity: cap,
-              }
-            : s,
-        ),
-      );
-      onToast(`Updated "${cleanName}" (${shiftStart} – ${shiftEnd})`);
-    } else {
-      const created: ShiftSlotConfigItem = {
-        id: `slot-${Date.now()}`,
-        name: cleanName,
-        startTime: shiftStart.trim() || '10:00 AM',
-        endTime: shiftEnd.trim() || '04:00 PM',
-        maxCapacity: cap || 60,
-        enrolledCount: 0,
-        leadStaff: 'Front Desk Staff',
-        isActive: true,
-      };
-      setShifts((prev) => [...prev, created]);
-      onToast(`Added shift slot "${cleanName}"`);
+    try {
+      if (editingShift) {
+        const updated = await updateShiftSlot(editingShift.id, {
+          name: cleanName,
+          startTime: shiftStart.trim() || editingShift.startTime,
+          endTime: shiftEnd.trim() || editingShift.endTime,
+          maxCapacity: cap,
+        });
+        setShifts((prev) => prev.map((s) => (s.id === updated.id ? updated : s)));
+        onToast(`Updated "${updated.name}" (${updated.startTime} – ${updated.endTime})`);
+      } else {
+        const created = await createShiftSlot({
+          branchId,
+          name: cleanName,
+          startTime: shiftStart.trim() || '10:00 AM',
+          endTime: shiftEnd.trim() || '04:00 PM',
+          maxCapacity: cap || 60,
+        });
+        setShifts((prev) => [...prev, created]);
+        onToast(`Added shift slot "${created.name}"`);
+      }
+      setIsShiftModalOpen(false);
+    } catch (err) {
+      onToast(err instanceof Error ? err.message : 'Failed to save shift slot');
     }
-    setIsShiftModalOpen(false);
+  };
+
+  const handleSaveFeePolicy = async () => {
+    if (!/^\d{4}$/.test(ownerPin.trim())) {
+      onToast('Enter valid 4-digit Owner PIN (e.g. 1234) to authorize fee rules');
+      return;
+    }
+    try {
+      const updated = await saveFeePolicyConfig(
+        { ...feePolicy, branchId },
+        ownerPin.trim(),
+      );
+      setFeePolicy(updated);
+      setOwnerPin('');
+      onToast('Fee rules, deposits & GST settings saved to PostgreSQL');
+    } catch (err) {
+      onToast(err instanceof Error ? err.message : 'PIN verification or save failed');
+    }
   };
 
   return (
@@ -181,49 +228,84 @@ export function PlansConfigView({
       />
 
       <main className="mx-auto w-full max-w-[1440px] space-y-5 px-4 pt-4 md:px-6 md:pt-5 lg:px-8">
-        {activeTab === 'plans' && (
-          <MembershipPlansPanel
-            plans={plans}
-            onTogglePlan={(id) => {
-              setPlans((prev) =>
-                prev.map((p) => (p.id === id ? { ...p, isActive: !p.isActive } : p)),
-              );
-              onToast('Updated plan availability status');
-            }}
-            onEditPlan={openEditPlan}
-            onOpenNewPlan={openCreatePlan}
-          />
-        )}
+        {isLoading ? (
+          <div className="flex items-center justify-center gap-2 rounded-[16px] border border-[#EAECF0] bg-white p-10 text-[13px] font-medium text-[#667085]">
+            <Loader2 className="h-4.5 w-4.5 animate-spin text-[#2684E8]" />
+            <span>Loading plans, fee policy &amp; shift windows...</span>
+          </div>
+        ) : loadError ? (
+          <div className="rounded-[16px] border border-[#FDA29B] bg-[#FEF3F2] p-5 text-center">
+            <AlertCircle className="mx-auto h-6 w-6 text-[#B42318]" />
+            <p className="mt-2 text-[13px] font-semibold text-[#B42318]">{loadError}</p>
+            <button
+              type="button"
+              onClick={() => void loadConfig()}
+              className="mt-3 inline-flex items-center gap-1.5 rounded-[10px] bg-[#101828] px-3.5 py-2 text-[12px] font-semibold text-white"
+            >
+              <RefreshCw className="h-3.5 w-3.5" />
+              <span>Retry</span>
+            </button>
+          </div>
+        ) : (
+          <>
+            {activeTab === 'plans' && (
+              <MembershipPlansPanel
+                plans={plans}
+                onTogglePlan={(id) => {
+                  const target = plans.find((p) => p.id === id);
+                  if (!target) return;
+                  void updateMembershipPlan(id, { isActive: !target.isActive })
+                    .then((updated) => {
+                      setPlans((prev) =>
+                        prev.map((p) => (p.id === updated.id ? updated : p)),
+                      );
+                      onToast(
+                        `${updated.name} ${updated.isActive ? 'activated' : 'paused'}`,
+                      );
+                    })
+                    .catch((err) =>
+                      onToast(err instanceof Error ? err.message : 'Update failed'),
+                    );
+                }}
+                onEditPlan={openEditPlan}
+                onOpenNewPlan={openCreatePlan}
+              />
+            )}
 
-        {activeTab === 'fees' && (
-          <FeePolicyPanel
-            policy={feePolicy}
-            ownerPin={ownerPin}
-            onChangePolicy={setFeePolicy}
-            onChangePin={setOwnerPin}
-            onSavePolicy={() => {
-              if (ownerPin.trim().length < 4) {
-                onToast('Enter 4-digit Owner PIN to authorize fee rules');
-                return;
-              }
-              setOwnerPin('');
-              onToast('Fee rules, deposits & GST settings updated and signed');
-            }}
-          />
-        )}
+            {activeTab === 'fees' && (
+              <FeePolicyPanel
+                policy={feePolicy}
+                ownerPin={ownerPin}
+                onChangePolicy={setFeePolicy}
+                onChangePin={setOwnerPin}
+                onSavePolicy={() => void handleSaveFeePolicy()}
+              />
+            )}
 
-        {activeTab === 'shifts' && (
-          <ShiftsConfigPanel
-            shifts={shifts}
-            onToggleShift={(id) => {
-              setShifts((prev) =>
-                prev.map((s) => (s.id === id ? { ...s, isActive: !s.isActive } : s)),
-              );
-              onToast('Updated shift status');
-            }}
-            onEditShift={openEditShift}
-            onOpenNewShift={openCreateShift}
-          />
+            {activeTab === 'shifts' && (
+              <ShiftsConfigPanel
+                shifts={shifts}
+                onToggleShift={(id) => {
+                  const target = shifts.find((s) => s.id === id);
+                  if (!target) return;
+                  void updateShiftSlot(id, { isActive: !target.isActive })
+                    .then((updated) => {
+                      setShifts((prev) =>
+                        prev.map((s) => (s.id === updated.id ? updated : s)),
+                      );
+                      onToast(
+                        `${updated.name} ${updated.isActive ? 'enabled' : 'disabled'}`,
+                      );
+                    })
+                    .catch((err) =>
+                      onToast(err instanceof Error ? err.message : 'Update failed'),
+                    );
+                }}
+                onEditShift={openEditShift}
+                onOpenNewShift={openCreateShift}
+              />
+            )}
+          </>
         )}
       </main>
 
@@ -317,7 +399,7 @@ export function PlansConfigView({
               </button>
               <button
                 type="button"
-                onClick={handleSavePlan}
+                onClick={() => void handleSavePlan()}
                 className="flex-1 rounded-[10px] bg-[#101828] py-2.5 text-[12.5px] font-semibold text-white hover:bg-[#1D2939]"
               >
                 Save Plan
@@ -417,7 +499,7 @@ export function PlansConfigView({
               </button>
               <button
                 type="button"
-                onClick={handleSaveShift}
+                onClick={() => void handleSaveShift()}
                 className="flex-1 rounded-[10px] bg-[#101828] py-2.5 text-[12.5px] font-semibold text-white hover:bg-[#1D2939]"
               >
                 Save Shift
