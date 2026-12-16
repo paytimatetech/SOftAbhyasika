@@ -25,6 +25,21 @@ import {
   ownerRolesRouter,
   ownerStaffRouter,
 } from './routes/owner/staffAndRoles.routes.js';
+import { staffAttendanceRouter } from './routes/staff/attendance.routes.js';
+import { staffDashboardRouter } from './routes/staff/dashboard.routes.js';
+import {
+  staffAlertsRouter,
+  staffFeesRouter,
+} from './routes/staff/feesAndAlerts.routes.js';
+import {
+  staffFacilitiesRouter,
+  staffRequestsRouter,
+} from './routes/staff/requestsAndFacilities.routes.js';
+import {
+  staffLockersRouter,
+  staffSeatsRouter,
+} from './routes/staff/seatsAndLockers.routes.js';
+import { staffStudentsRouter } from './routes/staff/students.routes.js';
 
 export function createApp() {
   const app = express();
@@ -58,6 +73,17 @@ export function createApp() {
   app.use('/api/owner/reports', ownerReportsRouter);
   app.use('/api/owner/dashboard', ownerDashboardRouter);
   app.use('/api/owner/profile', ownerProfileRouter);
+
+  // Staff Portal Routes
+  app.use('/api/staff/dashboard', staffDashboardRouter);
+  app.use('/api/staff/students', staffStudentsRouter);
+  app.use('/api/staff/seats', staffSeatsRouter);
+  app.use('/api/staff/lockers', staffLockersRouter);
+  app.use('/api/staff/attendance', staffAttendanceRouter);
+  app.use('/api/staff/requests', staffRequestsRouter);
+  app.use('/api/staff/facilities', staffFacilitiesRouter);
+  app.use('/api/staff/fees', staffFeesRouter);
+  app.use('/api/staff/alerts', staffAlertsRouter);
 
   // 404 & Error Sanitization
   app.use(notFoundHandler);

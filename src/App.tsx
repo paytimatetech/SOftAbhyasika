@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import {
   Activity,
   CheckCircle2,
@@ -67,14 +67,8 @@ import { StudentProfileView } from './components/student-profile/StudentProfileV
 import { StudentDirectoryView } from './components/students/StudentDirectoryView';
 import { TicketDetailsView } from './components/ticket-details/TicketDetailsView';
 import {
-  BRANCH_OPTIONS,
   CONNECTIVITY_STATUS,
-  INITIAL_ACTIVITIES,
-  INITIAL_STATS,
-  INITIAL_URGENT_TASKS,
   QUICK_ACTIONS,
-  SHIFT_OPTIONS,
-  STAFF_PROFILE,
 } from './data/mockDashboard';
 import { ROLE_ALLOWED_TABS, ROLE_HOME_NAV } from './data/roleAccess';
 import {
@@ -83,6 +77,12 @@ import {
   mapBackendRoleToFrontend,
   restoreAuthenticatedUser,
 } from './services/authApi';
+import {
+  collectStaffFeeApi,
+  decideStudentRequestApi,
+  fetchStaffDashboard,
+  submitManualPunchApi,
+} from './services/staffApi';
 import type {
   ActivityFeedItem,
   AttendanceActivityRecord,
@@ -92,6 +92,8 @@ import type {
   PlansConfigTabId,
   QuickActionItem,
   SeatTileData,
+  StaffProfile,
+  StatMetric,
   StudentRecord,
   TaskActionButton,
   UrgentTaskItem,
@@ -113,50 +115,74 @@ type ActiveSheet =
   | null;
 
 export function App() {
-  const [selectedBranch, setSelectedBranch] = useState(BRANCH_OPTIONS[0]);
-  const [selectedShift, setSelectedShift] = useState(SHIFT_OPTIONS[0]);
+  const [branchOptions, setBranchOptions] = useState<string[]>(['Main Branch']);
+  const [shiftOptions, setShiftOptions] = useState<string[]>(['Shift 1 • Morning']);
+  const [selectedBranch, setSelectedBranch] = useState('Main Branch');
+  const [selectedShift, setSelectedShift] = useState('Shift 1 • Morning');
   const [activeRole, setActiveRole] = useState<AuthRoleId>('student');
   const [authUser, setAuthUser] = useState<BackendUserDto | null>(null);
   const [activeNav, setActiveNav] = useState<NavTabId>('auth');
   const [plansConfigTab, setPlansConfigTab] = useState<PlansConfigTabId>('plans');
   const [isAddingStudent, setIsAddingStudent] = useState(false);
-  const [tasks, setTasks] = useState<UrgentTaskItem[]>(INITIAL_URGENT_TASKS);
-  const [activities, setActivities] = useState<ActivityFeedItem[]>(INITIAL_ACTIVITIES);
-  const [unreadNotifications, setUnreadNotifications] = useState(3);
+
+  const [staffProfile, setStaffProfile] = useState<StaffProfile>({
+    initials: 'ST',
+    name: 'Front Desk Staff',
+    role: 'Front Desk Staff',
+    date: new Date().toLocaleDateString('en-GB', {
+      weekday: 'long',
+      day: '2-digit',
+      month: 'short',
+      year: 'numeric',
+    }),
+    duty: 'Desk Duty',
+    shiftTiming: '07:00 – 15:00',
+    isLiveShift: true,
+  });
+  const [stats, setStats] = useState<StatMetric[]>([]);
+  const [pendingTotalCount, setPendingTotalCount] = useState(0);
+  const [tasks, setTasks] = useState<UrgentTaskItem[]>([]);
+  const [activities, setActivities] = useState<ActivityFeedItem[]>([]);
+  const [staffNotifs, setStaffNotifs] = useState<
+    { id: string; title: string; detail: string; time: string }[]
+  >([]);
+  const [unreadNotifications, setUnreadNotifications] = useState(0);
   const [activeSheet, setActiveSheet] = useState<ActiveSheet>(null);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
+  const [attendanceRefreshKey, setAttendanceRefreshKey] = useState(0);
 
-  // Dynamic counters reflected in stats when staff resolves tasks or collects fees
-  const [resolvedCount, setResolvedCount] = useState(0);
-  const [extraCollections, setExtraCollections] = useState(0);
-  const [extraTransactions, setExtraTransactions] = useState(0);
+  // Manual attendance override form fields
+  const [manualStudentQuery, setManualStudentQuery] = useState('');
+  const [manualGovtId4, setManualGovtId4] = useState('');
+  const [manualOverrideNote, setManualOverrideNote] = useState('');
 
-  const stats = useMemo(() => {
-    const pendingRemaining = Math.max(0, 5 - resolvedCount);
-    const totalCollected = 8500 + extraCollections;
-    const txCount = 4 + extraTransactions;
-
-    return INITIAL_STATS.map((metric) => {
-      if (metric.id === 'pending-tasks') {
-        return {
-          ...metric,
-          primaryValue: String(pendingRemaining).padStart(2, '0'),
-          subtitle:
-            pendingRemaining === 5
-              ? '3 Seat Swaps • 2 Locker Requests'
-              : `${pendingRemaining} active queue items`,
-        };
+  const loadStaffDashboard = useCallback(async () => {
+    try {
+      const data = await fetchStaffDashboard(selectedBranch);
+      setBranchOptions(data.branchOptions);
+      if (data.shiftOptions.length > 0) {
+        setShiftOptions(data.shiftOptions);
+        setSelectedShift((prev) =>
+          data.shiftOptions.includes(prev) ? prev : data.shiftOptions[0],
+        );
       }
-      if (metric.id === 'shift-collections') {
-        return {
-          ...metric,
-          primaryValue: `₹${totalCollected.toLocaleString('en-IN')}`,
-          subtitle: `${txCount} transactions • Cash & UPI`,
-        };
-      }
-      return metric;
-    });
-  }, [resolvedCount, extraCollections, extraTransactions]);
+      setStaffProfile(data.staffProfile);
+      setStats(data.stats);
+      setPendingTotalCount(data.pendingTotalCount);
+      setTasks(data.urgentTasks);
+      setActivities(data.activities);
+      setStaffNotifs(data.notifications);
+      setUnreadNotifications(data.unreadNotifications);
+    } catch {
+      // Non-staff roles or unauthenticated startup skip staff dashboard fetch
+    }
+  }, [selectedBranch]);
+
+  useEffect(() => {
+    if (authUser && (authUser.role === 'STAFF' || authUser.role === 'OWNER')) {
+      void loadStaffDashboard();
+    }
+  }, [authUser, loadStaffDashboard]);
 
   useEffect(() => {
     let cancelled = false;
@@ -200,56 +226,52 @@ export function App() {
     ]);
   };
 
-  const handleTaskAction = (task: UrgentTaskItem, action: TaskActionButton) => {
+  const handleTaskAction = async (task: UrgentTaskItem, action: TaskActionButton) => {
     if (action.id === 'review') {
       setActiveSheet({ type: 'task-review', task, action });
       return;
     }
 
     if (action.id === 'remind') {
-      showToast(`Payment reminder sent to ${task.studentName} (${task.codeOrDesk})`);
+      showToast(`Payment reminder queued for ${task.studentName} (${task.codeOrDesk})`);
       prependActivity({
         actorName: task.studentName,
-        description: 'Overdue renewal reminder sent via SMS & WhatsApp',
-        meta: `${task.codeLabel ? `${task.codeLabel} ${task.codeOrDesk}` : task.codeOrDesk} • ₹2,200 due`,
+        description: 'Overdue renewal reminder logged via Staff Desk',
+        meta: `${task.codeOrDesk} • ${task.amountDue ?? 'Due reminder'}`,
         type: 'swap',
       });
       return;
     }
 
     if (action.id === 'collect') {
-      setExtraCollections((c) => c + 2200);
-      setExtraTransactions((t) => t + 1);
-      setResolvedCount((n) => n + 1);
-      setTasks((prev) => prev.filter((item) => item.id !== task.id));
-      prependActivity({
-        actorName: task.studentName,
-        description: 'Overdue renewal fee collected (₹2,200)',
-        meta: `Desk ${task.codeOrDesk} • UPI`,
-        type: 'payment',
-      });
-      showToast(`Collected ₹2,200 from ${task.studentName}`);
+      const dueAmt = Number((task.amountDue ?? '').replace(/\D/g, '')) || 2200;
+      try {
+        const res = await collectStaffFeeApi({
+          invoiceId: task.id,
+          amount: dueAmt,
+          method: 'UPI',
+        });
+        await loadStaffDashboard();
+        showToast(`Collected ₹${res.amount.toLocaleString('en-IN')} from ${task.studentName} (${res.receiptNumber})`);
+      } catch (err) {
+        showToast(err instanceof Error ? err.message : 'Unable to collect overdue fee');
+      }
       return;
     }
 
     if (action.id === 'approve' || action.id === 'assign') {
-      setResolvedCount((n) => n + 1);
-      setTasks((prev) => prev.filter((item) => item.id !== task.id));
-      prependActivity({
-        actorName: task.studentName,
-        description:
+      try {
+        await decideStudentRequestApi(task.id, 'Approved');
+        await loadStaffDashboard();
+        showToast(
           task.category === 'locker'
-            ? 'Locker L-08 (Upper Tier) approved & assigned'
-            : 'Seat transfer D-11 → B-04 completed',
-        meta: `${task.codeOrDesk} • Approved by Rahul S.`,
-        type: task.category === 'locker' ? 'onboarding' : 'swap',
-      });
-      showToast(
-        task.category === 'locker'
-          ? `Approved Locker L-08 for ${task.studentName}`
-          : `Assigned Desk B-04 to ${task.studentName}`,
-      );
-      setActiveSheet(null);
+            ? `Approved locker request for ${task.studentName}`
+            : `Approved desk transfer for ${task.studentName}`,
+        );
+        setActiveSheet(null);
+      } catch (err) {
+        showToast(err instanceof Error ? err.message : 'Unable to process request');
+      }
     }
   };
 
@@ -331,8 +353,8 @@ export function App() {
           <Header
             selectedBranch={selectedBranch}
             selectedShift={selectedShift}
-            branchOptions={BRANCH_OPTIONS}
-            shiftOptions={SHIFT_OPTIONS}
+            branchOptions={branchOptions}
+            shiftOptions={shiftOptions}
             onBranchChange={(branch) => {
               setSelectedBranch(branch);
               showToast(`Switched branch to ${branch}`);
@@ -359,7 +381,7 @@ export function App() {
         {activeNav === 'auth' ? (
           <AuthPortalView
             selectedBranch={selectedBranch}
-            branchOptions={BRANCH_OPTIONS}
+            branchOptions={branchOptions}
             onChangeBranch={(branch) => setSelectedBranch(branch)}
             onAuthenticated={(role, targetNav, msg, user) => {
               setAuthUser(user ?? null);
@@ -391,23 +413,8 @@ export function App() {
               });
               showToast(`Step 1 saved for ${fullName} — select Membership Plan`);
             }}
-            onAdmissionCompleted={({
-              fullName,
-              seatCode,
-              planName,
-              amountCollected,
-              paymentMode,
-            }) => {
-              if (amountCollected > 0) {
-                setExtraCollections((c) => c + amountCollected);
-                setExtraTransactions((t) => t + 1);
-              }
-              prependActivity({
-                actorName: fullName,
-                description: `New student admission completed (${planName})`,
-                meta: `Seat ${seatCode} • ${paymentMode === 'Pending' ? 'Invoice Pending' : `Paid ₹${amountCollected.toLocaleString('en-IN')} (${paymentMode})`}`,
-                type: 'onboarding',
-              });
+            onAdmissionCompleted={() => {
+              void loadStaffDashboard();
             }}
           />
         ) : activeNav === 'students' ? (
@@ -427,16 +434,13 @@ export function App() {
             onAddStudentClick={() => setIsAddingStudent(true)}
             onToast={showToast}
             onStudentPrimaryAction={(student) => {
-              if (student.fees?.tone === 'overdue') {
-                setExtraCollections((c) => c + 1800);
-                setExtraTransactions((t) => t + 1);
-                prependActivity({
-                  actorName: student.name,
-                  description: 'Monthly fee collected (₹1,800)',
-                  meta: `${student.studentId ?? 'Student'} • Desk Collection`,
-                  type: 'payment',
-                });
-                showToast(`Collected ₹1,800 from ${student.name}`);
+              if (student.fees?.tone === 'overdue' || student.fees?.tone === 'pending') {
+                setActiveNav('fees');
+                showToast(`Open Fees & Dues to collect payment from ${student.name}`);
+                return;
+              }
+              if (student.primaryActionLabel === 'Convert to Admission') {
+                setIsAddingStudent(true);
                 return;
               }
               if (student.primaryActionLabel === 'View Profile') {
@@ -460,7 +464,8 @@ export function App() {
         ) : activeNav === 'attendance' ? (
           <AttendanceDashboardView
             selectedBranch={selectedBranch}
-            branchOptions={BRANCH_OPTIONS}
+            branchOptions={branchOptions}
+            refreshKey={attendanceRefreshKey}
             onBranchChange={(branch) => {
               setSelectedBranch(branch);
               showToast(`Switched branch to ${branch}`);
@@ -483,7 +488,7 @@ export function App() {
         ) : activeNav === 'seats' ? (
           <SeatManagementView
             selectedBranch={selectedBranch}
-            branchOptions={BRANCH_OPTIONS}
+            branchOptions={branchOptions}
             onBranchChange={(branch) => {
               setSelectedBranch(branch);
               showToast(`Switched branch to ${branch}`);
@@ -536,15 +541,8 @@ export function App() {
               setActiveSheet({ type: 'notifications' });
             }}
             onProfileClick={() => setActiveSheet({ type: 'settings' })}
-            onKeyDepositCollected={(studentName, amount) => {
-              setExtraCollections((c) => c + amount);
-              setExtraTransactions((t) => t + 1);
-              prependActivity({
-                actorName: studentName,
-                description: `Locker key issued (₹${amount.toLocaleString('en-IN')})`,
-                meta: `${selectedBranch} • Key Deposit & Rent`,
-                type: 'payment',
-              });
+            onKeyDepositCollected={() => {
+              void loadStaffDashboard();
             }}
             onToast={showToast}
           />
@@ -557,30 +555,16 @@ export function App() {
               setActiveSheet({ type: 'notifications' });
             }}
             onProfileClick={() => setActiveSheet({ type: 'settings' })}
-            onPaymentRecorded={(studentName, amount, method) => {
-              setExtraCollections((c) => c + amount);
-              setExtraTransactions((t) => t + 1);
-              prependActivity({
-                actorName: studentName,
-                description: `Fee collected (₹${amount.toLocaleString('en-IN')})`,
-                meta: `Main Desk Terminal • ${method}`,
-                type: 'payment',
-              });
+            onPaymentRecorded={() => {
+              void loadStaffDashboard();
             }}
             onToast={showToast}
           />
         ) : activeNav === 'owner-fees' ? (
           <CashflowLedgerView
             onProfileClick={() => setActiveNav('owner-profile')}
-            onPaymentRecorded={(studentName, amount, method) => {
-              setExtraCollections((c) => c + amount);
-              setExtraTransactions((t) => t + 1);
-              prependActivity({
-                actorName: studentName,
-                description: `Owner POS fee collected (₹${amount.toLocaleString('en-IN')})`,
-                meta: `Abhyasika POS • ${method}`,
-                type: 'payment',
-              });
+            onPaymentRecorded={() => {
+              void loadStaffDashboard();
             }}
             onToast={showToast}
           />
@@ -642,16 +626,9 @@ export function App() {
               showToast('Logged out of Morning Shift QR Terminal');
               setActiveNav('home');
             }}
-            onScanVerified={(studentName, seatInfo, mode) => {
-              prependActivity({
-                actorName: studentName,
-                description:
-                  mode === 'in'
-                    ? 'Checked in via QR Terminal'
-                    : 'Checked out via QR Terminal',
-                meta: seatInfo,
-                type: 'checkin',
-              });
+            onScanVerified={() => {
+              setAttendanceRefreshKey((k) => k + 1);
+              void loadStaffDashboard();
             }}
             onToast={showToast}
           />
@@ -793,7 +770,7 @@ export function App() {
             {/* Top Summary Row: Staff Profile + 4 Statistics Cards */}
             <div className="grid grid-cols-1 gap-4 lg:grid-cols-12 lg:items-stretch">
               <div className="lg:col-span-5 xl:col-span-4">
-                <ProfileCard profile={STAFF_PROFILE} />
+                <ProfileCard profile={staffProfile} />
               </div>
 
               <section
@@ -848,7 +825,7 @@ export function App() {
                       onClick={() => setActiveNav('requests')}
                       className="inline-flex items-center gap-1 text-[13px] font-semibold text-[#2684E8] hover:text-[#175CD3]"
                     >
-                      <span>View All (5)</span>
+                      <span>View All ({pendingTotalCount})</span>
                       <ChevronRight className="h-4 w-4" strokeWidth={2} />
                     </button>
                   </div>
@@ -1104,37 +1081,27 @@ export function App() {
           isOpen={activeSheet?.type === 'notifications'}
           onClose={() => setActiveSheet(null)}
           title="Shift Notifications"
-          subtitle="Main Branch • Shift 1 Morning"
+          subtitle={`${selectedBranch} • ${selectedShift}`}
         >
           <div className="space-y-2.5">
-            {[
-              {
-                title: 'Seat Swap Requested',
-                detail: 'Aditi Rao (#SR-88) requested D-11 → B-04',
-                time: '08:15 AM',
-              },
-              {
-                title: 'Locker Request Pending',
-                detail: 'Rohit Verma (#LR-12) requested Locker L-08',
-                time: '08:02 AM',
-              },
-              {
-                title: 'Fee Overdue Alert',
-                detail: 'Kiran Patil (C-19) monthly renewal overdue 2 days',
-                time: '07:30 AM',
-              },
-            ].map((notif) => (
-              <div
-                key={notif.title}
-                className="rounded-[12px] border border-[#EAECF0] bg-[#F7F8FA] p-3"
-              >
-                <div className="flex items-center justify-between">
-                  <span className="text-[12.5px] font-semibold text-[#101828]">{notif.title}</span>
-                  <span className="text-[10.5px] text-[#667085]">{notif.time}</span>
+            {staffNotifs.length > 0 ? (
+              staffNotifs.map((notif) => (
+                <div
+                  key={notif.id}
+                  className="rounded-[12px] border border-[#EAECF0] bg-[#F7F8FA] p-3"
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-[12.5px] font-semibold text-[#101828]">{notif.title}</span>
+                    <span className="shrink-0 text-[10.5px] text-[#667085]">{notif.time}</span>
+                  </div>
+                  <p className="mt-0.5 text-[11.5px] text-[#667085]">{notif.detail}</p>
                 </div>
-                <p className="mt-0.5 text-[11.5px] text-[#667085]">{notif.detail}</p>
+              ))
+            ) : (
+              <div className="rounded-[12px] border border-[#EAECF0] bg-[#F7F8FA] p-3 text-center text-[12px] text-[#667085]">
+                No pending shift notifications.
               </div>
-            ))}
+            )}
 
             <button
               type="button"
@@ -1153,7 +1120,7 @@ export function App() {
           isOpen={activeSheet?.type === 'settings'}
           onClose={() => setActiveSheet(null)}
           title="Staff Profile & Desk Preferences"
-          subtitle="Rahul Sharma • Front Desk Staff"
+          subtitle={`${staffProfile.name} • ${staffProfile.role}`}
         >
           <div className="space-y-2.5 text-[12px]">
             <div className="flex items-center justify-between rounded-[12px] border border-[#EAECF0] bg-[#F7F8FA] p-3">
@@ -1395,17 +1362,75 @@ export function App() {
           isOpen={activeSheet?.type === 'manual-punch'}
           onClose={() => setActiveSheet(null)}
           title="Manual Attendance Punch"
-          subtitle="Desk #1 Override • Verified by Rahul Sharma"
+          subtitle={`Desk Override • Verified by ${staffProfile.name}`}
         >
           <div className="space-y-3 text-[12.5px]">
             <div className="rounded-[12px] border border-[#FEDF89] bg-[#FFFAEB] p-3 text-[#93370D]">
               Manual punches require Govt ID last-4 verification and are tagged for shift audit.
             </div>
+            <div>
+              <label className="mb-1 block text-[11.5px] font-medium text-[#344054]">
+                Student ID or Name (e.g. STU-1024)
+              </label>
+              <input
+                type="text"
+                value={manualStudentQuery}
+                onChange={(e) => setManualStudentQuery(e.target.value)}
+                placeholder="STU-1024 or Aarav Patel"
+                className="h-[38px] w-full rounded-[8px] border border-[#EAECF0] bg-[#F2F4F7] px-3 text-[12.5px] text-[#101828] focus:border-[#2684E8] focus:bg-white focus:outline-none"
+              />
+            </div>
+            <div className="grid grid-cols-3 gap-2">
+              <div>
+                <label className="mb-1 block text-[11px] font-medium text-[#344054]">
+                  Govt ID Last 4
+                </label>
+                <input
+                  type="text"
+                  maxLength={4}
+                  value={manualGovtId4}
+                  onChange={(e) => setManualGovtId4(e.target.value.replace(/\D/g, '').slice(0, 4))}
+                  placeholder="8841"
+                  className="h-[38px] w-full rounded-[8px] border border-[#EAECF0] bg-[#F2F4F7] px-3 text-[12.5px] tabular-nums text-[#101828] focus:border-[#2684E8] focus:bg-white focus:outline-none"
+                />
+              </div>
+              <div className="col-span-2">
+                <label className="mb-1 block text-[11px] font-medium text-[#344054]">
+                  Override Reason
+                </label>
+                <input
+                  type="text"
+                  value={manualOverrideNote}
+                  onChange={(e) => setManualOverrideNote(e.target.value)}
+                  placeholder="QR pass forgotten at home"
+                  className="h-[38px] w-full rounded-[8px] border border-[#EAECF0] bg-[#F2F4F7] px-3 text-[12.5px] text-[#101828] focus:border-[#2684E8] focus:bg-white focus:outline-none"
+                />
+              </div>
+            </div>
             <button
               type="button"
-              onClick={() => {
-                setActiveSheet(null);
-                showToast('Manual punch modal ready for student lookup');
+              onClick={async () => {
+                if (!manualStudentQuery.trim() || manualOverrideNote.trim().length < 5) {
+                  showToast('Enter student ID/name and reason (min 5 chars)');
+                  return;
+                }
+                try {
+                  const res = await submitManualPunchApi({
+                    studentQuery: manualStudentQuery.trim(),
+                    eventType: 'CHECK_IN',
+                    govtIdLast4: manualGovtId4.length === 4 ? manualGovtId4 : undefined,
+                    overrideNote: manualOverrideNote.trim(),
+                  });
+                  setManualStudentQuery('');
+                  setManualGovtId4('');
+                  setManualOverrideNote('');
+                  setActiveSheet(null);
+                  setAttendanceRefreshKey((k) => k + 1);
+                  void loadStaffDashboard();
+                  showToast(`Manual check-in logged for ${res.studentName}`);
+                } catch (err) {
+                  showToast(err instanceof Error ? err.message : 'Manual punch failed');
+                }
               }}
               className="w-full rounded-[10px] bg-[#101828] py-2.5 text-[12.5px] font-semibold text-white hover:bg-[#1D2939]"
             >
