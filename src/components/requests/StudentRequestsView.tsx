@@ -1,10 +1,10 @@
-import { useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Search, SlidersHorizontal, Wrench, X } from 'lucide-react';
+import { REQUEST_CATEGORY_FILTERS } from '../../data/mockRequests';
 import {
-  INITIAL_STUDENT_REQUESTS,
-  REQUEST_CATEGORY_FILTERS,
-  REQUEST_STATUS_TABS,
-} from '../../data/mockRequests';
+  decideStudentRequestApi,
+  fetchStaffRequests,
+} from '../../services/staffApi';
 import type {
   RequestCategoryTabId,
   RequestStatusTabId,
@@ -34,23 +34,46 @@ export function StudentRequestsView({
   onOpenFacilities,
   onToast,
 }: StudentRequestsViewProps) {
-  const [requests, setRequests] = useState<StudentRequestItem[]>(INITIAL_STUDENT_REQUESTS);
+  const [requests, setRequests] = useState<StudentRequestItem[]>([]);
   const [searchQuery, setSearchQuery] = useState('');
   const [statusTab, setStatusTab] = useState<RequestStatusTabId>('pending');
   const [categoryTab, setCategoryTab] = useState<RequestCategoryTabId>('all');
   const [selectedRequest, setSelectedRequest] = useState<StudentRequestItem | null>(null);
+
+  const loadRequests = useCallback(async () => {
+    try {
+      const data = await fetchStaffRequests();
+      setRequests(data.items);
+    } catch (err) {
+      onToast(err instanceof Error ? err.message : 'Unable to load student requests');
+    }
+  }, [onToast]);
+
+  useEffect(() => {
+    void loadRequests();
+  }, [loadRequests]);
 
   const counts = useMemo(() => {
     const pending = requests.filter((r) => r.status === 'Pending').length;
     const approved = requests.filter((r) => r.status === 'Approved').length;
     const rejected = requests.filter((r) => r.status === 'Rejected').length;
     return {
-      pending: 3 + pending,
-      approved: 3 + approved,
+      pending,
+      approved,
       rejected,
-      total: 6 + requests.length,
+      total: requests.length,
     };
   }, [requests]);
+
+  const statusTabs = useMemo(
+    () => [
+      { id: 'all' as const, label: 'All', count: counts.total },
+      { id: 'pending' as const, label: 'Pending', count: counts.pending },
+      { id: 'approved' as const, label: 'Approved', count: counts.approved },
+      { id: 'rejected' as const, label: 'Rejected', count: counts.rejected },
+    ],
+    [counts],
+  );
 
   const filteredRequests = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
@@ -70,26 +93,18 @@ export function StudentRequestsView({
     });
   }, [requests, statusTab, categoryTab, searchQuery]);
 
-  const handleDecision = (req: StudentRequestItem, nextStatus: 'Approved' | 'Rejected') => {
-    setRequests((prev) =>
-      prev.map((item) =>
-        item.id === req.id
-          ? {
-              ...item,
-              status: nextStatus,
-              resolutionNote:
-                nextStatus === 'Approved'
-                  ? `Approved just now • Processed by Rahul S.`
-                  : `Declined by Front Desk • Reason logged.`,
-            }
-          : item,
-      ),
-    );
-    onToast(
-      nextStatus === 'Approved'
-        ? `Approved ${req.categoryLabel} for ${req.studentName}`
-        : `Rejected request for ${req.studentName}`,
-    );
+  const handleDecision = async (req: StudentRequestItem, nextStatus: 'Approved' | 'Rejected') => {
+    try {
+      await decideStudentRequestApi(req.id, nextStatus);
+      await loadRequests();
+      onToast(
+        nextStatus === 'Approved'
+          ? `Approved ${req.categoryLabel} for ${req.studentName}`
+          : `Rejected request for ${req.studentName}`,
+      );
+    } catch (err) {
+      onToast(err instanceof Error ? err.message : 'Unable to update request');
+    }
   };
 
   return (
@@ -187,7 +202,7 @@ export function StudentRequestsView({
               <span className="h-2 w-2 shrink-0 rounded-full bg-[#2684E8]" />
             </div>
             <p className="mt-1.5 tabular-nums text-[20px] font-bold leading-[24px] text-[#101828] sm:text-[24px]">
-              38
+              {counts.total}
             </p>
             <p className="mt-0.5 truncate text-[10px] font-medium text-[#667085] sm:text-[11px]">
               total
@@ -239,7 +254,7 @@ export function StudentRequestsView({
         {/* Request Status Tabs + Category Filters */}
         <div className="space-y-2.5">
           <div className="no-scrollbar -mx-4 flex items-center gap-2 overflow-x-auto px-4 md:mx-0 md:flex-wrap md:px-0">
-            {REQUEST_STATUS_TABS.map((tab) => {
+            {statusTabs.map((tab) => {
               const selected = statusTab === tab.id;
               return (
                 <button
