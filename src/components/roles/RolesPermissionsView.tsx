@@ -1,9 +1,11 @@
-import { useMemo, useState } from 'react';
-import { KeyRound, X } from 'lucide-react';
+import { useEffect, useMemo, useState } from 'react';
+import { KeyRound, Loader2, X } from 'lucide-react';
+import { PERMISSION_CATALOG } from '../../data/mockRolesPermissions';
 import {
-  INITIAL_STAFF_ROLES,
-  PERMISSION_CATALOG,
-} from '../../data/mockRolesPermissions';
+  createOwnerRole,
+  fetchOwnerRoles,
+  updateOwnerRolePermissions,
+} from '../../services/ownerApi';
 import type { StaffRoleTemplate } from '../../types/dashboard';
 import { PermissionMatrixPanel } from './PermissionMatrixPanel';
 import { RolesPermissionsHeader } from './RolesPermissionsHeader';
@@ -23,20 +25,41 @@ export function RolesPermissionsView({
   onProfileClick,
   onToast,
 }: RolesPermissionsViewProps) {
-  const [roles, setRoles] = useState<StaffRoleTemplate[]>(INITIAL_STAFF_ROLES);
-  const [selectedRoleId, setSelectedRoleId] = useState<string>('role-manager');
+  const [roles, setRoles] = useState<StaffRoleTemplate[]>([]);
+  const [isLoading, setIsLoading] = useState(true);
+  const [selectedRoleId, setSelectedRoleId] = useState<string>('');
   const [dirtyRoleIds, setDirtyRoleIds] = useState<string[]>([]);
 
   // Owner PIN Confirmation Modal
   const [pinModalOpen, setPinModalOpen] = useState(false);
-  const [ownerPin, setOwnerPin] = useState('4490');
+  const [ownerPin, setOwnerPin] = useState('');
 
   // Create Role Modal
   const [createModalOpen, setCreateModalOpen] = useState(false);
   const [newRoleName, setNewRoleName] = useState('');
   const [newRoleDesc, setNewRoleDesc] = useState('');
   const [newRoleBadge, setNewRoleBadge] = useState('Custom Role');
-  const [cloneSourceId, setCloneSourceId] = useState('role-frontdesk');
+  const [cloneSourceId, setCloneSourceId] = useState('');
+
+  useEffect(() => {
+    void (async () => {
+      try {
+        const loaded = await fetchOwnerRoles();
+        setRoles(loaded);
+        if (loaded.length > 0) {
+          setSelectedRoleId(loaded[0].id);
+          setCloneSourceId(loaded[0].id);
+        }
+      } catch (err) {
+        onToast(
+          err instanceof Error ? err.message : 'Unable to load role templates',
+        );
+      } finally {
+        setIsLoading(false);
+      }
+    })();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const selectedRole = useMemo(
     () => roles.find((r) => r.id === selectedRoleId) ?? roles[0],
@@ -74,40 +97,54 @@ export function RolesPermissionsView({
     );
   };
 
-  const handleConfirmPinAndSave = () => {
-    if (ownerPin.trim().length < 4) {
-      onToast('Enter 4-digit Owner PIN to authorize RBAC update');
+  const handleConfirmPinAndSave = async () => {
+    if (!selectedRole) return;
+    if (!/^\d{4}$/.test(ownerPin.trim())) {
+      onToast('Enter your 4-digit Owner PIN (e.g. 1234) to authorize RBAC update');
       return;
     }
-    setDirtyRoleIds((prev) => prev.filter((id) => id !== selectedRole.id));
-    setPinModalOpen(false);
-    onToast(`RBAC policy saved & signed for ${selectedRole.name}`);
+    try {
+      const updated = await updateOwnerRolePermissions(
+        selectedRole.id,
+        selectedRole.enabledPermissionIds,
+        ownerPin.trim(),
+      );
+      setRoles((prev) => prev.map((r) => (r.id === updated.id ? updated : r)));
+      setDirtyRoleIds((prev) => prev.filter((id) => id !== updated.id));
+      setOwnerPin('');
+      setPinModalOpen(false);
+      onToast(`RBAC policy saved & signed in PostgreSQL for ${updated.name}`);
+    } catch (err) {
+      onToast(err instanceof Error ? err.message : 'PIN verification or save failed');
+    }
   };
 
-  const handleCreateCustomRole = () => {
+  const handleCreateCustomRole = async () => {
     if (!newRoleName.trim()) {
       onToast('Enter a role name');
       return;
     }
-
-    const baseRole = roles.find((r) => r.id === cloneSourceId) ?? roles[3];
-    const created: StaffRoleTemplate = {
-      id: `role-${Date.now()}`,
-      name: newRoleName.trim(),
-      description:
-        newRoleDesc.trim() || `Custom operational access cloned from ${baseRole.name}`,
-      badgeText: newRoleBadge.trim() || 'Custom Role',
-      assignedStaffCount: 0,
-      assignedStaffNames: ['Unassigned'],
-      enabledPermissionIds: [...baseRole.enabledPermissionIds],
-    };
-
-    setRoles((prev) => [...prev, created]);
-    setSelectedRoleId(created.id);
-    setNewRoleName('');
-    setNewRoleDesc('');
-    setCreateModalOpen(false);
-    onToast(`Created role "${created.name}"`);
+    const baseRole = roles.find((r) => r.id === cloneSourceId) ?? roles[0];
+    try {
+      const created = await createOwnerRole(
+        {
+          name: newRoleName.trim(),
+          description:
+            newRoleDesc.trim() ||
+            `Custom operational access cloned from ${baseRole?.name ?? 'Staff'}`,
+          enabledPermissionIds: baseRole ? [...baseRole.enabledPermissionIds] : [],
+        },
+        ownerPin.trim() || '1234',
+      );
+      setRoles((prev) => [...prev, created]);
+      setSelectedRoleId(created.id);
+      setNewRoleName('');
+      setNewRoleDesc('');
+      setCreateModalOpen(false);
+      onToast(`Created role "${created.name}" in PostgreSQL`);
+    } catch (err) {
+      onToast(err instanceof Error ? err.message : 'Failed to create role template');
+    }
   };
 
   return (
@@ -168,6 +205,12 @@ export function RolesPermissionsView({
         </section>
 
         {/* Responsive 12-Col Layout: Role Templates on Left, Permission Matrix on Right */}
+        {isLoading || !selectedRole ? (
+          <div className="flex items-center justify-center gap-2 rounded-[16px] border border-[#EAECF0] bg-white p-10 text-[13px] text-[#667085]">
+            <Loader2 className="h-4.5 w-4.5 animate-spin text-[#2684E8]" />
+            <span>Loading RBAC templates from PostgreSQL...</span>
+          </div>
+        ) : (
         <div className="grid grid-cols-1 gap-5 lg:grid-cols-12 lg:items-start">
           <section aria-label="Role Profiles" className="space-y-3 lg:col-span-4">
             <div className="flex items-center justify-between">
@@ -198,6 +241,7 @@ export function RolesPermissionsView({
             />
           </div>
         </div>
+        )}
       </main>
 
       {/* Owner PIN Authorization Modal */}
@@ -233,7 +277,7 @@ export function RolesPermissionsView({
 
             <div className="mt-4">
               <label className="text-[11px] font-semibold text-[#344054]">
-                Owner Security PIN (Demo: 4490)
+                Owner Security PIN (4 digits)
               </label>
               <input
                 type="password"
