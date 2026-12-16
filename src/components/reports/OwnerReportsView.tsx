@@ -1,10 +1,14 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Download, ShieldCheck, X } from 'lucide-react';
 import {
   OPERATIONAL_REPORTS,
   REPORT_PERIOD_OPTIONS,
   SEVEN_DAY_DAILY_INFLOW,
 } from '../../data/mockReports';
+import {
+  downloadOwnerCsvReport,
+  fetchOwnerReportsSummary,
+} from '../../services/ownerApi';
 import type {
   BatchExportFormatId,
   OperationalReportItem,
@@ -40,6 +44,27 @@ export function OwnerReportsView({ onProfileClick, onToast }: OwnerReportsViewPr
   >('ready');
   const [exportingReportId, setExportingReportId] = useState<string | null>(null);
   const [previewReport, setPreviewReport] = useState<OperationalReportItem | null>(null);
+  const [liveOverview, setLiveOverview] = useState<{
+    activeStudents: number;
+    totalCapacity: number;
+    totalOccupied: number;
+    occupancyRate: number;
+    monthlyCollections: number;
+    monthlyOpex: number;
+  } | null>(null);
+
+  const loadSummary = async () => {
+    try {
+      const res = await fetchOwnerReportsSummary();
+      setLiveOverview(res.overview);
+    } catch {
+      // Fallback to activePeriodMeta display cleanly if endpoint temporarily unavailable
+    }
+  };
+
+  useEffect(() => {
+    void loadSummary();
+  }, []);
 
   const activePeriodMeta = useMemo(
     () =>
@@ -51,18 +76,29 @@ export function OwnerReportsView({ onProfileClick, onToast }: OwnerReportsViewPr
   const handleSync = () => {
     if (isSyncing) return;
     setIsSyncing(true);
-    setTimeout(() => {
-      setIsSyncing(false);
-      onToast('Reports & POS Terminal #04 fiscal ledger synchronized');
-    }, 650);
+    void loadSummary()
+      .then(() => onToast('Reports & PostgreSQL fiscal ledger synchronized'))
+      .finally(() => setIsSyncing(false));
   };
 
-  const handleExportSingleReport = (report: OperationalReportItem) => {
+  const handleExportSingleReport = async (report: OperationalReportItem) => {
     setExportingReportId(report.id);
-    setTimeout(() => {
+    try {
+      const exportType = report.icon === 'students' ? 'students' : 'collections';
+      const csv = await downloadOwnerCsvReport(exportType);
+      const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const anchor = document.createElement('a');
+      anchor.href = url;
+      anchor.download = `abhyasika-${exportType}-report.csv`;
+      anchor.click();
+      URL.revokeObjectURL(url);
+      onToast(`${report.title} exported (Formula-Sanitized CSV)`);
+    } catch (err) {
+      onToast(err instanceof Error ? err.message : 'Export failed');
+    } finally {
       setExportingReportId(null);
-      onToast(`${report.title} exported as ${report.exportLabel} (${activePeriodMeta.exportTag})`);
-    }, 550);
+    }
   };
 
   const handleBatchExport = () => {
@@ -107,16 +143,32 @@ export function OwnerReportsView({ onProfileClick, onToast }: OwnerReportsViewPr
         <div className="grid grid-cols-1 gap-5 lg:grid-cols-12 lg:items-start">
           <div className="space-y-5 lg:col-span-5">
             <ExecutiveOverviewSection
-              activeStudents={activePeriodMeta.activeStudents}
-              growthText={activePeriodMeta.growthText}
-              occupancyPct={activePeriodMeta.occupancyPct}
-              occupancyDesks={activePeriodMeta.occupancyDesks}
+              activeStudents={
+                liveOverview
+                  ? String(liveOverview.activeStudents)
+                  : activePeriodMeta.activeStudents
+              }
+              growthText={
+                liveOverview
+                  ? `OpEx ₹${liveOverview.monthlyOpex.toLocaleString('en-IN')}`
+                  : activePeriodMeta.growthText
+              }
+              occupancyPct={liveOverview?.occupancyRate ?? activePeriodMeta.occupancyPct}
+              occupancyDesks={
+                liveOverview
+                  ? `${liveOverview.totalOccupied}/${liveOverview.totalCapacity} desks`
+                  : activePeriodMeta.occupancyDesks
+              }
               isSyncing={isSyncing}
               onSync={handleSync}
             />
 
             <MonthlyCollectionsCard
-              collectionsAmount={activePeriodMeta.collectionsAmount}
+              collectionsAmount={
+                liveOverview
+                  ? `₹${liveOverview.monthlyCollections.toLocaleString('en-IN')}`
+                  : activePeriodMeta.collectionsAmount
+              }
               targetText={activePeriodMeta.targetText}
               points={SEVEN_DAY_DAILY_INFLOW}
               dailyAvgText={activePeriodMeta.dailyAvgText}
