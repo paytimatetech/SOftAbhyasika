@@ -1,0 +1,21 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: ams-library-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ams_admin
+      POSTGRES_PASSWORD: change_this_strong_password
+      POSTGRES_DB: ams_library
+    ports:
+      - "127.0.0.1:5432:5432"
+    volumes:
+      - ams_pg_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ams_admin -d ams_library"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+volumes:
+  ams_pg_data:
