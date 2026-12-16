@@ -1,12 +1,18 @@
 import { Check, Lock, Sparkles, Tag } from 'lucide-react';
-import {
-  ADMISSION_PLANS,
-  BILLING_CYCLES,
-  type BillingCycleId,
-} from '../../data/mockAdmission';
+import { BILLING_CYCLES, type BillingCycleId } from '../../data/mockAdmission';
 import { SectionHeader } from './FormElements';
 
+export interface LiveAdmissionPlan {
+  id: string;
+  name: string;
+  monthlyRate: number;
+  tag?: string;
+  features: string[];
+}
+
 interface MembershipPlanStepProps {
+  plans: LiveAdmissionPlan[];
+  registrationFee?: number;
   selectedPlanId: string;
   onSelectPlanId: (id: string) => void;
   billingCycle: BillingCycleId;
@@ -24,6 +30,8 @@ interface MembershipPlanStepProps {
  * Step 2 of Student Admission: Membership Plan selection, billing cycle, add-ons, and live fee summary.
  */
 export function MembershipPlanStep({
+  plans,
+  registrationFee = 250,
   selectedPlanId,
   onSelectPlanId,
   billingCycle,
@@ -38,13 +46,12 @@ export function MembershipPlanStep({
 }: MembershipPlanStepProps) {
   const activeCycle =
     BILLING_CYCLES.find((c) => c.id === billingCycle) ?? BILLING_CYCLES[0];
-  const activePlan =
-    ADMISSION_PLANS.find((p) => p.id === selectedPlanId) ?? ADMISSION_PLANS[0];
+  const activePlan = plans.find((p) => p.id === selectedPlanId) ?? plans[0];
 
-  const baseTotal = activePlan.monthlyRate * activeCycle.months;
+  const baseTotal = (activePlan?.monthlyRate ?? 0) * activeCycle.months;
   const cycleDiscount = Math.round((baseTotal * activeCycle.discountPct) / 100);
-  const lockerTotal = includeLocker ? 250 * activeCycle.months : 0;
-  const regFee = includeRegFee ? 300 : 0;
+  const lockerTotal = includeLocker ? 200 * activeCycle.months : 0;
+  const regFee = includeRegFee ? registrationFee : 0;
   const netPayable = Math.max(0, baseTotal - cycleDiscount + lockerTotal + regFee - concessionAmount);
 
   return (
@@ -95,10 +102,10 @@ export function MembershipPlanStep({
         </section>
 
         <section className="rounded-[16px] border border-[#EAECF0] bg-white p-4 shadow-[0_1px_3px_rgba(16,24,40,0.04)] md:p-5">
-          <SectionHeader title="Select Membership Plan" rightText="4 Tiers" />
+          <SectionHeader title="Select Membership Plan" rightText={`${plans.length} Plans`} />
 
           <div className="mt-3.5 grid grid-cols-1 gap-3 sm:grid-cols-2">
-            {ADMISSION_PLANS.map((plan) => {
+            {plans.map((plan) => {
               const isSelected = plan.id === selectedPlanId;
               return (
                 <button
@@ -211,7 +218,7 @@ export function MembershipPlanStep({
                   <p className="text-[12.5px] font-semibold text-[#101828]">
                     Registration &amp; QR ID Card Kit
                   </p>
-                  <p className="text-[10.5px] text-[#667085]">₹300 one-time onboarding</p>
+                  <p className="text-[10.5px] text-[#667085]">₹{registrationFee} one-time onboarding</p>
                 </div>
               </div>
               <span
@@ -256,7 +263,7 @@ export function MembershipPlanStep({
           <div className="mt-3.5 space-y-2 text-[12px] text-[#475467]">
             <div className="flex justify-between">
               <span>
-                {activePlan.name} ({activeCycle.months} mo)
+                {activePlan?.name ?? 'Plan'} ({activeCycle.months} mo)
               </span>
               <span className="font-semibold text-[#101828]">
                 ₹{baseTotal.toLocaleString('en-IN')}
@@ -284,7 +291,7 @@ export function MembershipPlanStep({
             {regFee > 0 && (
               <div className="flex justify-between">
                 <span>Registration &amp; ID Kit</span>
-                <span className="font-semibold text-[#101828]">₹300</span>
+                <span className="font-semibold text-[#101828]">₹{regFee}</span>
               </div>
             )}
 

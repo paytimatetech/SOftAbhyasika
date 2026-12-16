@@ -1,12 +1,29 @@
 import { CheckCircle2, Clock, Lock, MapPin } from 'lucide-react';
-import {
-  ADMISSION_LOCKERS,
-  ADMISSION_SHIFTS,
-  ADMISSION_ZONES,
-} from '../../data/mockAdmission';
 import { DropdownSelect, SectionHeader } from './FormElements';
 
+export interface LiveAdmissionShift {
+  id: string;
+  name: string;
+  timing: string;
+  availabilityLabel: string;
+}
+
+export interface LiveAdmissionZone {
+  id: 'hall-a' | 'hall-b' | 'silent';
+  label: string;
+  floorText: string;
+  seats: {
+    id: string;
+    code: string;
+    status: string;
+    tag?: string;
+  }[];
+}
+
 interface DeskAllocationStepProps {
+  shifts: LiveAdmissionShift[];
+  zones: LiveAdmissionZone[];
+  lockerOptions: string[];
   selectedShiftId: string;
   onSelectShiftId: (id: string) => void;
   selectedZoneId: 'hall-a' | 'hall-b' | 'silent';
@@ -23,6 +40,9 @@ interface DeskAllocationStepProps {
  * Step 3 of Student Admission: Interactive shift selection, zone filtering, and seat allocation matrix.
  */
 export function DeskAllocationStep({
+  shifts,
+  zones,
+  lockerOptions,
   selectedShiftId,
   onSelectShiftId,
   selectedZoneId,
@@ -34,14 +54,12 @@ export function DeskAllocationStep({
   onSelectLocker,
   deskNotes,
 }: DeskAllocationStepProps) {
-  const activeShift =
-    ADMISSION_SHIFTS.find((s) => s.id === selectedShiftId) ?? ADMISSION_SHIFTS[0];
-  const activeZone =
-    ADMISSION_ZONES.find((z) => z.id === selectedZoneId) ?? ADMISSION_ZONES[0];
+  const activeShift = shifts.find((s) => s.id === selectedShiftId) ?? shifts[0];
+  const activeZone = zones.find((z) => z.id === selectedZoneId) ?? zones[0];
 
   const selectedSeatObj =
-    activeZone.seats.find((s) => s.code === selectedSeatCode) ??
-    activeZone.seats.find((s) => s.status === 'available');
+    activeZone?.seats.find((s) => s.code === selectedSeatCode) ??
+    activeZone?.seats.find((s) => s.status === 'available');
 
   return (
     <div className="grid grid-cols-1 gap-4 lg:grid-cols-12 lg:gap-6">
@@ -51,7 +69,7 @@ export function DeskAllocationStep({
           <SectionHeader title="Select Study Shift" rightText="Morning Recommended" rightBadge />
 
           <div className="mt-3.5 grid grid-cols-1 gap-2.5 sm:grid-cols-2">
-            {ADMISSION_SHIFTS.map((shift) => {
+            {shifts.map((shift) => {
               const isSelected = shift.id === selectedShiftId;
               return (
                 <button
@@ -91,11 +109,11 @@ export function DeskAllocationStep({
         </section>
 
         <section className="rounded-[16px] border border-[#EAECF0] bg-white p-4 shadow-[0_1px_3px_rgba(16,24,40,0.04)] md:p-5">
-          <SectionHeader title="Select Vacant Desk" rightText={activeZone.floorText} />
+          <SectionHeader title="Select Vacant Desk" rightText={activeZone?.floorText ?? ''} />
 
           {/* Study Hall Tabs */}
           <div className="mt-3.5 flex items-center gap-2 overflow-x-auto pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-            {ADMISSION_ZONES.map((zone) => {
+            {zones.map((zone) => {
               const isActive = zone.id === selectedZoneId;
               return (
                 <button
@@ -140,7 +158,7 @@ export function DeskAllocationStep({
 
           {/* Seat Matrix Grid */}
           <div className="mt-3.5 grid grid-cols-4 gap-2 sm:gap-2.5">
-            {activeZone.seats.map((seat) => {
+            {(activeZone?.seats ?? []).map((seat) => {
               const isSelected = seat.code === selectedSeatCode;
               const isDisabled = seat.status !== 'available';
 
@@ -194,7 +212,7 @@ export function DeskAllocationStep({
                 <p className="mt-0.5 inline-flex items-center gap-1 text-[11.5px] font-medium text-[#344054]">
                   <MapPin className="h-3.5 w-3.5 text-[#2684E8]" />
                   <span>
-                    {activeZone.label} • {activeZone.floorText}
+                    {activeZone?.label ?? ''} • {activeZone?.floorText ?? ''}
                   </span>
                 </p>
               </div>
@@ -203,7 +221,7 @@ export function DeskAllocationStep({
 
             <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-[#B2DDFF]/70 pt-2.5 text-[11px] font-semibold text-[#101828]">
               <span className="rounded-full bg-white px-2.5 py-0.5">
-                {activeShift.name} ({activeShift.timing})
+                {activeShift?.name ?? 'Shift'} ({activeShift?.timing ?? ''})
               </span>
               {selectedSeatObj?.tag && (
                 <span className="rounded-full bg-white px-2.5 py-0.5 text-[#175CD3]">
@@ -234,7 +252,7 @@ export function DeskAllocationStep({
               <DropdownSelect
                 label="Choose Vacant Locker"
                 value={selectedLocker}
-                options={ADMISSION_LOCKERS}
+                options={lockerOptions}
                 onChange={onSelectLocker}
                 helperText="Master locker key issued at front desk upon payment."
               />

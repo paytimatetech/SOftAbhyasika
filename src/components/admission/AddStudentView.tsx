@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
   ArrowLeft,
   ArrowRight,
@@ -9,16 +9,18 @@ import {
   User,
   X,
 } from 'lucide-react';
+import { BILLING_CYCLES, type BillingCycleId } from '../../data/mockAdmission';
 import {
-  ADMISSION_LOCKERS,
-  ADMISSION_PLANS,
-  ADMISSION_SHIFTS,
-  ADMISSION_ZONES,
-  BILLING_CYCLES,
-  type BillingCycleId,
-} from '../../data/mockAdmission';
+  checkDuplicateStudentPhone,
+  fetchAdmissionOptions,
+  submitStudentAdmission,
+} from '../../services/staffApi';
 import { AccordionSection } from './AccordionSection';
-import { DeskAllocationStep } from './DeskAllocationStep';
+import {
+  DeskAllocationStep,
+  type LiveAdmissionShift,
+  type LiveAdmissionZone,
+} from './DeskAllocationStep';
 import {
   DatePickerField,
   DropdownSelect,
@@ -32,7 +34,10 @@ import {
   TextInput,
   ValidationBadge,
 } from './FormElements';
-import { MembershipPlanStep } from './MembershipPlanStep';
+import {
+  type LiveAdmissionPlan,
+  MembershipPlanStep,
+} from './MembershipPlanStep';
 import { ProgressStepper, type StepDefinition } from './ProgressStepper';
 import { ReviewAndConfirmStep } from './ReviewAndConfirmStep';
 import { WarningCard } from './WarningCard';
@@ -83,45 +88,60 @@ export function AddStudentView({
   onAdmissionCompleted,
 }: AddStudentViewProps) {
   const [currentStep, setCurrentStep] = useState(1);
-  const [showDuplicateWarning, setShowDuplicateWarning] = useState(true);
+  const [duplicateMatch, setDuplicateMatch] = useState<{
+    name: string;
+    studentCode: string;
+    phone: string;
+    seatCode: string;
+    branchName: string;
+  } | null>(null);
+  const [duplicateIgnored, setDuplicateIgnored] = useState(false);
+
+  // Live backend admission options
+  const [plans, setPlans] = useState<LiveAdmissionPlan[]>([]);
+  const [shifts, setShifts] = useState<LiveAdmissionShift[]>([]);
+  const [zones, setZones] = useState<LiveAdmissionZone[]>([]);
+  const [lockerOptions, setLockerOptions] = useState<string[]>([]);
+  const [registrationFee, setRegistrationFee] = useState(250);
+  const [submitting, setSubmitting] = useState(false);
 
   // Step 1: Core Identity & Contact
-  const [fullName, setFullName] = useState('Aditya Vikram Shinde');
+  const [fullName, setFullName] = useState('');
   const [primaryCode, setPrimaryCode] = useState('+91');
-  const [primaryPhone, setPrimaryPhone] = useState('9820412910');
+  const [primaryPhone, setPrimaryPhone] = useState('');
   const [guardianCode, setGuardianCode] = useState('+91');
-  const [guardianPhone, setGuardianPhone] = useState('91422088761');
-  const [email, setEmail] = useState('aditya.shinde@gmail.com');
+  const [guardianPhone, setGuardianPhone] = useState('');
+  const [email, setEmail] = useState('');
 
   // Step 1: Personal & Study Profile
   const [dob, setDob] = useState('14/08/2002');
   const [gender, setGender] = useState('Male');
   const [examStream, setExamStream] = useState(EXAM_STREAM_OPTIONS[0]);
-  const [address, setAddress] = useState('Flat 402, Shree Heights, Karve Road, Pune - 411038');
+  const [address, setAddress] = useState('');
 
   // Step 1: Desk Context & Joining
-  const [joiningDate, setJoiningDate] = useState('25 Oct 2026');
-  const [biometricEnrolled, setBiometricEnrolled] = useState(false);
-  const [deskNotes, setDeskNotes] = useState(
-    'Silent zone corner preferred. Morning 6 AM availability.',
+  const [joiningDate, setJoiningDate] = useState(
+    new Date().toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' }),
   );
+  const [biometricEnrolled, setBiometricEnrolled] = useState(false);
+  const [deskNotes, setDeskNotes] = useState('');
 
   // Step 2: Membership Plan & Pricing
-  const [selectedPlanId, setSelectedPlanId] = useState(ADMISSION_PLANS[0].id);
+  const [selectedPlanId, setSelectedPlanId] = useState('');
   const [billingCycle, setBillingCycle] = useState<BillingCycleId>('monthly');
   const [includeLocker, setIncludeLocker] = useState(false);
   const [includeRegFee, setIncludeRegFee] = useState(true);
   const [concessionAmount, setConcessionAmount] = useState(0);
 
   // Step 3: Desk & Shift Allocation
-  const [selectedShiftId, setSelectedShiftId] = useState(ADMISSION_SHIFTS[0].id);
+  const [selectedShiftId, setSelectedShiftId] = useState('');
   const [selectedZoneId, setSelectedZoneId] = useState<'hall-a' | 'hall-b' | 'silent'>('hall-a');
-  const [selectedSeatCode, setSelectedSeatCode] = useState('A-04');
-  const [selectedLocker, setSelectedLocker] = useState(ADMISSION_LOCKERS[0]);
+  const [selectedSeatCode, setSelectedSeatCode] = useState('');
+  const [selectedLocker, setSelectedLocker] = useState('');
 
   // Step 4: Review & Initial Fee Payment
   const [paymentMode, setPaymentMode] = useState<'UPI' | 'Cash' | 'Pending'>('UPI');
-  const [paymentRef, setPaymentRef] = useState('UPI/2170991');
+  const [paymentRef, setPaymentRef] = useState('');
   const [rulesConfirmed, setRulesConfirmed] = useState(true);
 
   const [completedReceipt, setCompletedReceipt] = useState<{
@@ -133,6 +153,121 @@ export function AddStudentView({
     plan: string;
   } | null>(null);
 
+  useEffect(() => {
+    let cancelled = false;
+    void (async () => {
+      try {
+        const opts = await fetchAdmissionOptions();
+        if (cancelled) return;
+        const mappedPlans: LiveAdmissionPlan[] = opts.plans.map((p) => ({
+          id: p.id,
+          name: p.name,
+          monthlyRate: p.monthlyRate,
+          tag: p.categoryLabel,
+          features: p.amenities,
+        }));
+        const mappedShifts: LiveAdmissionShift[] = opts.shifts.map((s) => ({
+          id: s.id,
+          name: s.name,
+          timing: s.timing,
+          availabilityLabel: `Cap ${s.maxCapacity}`,
+        }));
+
+        const zoneGroups: LiveAdmissionZone[] = [
+          {
+            id: 'hall-a',
+            label: 'Study Hall A',
+            floorText: 'Ground Floor • AC Zone',
+            seats: opts.seats
+              .filter((s) => s.hallName.toLowerCase().includes('hall a'))
+              .map((s) => ({
+                id: s.id,
+                code: s.code,
+                status: s.status,
+                tag: s.hasPower ? 'Power Desk' : undefined,
+              })),
+          },
+          {
+            id: 'hall-b',
+            label: 'Study Hall B',
+            floorText: '1st Floor • General Wing',
+            seats: opts.seats
+              .filter((s) => s.hallName.toLowerCase().includes('hall b'))
+              .map((s) => ({
+                id: s.id,
+                code: s.code,
+                status: s.status,
+                tag: s.hasPower ? 'Power Desk' : undefined,
+              })),
+          },
+          {
+            id: 'silent',
+            label: 'Silent Cubicles',
+            floorText: '1st Floor • Quiet Corner',
+            seats: opts.seats
+              .filter((s) => s.hallName.toLowerCase().includes('silent'))
+              .map((s) => ({
+                id: s.id,
+                code: s.code,
+                status: s.status,
+                tag: 'Silent Desk',
+              })),
+          },
+        ];
+
+        const lkOpts = opts.lockers.map((l) => l.code);
+        const firstAvailSeat = opts.seats.find((s) => s.status === 'available');
+
+        setPlans(mappedPlans);
+        setShifts(mappedShifts);
+        setZones(zoneGroups);
+        setLockerOptions(lkOpts);
+        setRegistrationFee(opts.registrationFee);
+        if (mappedPlans[0]) setSelectedPlanId(mappedPlans[0].id);
+        if (mappedShifts[0]) setSelectedShiftId(mappedShifts[0].id);
+        if (firstAvailSeat) setSelectedSeatCode(firstAvailSeat.code);
+        if (lkOpts[0]) setSelectedLocker(lkOpts[0]);
+      } catch (err) {
+        if (!cancelled) {
+          onToast(err instanceof Error ? err.message : 'Unable to load admission options');
+        }
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [onToast]);
+
+  // Live duplicate phone lookup in PostgreSQL when 10 digits are entered
+  useEffect(() => {
+    const digits = primaryPhone.replace(/\D/g, '');
+    if (digits.length < 10) {
+      setDuplicateMatch(null);
+      setDuplicateIgnored(false);
+      return;
+    }
+    let cancelled = false;
+    void (async () => {
+      try {
+        const res = await checkDuplicateStudentPhone(digits);
+        if (cancelled) return;
+        setDuplicateMatch(res.found && res.match ? res.match : null);
+      } catch {
+        // Ignore silent background duplicate probe failure
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [primaryPhone]);
+
+  const showDuplicateWarning = Boolean(duplicateMatch && !duplicateIgnored);
+
+  const selectedPlan = useMemo(
+    () => plans.find((p) => p.id === selectedPlanId) ?? plans[0],
+    [plans, selectedPlanId],
+  );
+
   const activeBadgeText =
     currentStep === 1
       ? 'Student Details Active'
@@ -143,29 +278,32 @@ export function AddStudentView({
           : 'Final Review Active';
 
   const computeNetPayable = () => {
-    const plan = ADMISSION_PLANS.find((p) => p.id === selectedPlanId) ?? ADMISSION_PLANS[0];
     const cycle = BILLING_CYCLES.find((c) => c.id === billingCycle) ?? BILLING_CYCLES[0];
-    const baseTotal = plan.monthlyRate * cycle.months;
+    const baseTotal = (selectedPlan?.monthlyRate ?? 0) * cycle.months;
     const cycleDiscount = Math.round((baseTotal * cycle.discountPct) / 100);
-    const lockerTotal = includeLocker ? 250 * cycle.months : 0;
-    const regFee = includeRegFee ? 300 : 0;
+    const lockerTotal = includeLocker ? 200 * cycle.months : 0;
+    const regFee = includeRegFee ? registrationFee : 0;
     return Math.max(0, baseTotal - cycleDiscount + lockerTotal + regFee - concessionAmount);
   };
 
-  const handleContinue = () => {
-    if (!fullName.trim() || !primaryPhone.trim()) {
-      onToast('Please complete required Core Identity fields');
+  const handleContinue = async () => {
+    if (!fullName.trim() || primaryPhone.replace(/\D/g, '').length < 10) {
+      onToast('Enter student full name and valid 10-digit mobile number');
       return;
     }
 
     if (currentStep === 1) {
       setCurrentStep(2);
       window.scrollTo({ top: 0, behavior: 'smooth' });
-      onCompleteStep1({ fullName, phone: `${primaryCode} ${primaryPhone}` });
+      onCompleteStep1({ fullName: fullName.trim(), phone: `${primaryCode} ${primaryPhone}` });
       return;
     }
 
     if (currentStep < 4) {
+      if (currentStep === 3 && !selectedSeatCode) {
+        onToast('Select an available study desk to proceed');
+        return;
+      }
       const next = currentStep + 1;
       setCurrentStep(next);
       window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -181,30 +319,59 @@ export function AddStudentView({
       onToast('Confirm ID verification & library discipline rules before finishing');
       return;
     }
+    if (!selectedPlanId || !selectedShiftId || !selectedSeatCode) {
+      onToast('Missing plan, shift, or seat selection');
+      return;
+    }
 
-    const plan = ADMISSION_PLANS.find((p) => p.id === selectedPlanId) ?? ADMISSION_PLANS[0];
-    const shift = ADMISSION_SHIFTS.find((s) => s.id === selectedShiftId) ?? ADMISSION_SHIFTS[0];
-    const zone = ADMISSION_ZONES.find((z) => z.id === selectedZoneId) ?? ADMISSION_ZONES[0];
+    const cycle = BILLING_CYCLES.find((c) => c.id === billingCycle) ?? BILLING_CYCLES[0];
     const netAmount = computeNetPayable();
 
-    setCompletedReceipt({
-      studentId: 'STU-1109',
-      receiptId: paymentMode === 'Pending' ? 'INV-2026-1091' : '#AMS-REC-904',
-      amount: netAmount,
-      seat: `Seat ${selectedSeatCode} (${zone.label})`,
-      shift: `${shift.name} (${shift.timing})`,
-      plan: plan.name,
-    });
+    setSubmitting(true);
+    try {
+      const created = await submitStudentAdmission({
+        fullName: fullName.trim(),
+        phone: `${primaryCode}${primaryPhone.replace(/\D/g, '').slice(-10)}`,
+        guardianPhone: guardianPhone.trim()
+          ? `${guardianCode}${guardianPhone.replace(/\D/g, '')}`
+          : undefined,
+        email: email.trim() || undefined,
+        dateOfBirth: dob,
+        gender,
+        examGoal: examStream,
+        planId: selectedPlanId,
+        shiftId: selectedShiftId,
+        seatCode: selectedSeatCode,
+        lockerCode: includeLocker && selectedLocker ? selectedLocker : undefined,
+        billingCycleMonths: cycle.months,
+        netAmount,
+        paymentMode,
+        paymentRef: paymentRef.trim() || undefined,
+      });
 
-    onAdmissionCompleted?.({
-      fullName,
-      seatCode: selectedSeatCode,
-      planName: plan.name,
-      amountCollected: paymentMode === 'Pending' ? 0 : netAmount,
-      paymentMode,
-    });
+      setCompletedReceipt({
+        studentId: created.studentCode,
+        receiptId: created.receiptId,
+        amount: created.amount,
+        seat: created.seat,
+        shift: created.shift,
+        plan: created.plan,
+      });
 
-    onToast(`Admission completed for ${fullName} (Seat ${selectedSeatCode})`);
+      onAdmissionCompleted?.({
+        fullName: fullName.trim(),
+        seatCode: selectedSeatCode,
+        planName: created.plan,
+        amountCollected: paymentMode === 'Pending' ? 0 : created.amount,
+        paymentMode,
+      });
+
+      onToast(`Admission completed for ${fullName.trim()} (${created.studentCode})`);
+    } catch (err) {
+      onToast(err instanceof Error ? err.message : 'Unable to save student admission');
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   const handleHeaderOrFooterBack = () => {
@@ -281,9 +448,10 @@ export function AddStudentView({
             {/* 4. Duplicate Record Warning */}
             {showDuplicateWarning && (
               <WarningCard
+                match={duplicateMatch}
                 onReviewExisting={onReviewExistingProfile}
                 onIgnore={() => {
-                  setShowDuplicateWarning(false);
+                  setDuplicateIgnored(true);
                   onToast('Duplicate check acknowledged — continuing registration');
                 }}
               />
@@ -527,6 +695,8 @@ export function AddStudentView({
           </>
         ) : currentStep === 2 ? (
           <MembershipPlanStep
+            plans={plans}
+            registrationFee={registrationFee}
             selectedPlanId={selectedPlanId}
             onSelectPlanId={setSelectedPlanId}
             billingCycle={billingCycle}
@@ -541,6 +711,9 @@ export function AddStudentView({
           />
         ) : currentStep === 3 ? (
           <DeskAllocationStep
+            shifts={shifts}
+            zones={zones}
+            lockerOptions={lockerOptions}
             selectedShiftId={selectedShiftId}
             onSelectShiftId={setSelectedShiftId}
             selectedZoneId={selectedZoneId}
@@ -554,6 +727,10 @@ export function AddStudentView({
           />
         ) : (
           <ReviewAndConfirmStep
+            plans={plans}
+            shifts={shifts}
+            zones={zones}
+            registrationFee={registrationFee}
             fullName={fullName}
             primaryPhone={primaryPhone}
             email={email}
@@ -591,17 +768,21 @@ export function AddStudentView({
           </SecondaryButton>
 
           <PrimaryButton
-            onClick={handleContinue}
+            onClick={() => {
+              if (!submitting) void handleContinue();
+            }}
             className="flex-[2.2] md:flex-none md:min-w-[240px]"
           >
             <span>
-              {currentStep === 1
-                ? 'Continue to Membership'
-                : currentStep === 2
-                  ? 'Continue to Desk & Shift'
-                  : currentStep === 3
-                    ? 'Continue to Review'
-                    : 'Confirm & Complete Admission'}
+              {submitting
+                ? 'Saving Admission...'
+                : currentStep === 1
+                  ? 'Continue to Membership'
+                  : currentStep === 2
+                    ? 'Continue to Desk & Shift'
+                    : currentStep === 3
+                      ? 'Continue to Review'
+                      : 'Confirm & Complete Admission'}
             </span>
             <ArrowRight className="h-4 w-4 shrink-0" strokeWidth={2} />
           </PrimaryButton>

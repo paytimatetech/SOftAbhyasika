@@ -1,14 +1,14 @@
 import { CheckCircle2, Edit2, ShieldCheck, Smartphone, Wallet } from 'lucide-react';
-import {
-  ADMISSION_PLANS,
-  ADMISSION_SHIFTS,
-  ADMISSION_ZONES,
-  BILLING_CYCLES,
-  type BillingCycleId,
-} from '../../data/mockAdmission';
+import { BILLING_CYCLES, type BillingCycleId } from '../../data/mockAdmission';
+import type { LiveAdmissionShift, LiveAdmissionZone } from './DeskAllocationStep';
 import { SectionHeader } from './FormElements';
+import type { LiveAdmissionPlan } from './MembershipPlanStep';
 
 interface ReviewAndConfirmStepProps {
+  plans: LiveAdmissionPlan[];
+  shifts: LiveAdmissionShift[];
+  zones: LiveAdmissionZone[];
+  registrationFee?: number;
   fullName: string;
   primaryPhone: string;
   email: string;
@@ -37,6 +37,10 @@ interface ReviewAndConfirmStepProps {
  * Step 4 of Student Admission: Full registration audit review and initial fee collection.
  */
 export function ReviewAndConfirmStep({
+  plans,
+  shifts,
+  zones,
+  registrationFee = 250,
   fullName,
   primaryPhone,
   email,
@@ -60,15 +64,15 @@ export function ReviewAndConfirmStep({
   onToggleRulesConfirmed,
   onEditStep,
 }: ReviewAndConfirmStepProps) {
-  const plan = ADMISSION_PLANS.find((p) => p.id === selectedPlanId) ?? ADMISSION_PLANS[0];
+  const plan = plans.find((p) => p.id === selectedPlanId) ?? plans[0];
   const cycle = BILLING_CYCLES.find((c) => c.id === billingCycle) ?? BILLING_CYCLES[0];
-  const shift = ADMISSION_SHIFTS.find((s) => s.id === selectedShiftId) ?? ADMISSION_SHIFTS[0];
-  const zone = ADMISSION_ZONES.find((z) => z.id === selectedZoneId) ?? ADMISSION_ZONES[0];
+  const shift = shifts.find((s) => s.id === selectedShiftId) ?? shifts[0];
+  const zone = zones.find((z) => z.id === selectedZoneId) ?? zones[0];
 
-  const baseTotal = plan.monthlyRate * cycle.months;
+  const baseTotal = (plan?.monthlyRate ?? 0) * cycle.months;
   const cycleDiscount = Math.round((baseTotal * cycle.discountPct) / 100);
-  const lockerTotal = includeLocker ? 250 * cycle.months : 0;
-  const regFee = includeRegFee ? 300 : 0;
+  const lockerTotal = includeLocker ? 200 * cycle.months : 0;
+  const regFee = includeRegFee ? registrationFee : 0;
   const netPayable = Math.max(0, baseTotal - cycleDiscount + lockerTotal + regFee - concessionAmount);
 
   return (
@@ -143,19 +147,19 @@ export function ReviewAndConfirmStep({
             <div>
               <p className="text-[10px] font-medium uppercase text-[#667085]">Membership Plan</p>
               <p className="mt-0.5 font-semibold text-[#101828]">
-                {plan.name} ({cycle.label})
+                {plan?.name ?? 'Plan'} ({cycle.label})
               </p>
             </div>
             <div>
               <p className="text-[10px] font-medium uppercase text-[#667085]">Assigned Desk</p>
               <p className="mt-0.5 font-semibold text-[#175CD3]">
-                Seat {selectedSeatCode} • {zone.label}
+                Seat {selectedSeatCode} • {zone?.label ?? ''}
               </p>
             </div>
             <div>
               <p className="text-[10px] font-medium uppercase text-[#667085]">Shift Window</p>
               <p className="mt-0.5 font-medium text-[#344054]">
-                {shift.name} ({shift.timing})
+                {shift?.name ?? 'Shift'} ({shift?.timing ?? ''})
               </p>
             </div>
             <div>
@@ -179,7 +183,7 @@ export function ReviewAndConfirmStep({
                 TOTAL ADMISSION DUE
               </p>
               <p className="mt-0.5 text-[11px] text-[#98A2B3]">
-                {plan.name} • {cycle.label}
+                {plan?.name ?? 'Plan'} • {cycle.label}
               </p>
             </div>
             <span className="text-[22px] font-bold">

@@ -1,6 +1,13 @@
 import { AlertTriangle } from 'lucide-react';
 
 interface WarningCardProps {
+  match?: {
+    name: string;
+    studentCode: string;
+    phone: string;
+    seatCode: string;
+    branchName: string;
+  } | null;
   onReviewExisting: () => void;
   onIgnore: () => void;
 }
@@ -8,7 +15,7 @@ interface WarningCardProps {
 /**
  * Potential duplicate member warning card with subtle orange border and soft warning background.
  */
-export function WarningCard({ onReviewExisting, onIgnore }: WarningCardProps) {
+export function WarningCard({ match, onReviewExisting, onIgnore }: WarningCardProps) {
   return (
     <section
       role="alert"
@@ -32,8 +39,11 @@ export function WarningCard({ onReviewExisting, onIgnore }: WarningCardProps) {
 
           <p className="mt-1.5 text-[12px] leading-[17px] text-[#93370D]">
             1 registered member with mobile no.{' '}
-            <span className="font-semibold tabular-nums">+91 9820412910</span> (Rahul Verma, Seat
-            B-04) already exists in Main Branch records.
+            <span className="font-semibold tabular-nums">
+              {match?.phone ?? '+91 9820144521'}
+            </span>{' '}
+            ({match?.name ?? 'Member'}, Seat {match?.seatCode ?? 'A-12'}) already exists in{' '}
+            {match?.branchName ?? 'Main Branch'} records.
           </p>
 
           <div className="mt-3 flex flex-wrap items-center gap-2">
