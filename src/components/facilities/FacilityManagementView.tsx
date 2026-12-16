@@ -1,6 +1,11 @@
-import { useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { ClipboardList, Plus, Search, X } from 'lucide-react';
-import { FACILITY_FILTER_TABS, INITIAL_MAINTENANCE_TICKETS } from '../../data/mockFacilities';
+import { FACILITY_FILTER_TABS } from '../../data/mockFacilities';
+import {
+  createFacilityTicketApi,
+  fetchStaffFacilities,
+  updateFacilityTicketApi,
+} from '../../services/staffApi';
 import type { MaintenanceTicketItem, TicketFilterTabId } from '../../types/dashboard';
 import { AmsStaffHeader } from '../shared/AmsStaffHeader';
 import { MaintenanceTicketCard } from './MaintenanceTicketCard';
@@ -25,13 +30,26 @@ export function FacilityManagementView({
   onOpenRequests,
   onToast,
 }: FacilityManagementViewProps) {
-  const [tickets, setTickets] = useState<MaintenanceTicketItem[]>(INITIAL_MAINTENANCE_TICKETS);
+  const [tickets, setTickets] = useState<MaintenanceTicketItem[]>([]);
   const [filterTab, setFilterTab] = useState<TicketFilterTabId>('all');
   const [searchQuery, setSearchQuery] = useState('');
   const [reportModalOpen, setReportModalOpen] = useState(false);
   const [newIssueTitle, setNewIssueTitle] = useState('');
   const [newIssueLocation, setNewIssueLocation] = useState('');
   const [selectedTicket, setSelectedTicket] = useState<MaintenanceTicketItem | null>(null);
+
+  const loadFacilities = useCallback(async () => {
+    try {
+      const data = await fetchStaffFacilities();
+      setTickets(data.tickets);
+    } catch (err) {
+      onToast(err instanceof Error ? err.message : 'Unable to load facility tickets');
+    }
+  }, [onToast]);
+
+  useEffect(() => {
+    void loadFacilities();
+  }, [loadFacilities]);
 
   const stats = useMemo(() => {
     const open = tickets.filter((t) => t.status === 'Pending').length;
@@ -58,43 +76,54 @@ export function FacilityManagementView({
     });
   }, [tickets, filterTab, searchQuery]);
 
-  const handleAssignStaff = (ticket: MaintenanceTicketItem) => {
-    setTickets((prev) =>
-      prev.map((item) =>
-        item.id === ticket.id
-          ? {
-              ...item,
-              status: 'In Progress',
-              technicianNote: 'Assigned to Technician Suresh K. • ETA 30 mins.',
-            }
-          : item,
-      ),
-    );
-    onToast(`Assigned technician to ${ticket.ticketId}`);
+  const handleAssignStaff = async (ticket: MaintenanceTicketItem) => {
+    try {
+      await updateFacilityTicketApi(ticket.id, {
+        status: 'In Progress',
+        technicianNote: 'Assigned to Technician Suresh K. • ETA 30 mins.',
+      });
+      await loadFacilities();
+      onToast(`Assigned technician to ${ticket.ticketId}`);
+    } catch (err) {
+      onToast(err instanceof Error ? err.message : 'Unable to assign technician');
+    }
   };
 
-  const handleCreateTicket = () => {
+  const handleResolveTicket = async (ticket: MaintenanceTicketItem) => {
+    try {
+      await updateFacilityTicketApi(ticket.id, {
+        status: 'Resolved',
+        technicianNote: 'Verified fixed & closed from Staff Desk.',
+      });
+      setSelectedTicket(null);
+      await loadFacilities();
+      onToast(`Marked ${ticket.ticketId} as Resolved`);
+    } catch (err) {
+      onToast(err instanceof Error ? err.message : 'Unable to resolve ticket');
+    }
+  };
+
+  const handleCreateTicket = async () => {
     if (!newIssueTitle.trim() || !newIssueLocation.trim()) {
       onToast('Enter issue description and location');
       return;
     }
 
-    const created: MaintenanceTicketItem = {
-      id: `tck-${Date.now()}`,
-      ticketId: `#TCK-${206 + tickets.length}`,
-      category: 'General',
-      priority: 'High',
-      status: 'Pending',
-      issueTitle: newIssueTitle.trim(),
-      location: newIssueLocation.trim(),
-      reportedAt: 'Just now by Rahul S.',
-    };
-
-    setTickets((prev) => [created, ...prev]);
-    setNewIssueTitle('');
-    setNewIssueLocation('');
-    setReportModalOpen(false);
-    onToast(`Ticket ${created.ticketId} created`);
+    try {
+      const created = await createFacilityTicketApi({
+        issueTitle: newIssueTitle.trim(),
+        location: newIssueLocation.trim(),
+        category: 'OTHER',
+        priority: 'HIGH',
+      });
+      await loadFacilities();
+      setNewIssueTitle('');
+      setNewIssueLocation('');
+      setReportModalOpen(false);
+      onToast(`Ticket ${created.ticketId} created`);
+    } catch (err) {
+      onToast(err instanceof Error ? err.message : 'Unable to create ticket');
+    }
   };
 
   return (
@@ -384,13 +413,24 @@ export function FacilityManagementView({
               )}
             </div>
 
-            <button
-              type="button"
-              onClick={() => setSelectedTicket(null)}
-              className="mt-4 w-full rounded-[10px] bg-[#101828] py-2.5 text-[13px] font-semibold text-white"
-            >
-              Done
-            </button>
+            <div className="mt-4 flex gap-2">
+              {selectedTicket.status !== 'Resolved' && (
+                <button
+                  type="button"
+                  onClick={() => handleResolveTicket(selectedTicket)}
+                  className="flex-1 rounded-[10px] border border-[#A6F4C5] bg-[#EAF8F0] py-2.5 text-[13px] font-semibold text-[#027A48] hover:bg-[#D1FADF]"
+                >
+                  Mark Resolved
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={() => setSelectedTicket(null)}
+                className="flex-1 rounded-[10px] bg-[#101828] py-2.5 text-[13px] font-semibold text-white"
+              >
+                Done
+              </button>
+            </div>
           </div>
         </div>
       )}
