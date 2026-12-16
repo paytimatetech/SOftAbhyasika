@@ -1,9 +1,12 @@
-import { useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { BellOff, Search, X } from 'lucide-react';
+import { STAFF_NOTIFICATION_TABS } from '../../data/mockStaffNotifications';
 import {
-  INITIAL_STAFF_NOTIFICATIONS,
-  STAFF_NOTIFICATION_TABS,
-} from '../../data/mockStaffNotifications';
+  createStaffAlertApi,
+  fetchStaffAlerts,
+  markAllStaffAlertsReadApi,
+  updateStaffAlertApi,
+} from '../../services/staffApi';
 import type {
   NavTabId,
   StaffNotificationCategory,
@@ -29,12 +32,11 @@ export function StaffNotificationsView({
   onNavigate,
   onToast,
 }: StaffNotificationsViewProps) {
-  const [items, setItems] = useState<StaffNotificationItem[]>(
-    INITIAL_STAFF_NOTIFICATIONS,
-  );
+  const [items, setItems] = useState<StaffNotificationItem[]>([]);
+  const [completedCount, setCompletedCount] = useState(0);
+  const [loading, setLoading] = useState(true);
   const [activeTab, setActiveTab] = useState<StaffNotificationCategory>('all');
   const [searchQuery, setSearchQuery] = useState('');
-  const [completedExtra, setCompletedExtra] = useState(0);
 
   // Add Reminder Modal
   const [newModalOpen, setNewModalOpen] = useState(false);
@@ -44,15 +46,30 @@ export function StaffNotificationsView({
   const [draftPriority, setDraftPriority] =
     useState<StaffNotificationPriority>('reminder');
 
+  const loadAlerts = useCallback(async () => {
+    try {
+      const data = await fetchStaffAlerts();
+      setItems(data.items);
+      setCompletedCount(data.completedCount);
+    } catch (err) {
+      onToast(err instanceof Error ? err.message : 'Unable to load staff alerts');
+    } finally {
+      setLoading(false);
+    }
+  }, [onToast]);
+
+  useEffect(() => {
+    void loadAlerts();
+  }, [loadAlerts]);
+
   const counts = useMemo(() => {
     const unread = items.filter((i) => i.isUnread && !i.isCompleted).length;
     const urgent = items.filter((i) => i.priority === 'urgent' && !i.isCompleted).length;
     const followUps = items.filter(
       (i) => i.priority === 'reminder' && !i.isCompleted,
     ).length;
-    const completedToday = 11 + completedExtra;
-    return { unread, urgent, followUps, completedToday };
-  }, [items, completedExtra]);
+    return { unread, urgent, followUps, completedToday: completedCount };
+  }, [items, completedCount]);
 
   const filteredItems = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
@@ -76,66 +93,84 @@ export function StaffNotificationsView({
     });
   }, [items, activeTab, searchQuery]);
 
-  const handleMarkAllRead = () => {
-    setItems((prev) => prev.map((i) => ({ ...i, isUnread: false })));
-    onToast('All staff alerts marked as read');
-  };
-
-  const handlePrimaryAction = (item: StaffNotificationItem) => {
-    setItems((prev) =>
-      prev.map((i) => (i.id === item.id ? { ...i, isUnread: false } : i)),
-    );
-    if (item.targetNav) {
-      onNavigate(item.targetNav);
-      return;
+  const handleMarkAllRead = async () => {
+    try {
+      await markAllStaffAlertsReadApi();
+      setItems((prev) => prev.map((i) => ({ ...i, isUnread: false })));
+      onToast('All staff alerts marked as read');
+    } catch (err) {
+      onToast(err instanceof Error ? err.message : 'Failed to mark alerts read');
     }
-    onToast(`${item.primaryActionLabel}: ${item.contextChip}`);
   };
 
-  const handleSnooze = (item: StaffNotificationItem) => {
-    setItems((prev) =>
-      prev.map((i) =>
-        i.id === item.id ? { ...i, isUnread: false, isSnoozed: true } : i,
-      ),
-    );
-    onToast(`Snoozed "${item.title}" for 1 hour`);
+  const handlePrimaryAction = async (item: StaffNotificationItem) => {
+    try {
+      await updateStaffAlertApi(item.id, 'read');
+      setItems((prev) =>
+        prev.map((i) => (i.id === item.id ? { ...i, isUnread: false } : i)),
+      );
+      if (item.targetNav) {
+        onNavigate(item.targetNav);
+        return;
+      }
+      onToast(`${item.primaryActionLabel}: ${item.contextChip}`);
+    } catch (err) {
+      onToast(err instanceof Error ? err.message : 'Unable to open alert');
+    }
   };
 
-  const handleMarkDone = (item: StaffNotificationItem) => {
-    setItems((prev) =>
-      prev.map((i) =>
-        i.id === item.id ? { ...i, isUnread: false, isCompleted: true } : i,
-      ),
-    );
-    setCompletedExtra((n) => n + 1);
-    onToast(`Completed: ${item.title}`);
+  const handleSnooze = async (item: StaffNotificationItem) => {
+    try {
+      await updateStaffAlertApi(item.id, 'snooze');
+      setItems((prev) =>
+        prev.map((i) =>
+          i.id === item.id ? { ...i, isUnread: false, isSnoozed: true } : i,
+        ),
+      );
+      onToast(`Snoozed "${item.title}" for 1 hour`);
+    } catch (err) {
+      onToast(err instanceof Error ? err.message : 'Unable to snooze alert');
+    }
   };
 
-  const handleCreateReminder = () => {
+  const handleMarkDone = async (item: StaffNotificationItem) => {
+    try {
+      await updateStaffAlertApi(item.id, 'complete');
+      setItems((prev) =>
+        prev.map((i) =>
+          i.id === item.id ? { ...i, isUnread: false, isCompleted: true } : i,
+        ),
+      );
+      setCompletedCount((n) => n + 1);
+      onToast(`Completed: ${item.title}`);
+    } catch (err) {
+      onToast(err instanceof Error ? err.message : 'Unable to complete alert');
+    }
+  };
+
+  const handleCreateReminder = async () => {
     if (!draftTitle.trim() || !draftContext.trim()) {
       onToast('Enter reminder title and student/desk context');
       return;
     }
 
-    const newItem: StaffNotificationItem = {
-      id: `sn-${Date.now()}`,
-      category: 'fee-followup',
-      priority: draftPriority,
-      title: draftTitle.trim(),
-      contextChip: draftContext.trim(),
-      message:
-        draftMessage.trim() || 'Front-desk shift follow-up reminder logged.',
-      timeAgo: 'Just now',
-      isUnread: true,
-      primaryActionLabel: 'Follow Up',
-    };
-
-    setItems((prev) => [newItem, ...prev]);
-    onToast(`Added reminder for ${newItem.contextChip}`);
-    setDraftTitle('');
-    setDraftContext('');
-    setDraftMessage('');
-    setNewModalOpen(false);
+    try {
+      const created = await createStaffAlertApi({
+        title: draftTitle.trim(),
+        contextChip: draftContext.trim(),
+        message: draftMessage.trim() || undefined,
+        priority: draftPriority,
+        category: 'fee-followup',
+      });
+      setItems((prev) => [created, ...prev]);
+      onToast(`Added reminder for ${created.contextChip}`);
+      setDraftTitle('');
+      setDraftContext('');
+      setDraftMessage('');
+      setNewModalOpen(false);
+    } catch (err) {
+      onToast(err instanceof Error ? err.message : 'Unable to save reminder');
+    }
   };
 
   return (
@@ -254,7 +289,11 @@ export function StaffNotificationsView({
         </section>
 
         {/* Notifications Feed */}
-        {filteredItems.length === 0 ? (
+        {loading ? (
+          <section className="rounded-[16px] border border-[#EAECF0] bg-white p-8 text-center text-[13px] text-[#667085]">
+            Loading live shift alerts...
+          </section>
+        ) : filteredItems.length === 0 ? (
           <section className="rounded-[16px] border border-[#EAECF0] bg-white p-8 text-center">
             <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-[#F2F4F7] text-[#667085]">
               <BellOff className="h-6 w-6" />
