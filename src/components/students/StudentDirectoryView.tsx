@@ -1,6 +1,6 @@
-import { useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Plus, SearchX, Settings, User, Users } from 'lucide-react';
-import { INITIAL_STUDENT_RECORDS, STUDENT_STATUS_TABS } from '../../data/mockStudents';
+import { fetchStaffStudents } from '../../services/staffApi';
 import type {
   StudentRecord,
   StudentSecondaryStateId,
@@ -42,12 +42,39 @@ export function StudentDirectoryView({
   onStudentPrimaryAction,
   onStudentSecondaryAction,
 }: StudentDirectoryViewProps) {
-  const [students, setStudents] = useState<StudentRecord[]>(INITIAL_STUDENT_RECORDS);
+  const [students, setStudents] = useState<StudentRecord[]>([]);
+  const [seatedNow, setSeatedNow] = useState(0);
+  const [branchName, setBranchName] = useState('Main Branch');
   const [searchQuery, setSearchQuery] = useState('');
   const [activeTab, setActiveTab] = useState<StudentStatusTabId>('all');
   const [secondaryState, setSecondaryState] = useState<StudentSecondaryStateId>('all-records');
   const [showBranchFilter, setShowBranchFilter] = useState(true);
   const [showShiftFilter, setShowShiftFilter] = useState(true);
+
+  const loadDirectory = useCallback(async () => {
+    try {
+      const data = await fetchStaffStudents();
+      setStudents(data.records);
+      setSeatedNow(data.seatedNow);
+      setBranchName(data.branch);
+    } catch (err) {
+      onToast(err instanceof Error ? err.message : 'Unable to load student directory');
+    }
+  }, [onToast]);
+
+  useEffect(() => {
+    void loadDirectory();
+  }, [loadDirectory]);
+
+  const statusTabs = useMemo(
+    () => [
+      { id: 'all' as const, label: 'All', count: students.length },
+      { id: 'active' as const, label: 'Active', count: students.filter((s) => s.status === 'Active').length },
+      { id: 'enquiry' as const, label: 'Enquiry', count: students.filter((s) => s.status === 'Enquiry').length },
+      { id: 'paused' as const, label: 'Paused', count: students.filter((s) => s.status === 'Paused').length },
+    ],
+    [students],
+  );
 
   const activeFilterCount = 1 + (showBranchFilter ? 1 : 0) + (showShiftFilter ? 1 : 0);
 
@@ -191,7 +218,7 @@ export function StudentDirectoryView({
             <div className="flex items-center gap-5">
               <div>
                 <p className="tabular-nums text-[22px] font-bold leading-[26px] tracking-[-0.02em] text-[#101828]">
-                  128
+                  {students.length}
                 </p>
                 <p className="mt-0.5 text-[11.5px] font-medium text-[#667085]">Students Total</p>
               </div>
@@ -200,7 +227,7 @@ export function StudentDirectoryView({
 
               <div>
                 <p className="tabular-nums text-[22px] font-bold leading-[26px] tracking-[-0.02em] text-[#12B76A]">
-                  94
+                  {seatedNow}
                 </p>
                 <p className="mt-0.5 text-[11.5px] font-medium text-[#667085]">Seated Now</p>
               </div>
@@ -228,7 +255,7 @@ export function StudentDirectoryView({
           </div>
 
           <div className="no-scrollbar -mx-4 flex items-center gap-2 overflow-x-auto px-4 pb-0.5 md:mx-0 md:flex-wrap md:px-0 md:pb-0">
-            {STUDENT_STATUS_TABS.map((tab) => (
+            {statusTabs.map((tab) => (
               <FilterChip
                 key={tab.id}
                 label={`${tab.label} (${tab.count})`}
@@ -256,7 +283,7 @@ export function StudentDirectoryView({
 
             {showBranchFilter && (
               <FilterChip
-                label="Main Branch"
+                label={branchName}
                 variant="active-filter"
                 removable
                 onRemove={() => setShowBranchFilter(false)}
@@ -283,7 +310,7 @@ export function StudentDirectoryView({
 
           <div className="no-scrollbar -mx-4 flex items-center gap-2 overflow-x-auto px-4 md:mx-0 md:flex-wrap md:px-0">
             <FilterChip
-              label="All Records (5)"
+              label={`All Records (${students.length})`}
               variant="secondary"
               selected={secondaryState === 'all-records'}
               onClick={() => setSecondaryState('all-records')}
