@@ -35,6 +35,9 @@ const envSchema = z.object({
   ACCESS_TOKEN_TTL: z.string().default('15m'),
   REFRESH_TOKEN_TTL_DAYS: z.coerce.number().int().min(1).max(30).default(7),
   SUPABASE_URL: z.string().trim().optional().default(''),
+  SUPABASE_PUBLISHABLE_KEY: z.string().trim().optional().default(''),
+  SUPABASE_SECRET_KEY: z.string().trim().optional().default(''),
+  SUPABASE_JWKS_URL: z.string().trim().optional().default(''),
   SUPABASE_ANON_KEY: z.string().trim().optional().default(''),
   SUPABASE_SERVICE_ROLE_KEY: z.string().trim().optional().default(''),
 });
