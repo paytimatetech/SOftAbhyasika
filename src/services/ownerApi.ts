@@ -422,7 +422,7 @@ export async function fetchOwnerReportsSummary(): Promise<{
 export async function downloadOwnerCsvReport(
   type: 'students' | 'seats' | 'attendance' | 'collections' | 'dues',
 ): Promise<string> {
-  const token = getAccessToken();
+  const token = await getAccessToken();
   const res = await fetch(`/api/owner/reports/export?type=${type}`, {
     headers: token ? { Authorization: `Bearer ${token}` } : {},
     credentials: 'include',

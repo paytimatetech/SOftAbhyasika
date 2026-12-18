@@ -1,3 +1,4 @@
+import { isSupabaseFrontendConfigured, supabase } from '../lib/supabase';
 import type { AuthRoleId } from '../types/dashboard';
 
 export interface BackendUserDto {
@@ -20,23 +21,14 @@ export interface BackendUserDto {
   } | null;
 }
 
-export interface AuthResponsePayload {
-  success: true;
-  accessToken: string;
-  user: BackendUserDto;
-}
+const PENDING_SIGNUP_META_KEY = 'ams_pending_supabase_profile';
 
-/**
- * In-memory Access JWT storage (never persisted to localStorage to mitigate XSS theft).
- */
-let accessTokenMemory: string | null = null;
+export { isSupabaseFrontendConfigured };
 
-export function getAccessToken(): string | null {
-  return accessTokenMemory;
-}
-
-export function setAccessToken(token: string | null): void {
-  accessTokenMemory = token;
+export async function getAccessToken(): Promise<string | null> {
+  if (!supabase) return null;
+  const { data } = await supabase.auth.getSession();
+  return data.session?.access_token ?? null;
 }
 
 export function mapBackendRoleToFrontend(
@@ -93,13 +85,16 @@ async function requestJson<T>(
   path: string,
   options: RequestInit = {},
   retryOnAuth = true,
+  explicitToken?: string,
 ): Promise<T> {
   const headers = new Headers(options.headers);
   if (!headers.has('Content-Type') && options.body) {
     headers.set('Content-Type', 'application/json');
   }
-  if (accessTokenMemory) {
-    headers.set('Authorization', `Bearer ${accessTokenMemory}`);
+
+  const token = explicitToken ?? (await getAccessToken());
+  if (token) {
+    headers.set('Authorization', `Bearer ${token}`);
   }
 
   let res: Response;
@@ -117,10 +112,10 @@ async function requestJson<T>(
     );
   }
 
-  if (res.status === 401 && retryOnAuth && !path.startsWith('/auth/')) {
-    const refreshed = await refreshAccessToken();
-    if (refreshed) {
-      return requestJson<T>(path, options, false);
+  if (res.status === 401 && retryOnAuth && supabase) {
+    const { data, error } = await supabase.auth.refreshSession();
+    if (!error && data.session?.access_token) {
+      return requestJson<T>(path, options, false, data.session.access_token);
     }
   }
 
@@ -138,123 +133,220 @@ export async function apiRequest<T>(
   return requestJson<T>(path, options, true);
 }
 
-export async function loginWithPassword(
-  identifier: string,
-  password: string,
-): Promise<AuthResponsePayload> {
-  const data = await requestJson<AuthResponsePayload>(
-    '/auth/login',
-    {
-      method: 'POST',
-      body: JSON.stringify({ identifier, password }),
-    },
-    false,
-  );
-  setAccessToken(data.accessToken);
-  return data;
+function assertSupabaseReady() {
+  if (!supabase || !isSupabaseFrontendConfigured) {
+    throw new Error(
+      'Supabase Auth is not configured. Add VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY in `.env`.',
+    );
+  }
+  return supabase;
 }
 
-export async function registerAccount(payload: {
+function readPendingSignupMeta(): Record<string, unknown> {
+  try {
+    const raw = window.sessionStorage.getItem(PENDING_SIGNUP_META_KEY);
+    if (!raw) return {};
+    return JSON.parse(raw) as Record<string, unknown>;
+  } catch {
+    return {};
+  }
+}
+
+function clearPendingSignupMeta() {
+  try {
+    window.sessionStorage.removeItem(PENDING_SIGNUP_META_KEY);
+  } catch {
+    // Ignore storage failure
+  }
+}
+
+async function resolveOrSyncBackendProfile(
+  accessToken: string,
+  syncPayload?: Record<string, unknown>,
+): Promise<BackendUserDto> {
+  try {
+    const me = await requestJson<{ success: true; user: BackendUserDto }>(
+      '/auth/me',
+      { method: 'GET' },
+      false,
+      accessToken,
+    );
+    clearPendingSignupMeta();
+    return me.user;
+  } catch (err) {
+    if (err instanceof ApiError && err.code === 'PROFILE_NOT_SYNCED') {
+      const pendingMeta = readPendingSignupMeta();
+      const synced = await requestJson<{ success: true; user: BackendUserDto }>(
+        '/auth/supabase/sync',
+        {
+          method: 'POST',
+          body: JSON.stringify({ ...pendingMeta, ...(syncPayload ?? {}) }),
+        },
+        false,
+        accessToken,
+      );
+      clearPendingSignupMeta();
+      return synced.user;
+    }
+    throw err;
+  }
+}
+
+export async function loginWithSupabaseEmail(
+  email: string,
+  password: string,
+): Promise<BackendUserDto> {
+  const client = assertSupabaseReady();
+  const { data, error } = await client.auth.signInWithPassword({
+    email: email.trim(),
+    password,
+  });
+
+  if (error || !data.session?.access_token) {
+    throw new Error(error?.message || 'Invalid Supabase login credentials');
+  }
+
+  return resolveOrSyncBackendProfile(data.session.access_token);
+}
+
+export async function sendSupabasePhoneOtp(phone10Digits: string): Promise<void> {
+  const client = assertSupabaseReady();
+  const e164 = `+91${phone10Digits.replace(/\D/g, '').slice(-10)}`;
+  const { error } = await client.auth.signInWithOtp({
+    phone: e164,
+  });
+  if (error) {
+    throw new Error(error.message || 'Failed to send Supabase SMS OTP');
+  }
+}
+
+export async function verifySupabasePhoneOtp(
+  phone10Digits: string,
+  otpCode: string,
+): Promise<BackendUserDto> {
+  const client = assertSupabaseReady();
+  const e164 = `+91${phone10Digits.replace(/\D/g, '').slice(-10)}`;
+  const { data, error } = await client.auth.verifyOtp({
+    phone: e164,
+    token: otpCode.trim(),
+    type: 'sms',
+  });
+
+  if (error || !data.session?.access_token) {
+    throw new Error(error?.message || 'Invalid or expired OTP code');
+  }
+
+  return resolveOrSyncBackendProfile(data.session.access_token, {
+    phone: e164,
+    role: 'STUDENT',
+  });
+}
+
+export async function registerWithSupabase(payload: {
   fullName: string;
   phone: string;
-  email?: string;
+  email: string;
   password: string;
   role: 'STUDENT' | 'OWNER';
   branchCode?: string;
   libraryName?: string;
   libraryAddress?: string;
   ownerPin?: string;
-}): Promise<AuthResponsePayload> {
-  const data = await requestJson<AuthResponsePayload>(
-    '/auth/register',
-    {
-      method: 'POST',
-      body: JSON.stringify(payload),
-    },
-    false,
-  );
-  setAccessToken(data.accessToken);
-  return data;
-}
+}): Promise<{ needsEmailVerification: boolean; user?: BackendUserDto; message?: string }> {
+  const client = assertSupabaseReady();
 
-export async function sendOtpCode(
-  phone: string,
-  purpose: 'LOGIN' | 'RESET_PASSWORD',
-): Promise<{ success: boolean; message: string; devOtpPreview?: string }> {
-  return requestJson('/auth/send-otp', {
-    method: 'POST',
-    body: JSON.stringify({ phone, purpose }),
-  }, false);
-}
+  const syncMeta: Record<string, unknown> = {
+    fullName: payload.fullName,
+    phone: payload.phone,
+    role: payload.role,
+    branchCode: payload.branchCode,
+    libraryName: payload.libraryName,
+    libraryAddress: payload.libraryAddress,
+    ownerPin: payload.ownerPin,
+  };
 
-export async function verifyOtpLogin(payload: {
-  phone: string;
-  otp: string;
-  purpose: 'LOGIN' | 'RESET_PASSWORD';
-  newPassword?: string;
-}): Promise<AuthResponsePayload> {
-  const data = await requestJson<AuthResponsePayload>(
-    '/auth/verify-otp',
-    {
-      method: 'POST',
-      body: JSON.stringify(payload),
-    },
-    false,
-  );
-  setAccessToken(data.accessToken);
-  return data;
-}
-
-export async function refreshAccessToken(): Promise<boolean> {
   try {
-    const res = await fetch('/api/auth/refresh', {
-      method: 'POST',
-      credentials: 'include',
-    });
-    if (!res.ok) {
-      setAccessToken(null);
-      return false;
-    }
-    const data = (await res.json()) as { accessToken?: string };
-    if (!data.accessToken) {
-      setAccessToken(null);
-      return false;
-    }
-    setAccessToken(data.accessToken);
-    return true;
+    window.sessionStorage.setItem(PENDING_SIGNUP_META_KEY, JSON.stringify(syncMeta));
   } catch {
-    setAccessToken(null);
-    return false;
+    // Ignore storage failure
+  }
+
+  const { data, error } = await client.auth.signUp({
+    email: payload.email.trim(),
+    password: payload.password,
+    options: {
+      data: {
+        full_name: payload.fullName,
+        phone: payload.phone,
+        requested_role: payload.role,
+      },
+    },
+  });
+
+  if (error) {
+    throw new Error(error.message || 'Supabase registration failed');
+  }
+
+  if (!data.session?.access_token) {
+    return {
+      needsEmailVerification: true,
+      message: `Verification link sent to ${payload.email.trim()}. Confirm your email and sign in.`,
+    };
+  }
+
+  const synced = await requestJson<{ success: true; user: BackendUserDto }>(
+    '/auth/supabase/sync',
+    {
+      method: 'POST',
+      body: JSON.stringify(syncMeta),
+    },
+    false,
+    data.session.access_token,
+  );
+  clearPendingSignupMeta();
+  return {
+    needsEmailVerification: false,
+    user: synced.user,
+  };
+}
+
+export async function sendSupabasePasswordReset(email: string): Promise<void> {
+  const client = assertSupabaseReady();
+  const { error } = await client.auth.resetPasswordForEmail(email.trim(), {
+    redirectTo: window.location.origin,
+  });
+  if (error) {
+    throw new Error(error.message || 'Unable to send password reset email');
   }
 }
 
 export async function restoreAuthenticatedUser(): Promise<BackendUserDto | null> {
-  if (!accessTokenMemory) {
-    const ok = await refreshAccessToken();
-    if (!ok) return null;
-  }
+  if (!supabase) return null;
+  const { data } = await supabase.auth.getSession();
+  const token = data.session?.access_token;
+  if (!token) return null;
+
   try {
-    const data = await requestJson<{ success: true; user: BackendUserDto }>(
-      '/auth/me',
-      { method: 'GET' },
-      false,
-    );
-    return data.user;
+    return await resolveOrSyncBackendProfile(token);
   } catch {
-    setAccessToken(null);
     return null;
   }
 }
 
 export async function logoutSession(): Promise<void> {
   try {
-    await fetch('/api/auth/logout', {
-      method: 'POST',
-      credentials: 'include',
-    });
+    const token = await getAccessToken();
+    if (token) {
+      await fetch('/api/auth/logout', {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${token}` },
+      });
+    }
   } catch {
-    // Ignore network failures on client cleanup
+    // Ignore backend audit failure on client cleanup
   } finally {
-    setAccessToken(null);
+    if (supabase) {
+      await supabase.auth.signOut();
+    }
   }
 }
