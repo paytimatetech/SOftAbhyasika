@@ -34,6 +34,9 @@ const envSchema = z.object({
     .min(16, 'OWNER_PIN_PEPPER must be at least 16 characters long'),
   ACCESS_TOKEN_TTL: z.string().default('15m'),
   REFRESH_TOKEN_TTL_DAYS: z.coerce.number().int().min(1).max(30).default(7),
+  SUPABASE_URL: z.string().trim().optional().default(''),
+  SUPABASE_ANON_KEY: z.string().trim().optional().default(''),
+  SUPABASE_SERVICE_ROLE_KEY: z.string().trim().optional().default(''),
 });
 
 const parsed = envSchema.safeParse(process.env);
