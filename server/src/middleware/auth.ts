@@ -2,13 +2,14 @@ import type { UserRole } from '@prisma/client';
 import type { NextFunction, Request, Response } from 'express';
 import { env } from '../config/env.js';
 import { prisma } from '../lib/prisma.js';
+import { verifySupabaseAccessToken } from '../lib/supabase.js';
 import { writeAuditLog } from '../services/audit.service.js';
 import { verifySecret } from '../utils/crypto.js';
-import { verifyAccessToken } from '../utils/jwt.js';
 import { AppError } from './errorHandler.js';
 
 export interface AuthenticatedUser {
   id: string;
+  supabaseUid: string | null;
   role: UserRole;
   branchId: string;
   fullName: string;
@@ -20,12 +21,95 @@ declare global {
   namespace Express {
     interface Request {
       user?: AuthenticatedUser;
+      supabaseUser?: {
+        id: string;
+        email: string | null;
+        phone: string | null;
+        userMetadata: Record<string, unknown>;
+      };
     }
   }
 }
 
 /**
- * Verifies Bearer Access JWT and confirms user account is still active in DB.
+ * Extracts and validates the Supabase Bearer access token cleanly.
+ */
+export function extractBearerToken(req: Request): string {
+  const authHeader = req.get('authorization');
+  if (!authHeader || !authHeader.startsWith('Bearer ')) {
+    throw new AppError(401, 'UNAUTHORIZED', 'Missing or malformed Bearer token');
+  }
+
+  const token = authHeader.slice(7).trim();
+  if (!token) {
+    throw new AppError(401, 'UNAUTHORIZED', 'Authentication token is empty');
+  }
+  return token;
+}
+
+/**
+ * Resolves a local Prisma User from a verified Supabase Auth identity, safely linking
+ * existing seeded/internal accounts on first Supabase sign-in when email or phone matches.
+ */
+export async function resolvePrismaUserForSupabase(sbUser: {
+  id: string;
+  email?: string;
+  phone?: string;
+}) {
+  const selectFields = {
+    id: true,
+    supabaseUid: true,
+    role: true,
+    branchId: true,
+    fullName: true,
+    phone: true,
+    email: true,
+    isActive: true,
+    lockedUntil: true,
+  } as const;
+
+  const byUid = await prisma.user.findUnique({
+    where: { supabaseUid: sbUser.id },
+    select: selectFields,
+  });
+  if (byUid) return byUid;
+
+  const normalizedEmail = sbUser.email?.trim().toLowerCase();
+  const normalizedPhone = sbUser.phone
+    ? sbUser.phone.startsWith('+')
+      ? sbUser.phone
+      : `+${sbUser.phone}`
+    : undefined;
+
+  if (!normalizedEmail && !normalizedPhone) {
+    return null;
+  }
+
+  const candidate = await prisma.user.findFirst({
+    where: {
+      supabaseUid: null,
+      OR: [
+        ...(normalizedEmail ? [{ email: normalizedEmail }] : []),
+        ...(normalizedPhone ? [{ phone: normalizedPhone }] : []),
+      ],
+    },
+    select: selectFields,
+  });
+
+  if (!candidate) return null;
+
+  return prisma.user.update({
+    where: { id: candidate.id },
+    data: {
+      supabaseUid: sbUser.id,
+      lastLoginAt: new Date(),
+    },
+    select: selectFields,
+  });
+}
+
+/**
+ * Verifies Supabase Access JWT and confirms corresponding user account is active in PostgreSQL.
  */
 export async function requireAuth(
   req: Request,
@@ -33,41 +117,30 @@ export async function requireAuth(
   next: NextFunction,
 ): Promise<void> {
   try {
-    const authHeader = req.get('authorization');
-    if (!authHeader || !authHeader.startsWith('Bearer ')) {
-      next(new AppError(401, 'UNAUTHORIZED', 'Missing or malformed Bearer token'));
+    const token = extractBearerToken(req);
+    const sbUser = await verifySupabaseAccessToken(token);
+
+    req.supabaseUser = {
+      id: sbUser.id,
+      email: sbUser.email ?? null,
+      phone: sbUser.phone ?? null,
+      userMetadata: (sbUser.user_metadata ?? {}) as Record<string, unknown>,
+    };
+
+    const user = await resolvePrismaUserForSupabase(sbUser);
+
+    if (!user) {
+      next(
+        new AppError(
+          401,
+          'PROFILE_NOT_SYNCED',
+          'Account verified with Supabase but library profile is not provisioned yet',
+        ),
+      );
       return;
     }
 
-    const token = authHeader.slice(7).trim();
-    if (!token) {
-      next(new AppError(401, 'UNAUTHORIZED', 'Authentication token is empty'));
-      return;
-    }
-
-    let claims;
-    try {
-      claims = verifyAccessToken(token);
-    } catch {
-      next(new AppError(401, 'INVALID_TOKEN', 'Access token is invalid or expired'));
-      return;
-    }
-
-    const user = await prisma.user.findUnique({
-      where: { id: claims.sub },
-      select: {
-        id: true,
-        role: true,
-        branchId: true,
-        fullName: true,
-        phone: true,
-        email: true,
-        isActive: true,
-        lockedUntil: true,
-      },
-    });
-
-    if (!user || !user.isActive) {
+    if (!user.isActive) {
       next(new AppError(401, 'ACCOUNT_INACTIVE', 'Account is deactivated or does not exist'));
       return;
     }
@@ -79,6 +152,7 @@ export async function requireAuth(
 
     req.user = {
       id: user.id,
+      supabaseUid: user.supabaseUid,
       role: user.role,
       branchId: user.branchId,
       fullName: user.fullName,
