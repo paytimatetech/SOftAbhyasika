@@ -195,13 +195,14 @@ model RolePermissionTemplate {
 
 model User {
   id                String    @id @default(uuid()) @db.Uuid
+  supabaseUid       String?   @unique
   email             String?   @unique
   phone             String    @unique
   fullName          String
   role              UserRole
   branchId          String    @db.Uuid
   roleTemplateId    String?   @db.Uuid
-  passwordHash      String    // Argon2/scrypt hash — never plaintext
+  passwordHash      String    @default("SUPABASE_MANAGED")
   pinHash           String?   // Hashed 4-digit Owner/Staff security PIN
   isActive          Boolean   @default(true)
   twoFactorEnabled  Boolean   @default(false)
