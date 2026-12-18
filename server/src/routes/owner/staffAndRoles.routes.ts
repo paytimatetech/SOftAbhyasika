@@ -2,6 +2,7 @@ import { type Prisma } from '@prisma/client';
 import { Router } from 'express';
 import { z } from 'zod';
 import { prisma } from '../../lib/prisma.js';
+import { provisionSupabaseAuthUser } from '../../lib/supabase.js';
 import {
   requireAuth,
   requireOwnerPin,
@@ -212,6 +213,14 @@ ownerStaffRouter.post(
         null;
 
       const passwordHash = await hashSecret(payload.tempPassword);
+      const normalizedEmail = payload.email ? payload.email.toLowerCase() : null;
+      const supabaseUid = await provisionSupabaseAuthUser({
+        email: normalizedEmail,
+        phone: payload.phone,
+        password: payload.tempPassword,
+        fullName: payload.fullName,
+        role: 'STAFF',
+      });
 
       const created = await prisma.$transaction(
         async (tx: Prisma.TransactionClient) => {
@@ -220,9 +229,10 @@ ownerStaffRouter.post(
 
           const user = await tx.user.create({
             data: {
+              supabaseUid: supabaseUid ?? undefined,
               fullName: payload.fullName,
               phone: payload.phone,
-              email: payload.email ? payload.email.toLowerCase() : null,
+              email: normalizedEmail,
               role: 'STAFF',
               branchId: targetBranch.id,
               passwordHash,

@@ -2,6 +2,7 @@ import { type PaymentMethod, type StudentStatus } from '@prisma/client';
 import { Router } from 'express';
 import { z } from 'zod';
 import { prisma } from '../../lib/prisma.js';
+import { provisionSupabaseAuthUser } from '../../lib/supabase.js';
 import { requireAuth, requireRole } from '../../middleware/auth.js';
 import { AppError } from '../../middleware/errorHandler.js';
 import { validateBody, validateParams } from '../../middleware/validate.js';
@@ -359,7 +360,15 @@ staffStudentsRouter.post(
         throw new AppError(409, 'SEAT_UNAVAILABLE', `Seat ${payload.seatCode} is not available for allocation`);
       }
 
-      const tempPasswordHash = await hashSecret(`Abhyasika@${normalizedDigits.slice(-4)}`);
+      const defaultStudentPassword = `Abhyasika@${normalizedDigits.slice(-4)}`;
+      const tempPasswordHash = await hashSecret(defaultStudentPassword);
+      const supabaseUid = await provisionSupabaseAuthUser({
+        email: payload.email || null,
+        phone: normalizedPhone,
+        password: defaultStudentPassword,
+        fullName: payload.fullName,
+        role: 'STUDENT',
+      });
       const count = await prisma.studentProfile.count();
       const studentCode = `STU-${1101 + count}`;
       const startDate = new Date();
@@ -370,6 +379,7 @@ staffStudentsRouter.post(
       const created = await prisma.$transaction(async (tx) => {
         const user = await tx.user.create({
           data: {
+            supabaseUid: supabaseUid ?? undefined,
             fullName: payload.fullName,
             phone: normalizedPhone,
             email: payload.email ? payload.email : undefined,
