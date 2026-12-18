@@ -1,6 +1,11 @@
 import 'dotenv/config';
 import { env } from '../src/config/env.js';
 import { prisma } from '../src/lib/prisma.js';
+import {
+  isSupabaseAdminConfigured,
+  provisionSupabaseAuthUser,
+  supabaseServerClient,
+} from '../src/lib/supabase.js';
 import { hashSecret } from '../src/utils/crypto.js';
 
 async function main() {
@@ -853,6 +858,41 @@ async function main() {
         },
       ],
     });
+  }
+
+  if (isSupabaseAdminConfigured && supabaseServerClient) {
+    const demoAccounts = [
+      { email: 'tejas.sharma@abhyasika.com', phone: '+919820100001', fullName: 'Tejas Sharma', role: 'OWNER' as const },
+      { email: 'rahul.desk@abhyasika.com', phone: '+919820100002', fullName: 'Rahul Sharma', role: 'STAFF' as const },
+      { email: 'aarav.patel@abhyasika.com', phone: '+919820144521', fullName: 'Aarav Patel', role: 'STUDENT' as const },
+    ];
+
+    const existingList = await supabaseServerClient.auth.admin.listUsers({ page: 1, perPage: 200 });
+    const existingByEmail = new Map(
+      (existingList.data?.users ?? [])
+        .filter((u) => u.email)
+        .map((u) => [u.email!.toLowerCase(), u.id]),
+    );
+
+    for (const acc of demoAccounts) {
+      let sbId = existingByEmail.get(acc.email.toLowerCase()) ?? null;
+      if (!sbId) {
+        sbId = await provisionSupabaseAuthUser({
+          email: acc.email,
+          phone: acc.phone,
+          password: 'Abhyasika@2026',
+          fullName: acc.fullName,
+          role: acc.role,
+        });
+      }
+      if (sbId) {
+        await prisma.user.updateMany({
+          where: { email: acc.email, supabaseUid: null },
+          data: { supabaseUid: sbId },
+        });
+      }
+    }
+    console.log('Synced demo Owner/Staff/Student accounts with Supabase Auth!');
   }
 
   console.log('Seeded full PostgreSQL Owner & Staff dataset cleanly!');
