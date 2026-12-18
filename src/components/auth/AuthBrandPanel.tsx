@@ -79,9 +79,9 @@ export function AuthBrandPanel({
 
       <div className="mt-8 border-t border-white/10 pt-5">
         <div className="flex items-center justify-between text-[11px] font-semibold uppercase tracking-[0.06em] text-white/60">
-          <span>1-Tap Workspace Preview</span>
+          <span>Quick Supabase Sign-In</span>
           <span className="inline-flex items-center gap-1 text-[#12B76A]">
-            <CheckCircle2 className="h-3.5 w-3.5" /> Enterprise v2.4
+            <CheckCircle2 className="h-3.5 w-3.5" /> Supabase Auth
           </span>
         </div>
 

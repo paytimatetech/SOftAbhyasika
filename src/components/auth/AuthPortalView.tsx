@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import {
+  AlertTriangle,
   ArrowLeft,
   Building2,
   Loader2,
@@ -10,10 +11,10 @@ import {
 } from 'lucide-react';
 import {
   type BackendUserDto,
-  loginWithPassword,
+  isSupabaseFrontendConfigured,
+  loginWithSupabaseEmail,
   mapBackendRoleToFrontend,
-  sendOtpCode,
-  verifyOtpLogin,
+  sendSupabasePasswordReset,
 } from '../../services/authApi';
 import type { AuthModeId, AuthRoleId, NavTabId } from '../../types/dashboard';
 import { AuthBrandPanel } from './AuthBrandPanel';
@@ -35,7 +36,7 @@ interface AuthPortalViewProps {
 }
 
 /**
- * Full-screen responsive Login & Register Portal connected to PostgreSQL Auth APIs.
+ * Full-screen responsive Login & Register Portal authenticated via Supabase Auth.
  */
 export function AuthPortalView({
   selectedBranch,
@@ -49,12 +50,9 @@ export function AuthPortalView({
   const [selectedRole, setSelectedRole] = useState<AuthRoleId>('student');
   const [demoLoadingRole, setDemoLoadingRole] = useState<AuthRoleId | null>(null);
 
-  // Forgot Password / OTP Reset Modal state
+  // Supabase Password Recovery Modal state
   const [forgotOpen, setForgotOpen] = useState(false);
-  const [recoveryPhone, setRecoveryPhone] = useState('');
-  const [recoveryOtpSent, setRecoveryOtpSent] = useState(false);
-  const [recoveryOtp, setRecoveryOtp] = useState('');
-  const [recoveryNewPassword, setRecoveryNewPassword] = useState('');
+  const [recoveryEmail, setRecoveryEmail] = useState('');
   const [isRecovering, setIsRecovering] = useState(false);
 
   const roleToHomeNav: Record<AuthRoleId, NavTabId> = {
@@ -78,80 +76,51 @@ export function AuthPortalView({
 
   const handleQuickDemoLogin = async (role: AuthRoleId) => {
     setSelectedRole(role);
+    if (!isSupabaseFrontendConfigured) {
+      onToast(
+        'Set VITE_SUPABASE_URL & VITE_SUPABASE_ANON_KEY in .env to enable Supabase Auth',
+      );
+      return;
+    }
+
     setDemoLoadingRole(role);
-    const identifier =
+    const email =
       role === 'student'
-        ? '+919820144521'
+        ? 'aarav.patel@abhyasika.com'
         : role === 'staff'
           ? 'rahul.desk@abhyasika.com'
           : 'tejas.sharma@abhyasika.com';
 
     try {
-      const res = await loginWithPassword(identifier, 'Abhyasika@2026');
-      handleBackendSuccess(res.user, 'Signed in');
+      const user = await loginWithSupabaseEmail(email, 'Abhyasika@2026');
+      handleBackendSuccess(user, 'Signed in via Supabase');
     } catch (err) {
       const msg =
-        err instanceof Error ? err.message : 'Unable to reach backend server';
+        err instanceof Error
+          ? err.message
+          : 'Demo user not created in Supabase Auth yet — sign up or add credentials';
       onToast(msg);
     } finally {
       setDemoLoadingRole(null);
     }
   };
 
-  const handleSendRecoveryOtp = async () => {
-    const digits = recoveryPhone.replace(/\D/g, '');
-    if (digits.length < 10) {
-      onToast('Enter your registered 10-digit mobile number');
+  const handleSendPasswordReset = async () => {
+    const cleanEmail = recoveryEmail.trim();
+    if (!cleanEmail || !cleanEmail.includes('@')) {
+      onToast('Enter your registered Supabase email address');
       return;
     }
     setIsRecovering(true);
     try {
-      const res = await sendOtpCode(digits.slice(-10), 'RESET_PASSWORD');
-      setRecoveryOtpSent(true);
-      if (res.devOtpPreview) {
-        setRecoveryOtp(res.devOtpPreview);
-        onToast(`Reset OTP sent (Dev Preview: ${res.devOtpPreview})`);
-      } else {
-        onToast(res.message);
-      }
-    } catch (err) {
-      onToast(err instanceof Error ? err.message : 'Failed to dispatch reset OTP');
-    } finally {
-      setIsRecovering(false);
-    }
-  };
-
-  const handleConfirmPasswordReset = async () => {
-    const digits = recoveryPhone.replace(/\D/g, '');
-    if (digits.length < 10 || !/^\d{6}$/.test(recoveryOtp.trim())) {
-      onToast('Enter mobile number and 6-digit reset OTP');
-      return;
-    }
-    if (
-      recoveryNewPassword.length < 8 ||
-      !/[A-Z]/.test(recoveryNewPassword) ||
-      !/[a-z]/.test(recoveryNewPassword) ||
-      !/[0-9]/.test(recoveryNewPassword)
-    ) {
-      onToast('New password needs 8+ chars with uppercase, lowercase & number');
-      return;
-    }
-
-    setIsRecovering(true);
-    try {
-      const res = await verifyOtpLogin({
-        phone: digits.slice(-10),
-        otp: recoveryOtp.trim(),
-        purpose: 'RESET_PASSWORD',
-        newPassword: recoveryNewPassword,
-      });
+      await sendSupabasePasswordReset(cleanEmail);
       setForgotOpen(false);
-      setRecoveryOtp('');
-      setRecoveryNewPassword('');
-      setRecoveryOtpSent(false);
-      handleBackendSuccess(res.user, 'Password reset & signed in');
+      setRecoveryEmail('');
+      onToast(`Supabase password reset link sent to ${cleanEmail}`);
     } catch (err) {
-      onToast(err instanceof Error ? err.message : 'Password reset failed');
+      onToast(
+        err instanceof Error ? err.message : 'Failed to send Supabase reset email',
+      );
     } finally {
       setIsRecovering(false);
     }
@@ -171,7 +140,7 @@ export function AuthPortalView({
                 ABHYASIKA PORTAL
               </p>
               <h1 className="text-[14px] font-semibold leading-tight text-[#101828]">
-                {authMode === 'login' ? 'Sign In' : 'New Registration'}
+                {authMode === 'login' ? 'Supabase Sign In' : 'New Registration'}
               </h1>
             </div>
           </div>
@@ -208,6 +177,20 @@ export function AuthPortalView({
           className="mx-auto w-full max-w-[520px] lg:col-span-7 lg:max-w-none"
         >
           <div className="rounded-[20px] border border-[#EAECF0] bg-white p-5 shadow-[0_4px_20px_rgba(16,24,40,0.05)] sm:p-7">
+            {!isSupabaseFrontendConfigured && (
+              <div className="mb-4 flex items-start gap-2.5 rounded-[12px] border border-[#FEC84B] bg-[#FFFAEB] p-3 text-[11.5px] text-[#7A2E0E]">
+                <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-[#D97706]" />
+                <div>
+                  <p className="font-semibold">Supabase Keys Required</p>
+                  <p className="mt-0.5 text-[#93370D]">
+                    Add <code>VITE_SUPABASE_URL</code> &amp;{' '}
+                    <code>VITE_SUPABASE_ANON_KEY</code> in root <code>.env</code> and{' '}
+                    <code>SUPABASE_URL</code> in <code>server/.env</code>.
+                  </p>
+                </div>
+              </div>
+            )}
+
             {/* Mode Switcher: Login vs Register */}
             <div className="grid grid-cols-2 gap-1.5 rounded-[13px] border border-[#EAECF0] bg-[#F7F8FA] p-1">
               <button
@@ -242,8 +225,8 @@ export function AuthPortalView({
               </h2>
               <p className="mt-1 text-[12.5px] text-[#667085]">
                 {authMode === 'login'
-                  ? 'Authenticated via PostgreSQL JWT + HttpOnly Refresh Sessions.'
-                  : 'Register a verified Student membership or new Owner branch.'}
+                  ? 'Authenticated via Supabase Auth + PostgreSQL RBAC.'
+                  : 'Sign up via Supabase Auth and link your Student or Owner branch.'}
               </p>
             </div>
 
@@ -306,10 +289,10 @@ export function AuthPortalView({
               />
             )}
 
-            {/* Mobile/Tablet Quick DB Sign-In Strip */}
+            {/* Mobile/Tablet Quick Supabase Account Strip */}
             <div className="mt-5 border-t border-[#EAECF0] pt-4 lg:hidden">
               <p className="text-center text-[10.5px] font-semibold uppercase tracking-[0.06em] text-[#667085]">
-                1-Tap Seeded Account Login
+                Quick Supabase Login
               </p>
               <div className="mt-2.5 grid grid-cols-3 gap-2">
                 {(['student', 'staff', 'owner'] as const).map((r) => (
@@ -337,13 +320,13 @@ export function AuthPortalView({
 
             <div className="mt-4 flex items-center justify-center gap-1.5 text-[11px] text-[#667085]">
               <ShieldCheck className="h-3.5 w-3.5 text-[#12B76A]" strokeWidth={2} />
-              <span>Scrypt Password Hash • HttpOnly Refresh Rotation</span>
+              <span>Powered by Supabase Auth • PostgreSQL RBAC Verified</span>
             </div>
           </div>
         </section>
       </main>
 
-      {/* Forgot Password / OTP Reset Modal */}
+      {/* Supabase Password Recovery Modal */}
       {forgotOpen && (
         <div
           className="fixed inset-0 z-50 flex items-end justify-center bg-[#101828]/45 p-0 backdrop-blur-[2px] sm:items-center sm:p-4"
@@ -356,10 +339,10 @@ export function AuthPortalView({
             <div className="flex items-start justify-between border-b border-[#EAECF0] pb-3">
               <div>
                 <p className="text-[10.5px] font-semibold uppercase tracking-[0.06em] text-[#2684E8]">
-                  OTP ACCOUNT RECOVERY
+                  SUPABASE PASSWORD RECOVERY
                 </p>
                 <h3 className="mt-0.5 text-[15px] font-semibold text-[#101828]">
-                  Reset Password via OTP
+                  Send Password Reset Email
                 </h3>
               </div>
               <button
@@ -374,56 +357,19 @@ export function AuthPortalView({
             <div className="mt-3 space-y-3">
               <div>
                 <label className="text-[11px] font-semibold text-[#344054]">
-                  Registered Mobile Number *
+                  Registered Email Address *
                 </label>
-                <div className="mt-1 flex gap-2">
-                  <input
-                    type="tel"
-                    value={recoveryPhone}
-                    onChange={(e) => setRecoveryPhone(e.target.value)}
-                    placeholder="9820144521"
-                    className="h-[40px] flex-1 rounded-[10px] border border-[#EAECF0] bg-[#F7F8FA] px-3 text-[12.5px] text-[#101828]"
-                  />
-                  <button
-                    type="button"
-                    disabled={isRecovering}
-                    onClick={() => void handleSendRecoveryOtp()}
-                    className="rounded-[10px] border border-[#EAECF0] bg-[#F2F4F7] px-3 text-[11.5px] font-semibold text-[#101828] hover:bg-[#EAECF0]"
-                  >
-                    {recoveryOtpSent ? 'Resend' : 'Send OTP'}
-                  </button>
-                </div>
+                <input
+                  type="email"
+                  value={recoveryEmail}
+                  onChange={(e) => setRecoveryEmail(e.target.value)}
+                  placeholder="name@example.com"
+                  className="mt-1 h-[40px] w-full rounded-[10px] border border-[#EAECF0] bg-[#F7F8FA] px-3 text-[12.5px] text-[#101828]"
+                />
+                <p className="mt-1.5 text-[11px] text-[#667085]">
+                  Supabase Auth will send a secure password recovery link to your inbox.
+                </p>
               </div>
-
-              {recoveryOtpSent && (
-                <>
-                  <div>
-                    <label className="text-[11px] font-semibold text-[#344054]">
-                      6-Digit Reset OTP *
-                    </label>
-                    <input
-                      type="text"
-                      maxLength={6}
-                      value={recoveryOtp}
-                      onChange={(e) => setRecoveryOtp(e.target.value)}
-                      placeholder="6-digit OTP"
-                      className="mt-1 h-[40px] w-full rounded-[10px] border border-[#EAECF0] bg-[#F7F8FA] px-3 text-center text-[14px] font-bold tracking-[0.3em] text-[#101828]"
-                    />
-                  </div>
-                  <div>
-                    <label className="text-[11px] font-semibold text-[#344054]">
-                      New Strong Password *
-                    </label>
-                    <input
-                      type="password"
-                      value={recoveryNewPassword}
-                      onChange={(e) => setRecoveryNewPassword(e.target.value)}
-                      placeholder="8+ chars (Uppercase, Lowercase, Number)"
-                      className="mt-1 h-[40px] w-full rounded-[10px] border border-[#EAECF0] bg-[#F7F8FA] px-3 text-[12.5px] text-[#101828]"
-                    />
-                  </div>
-                </>
-              )}
             </div>
 
             <div className="mt-4 flex gap-2.5">
@@ -436,11 +382,11 @@ export function AuthPortalView({
               </button>
               <button
                 type="button"
-                disabled={!recoveryOtpSent || isRecovering}
-                onClick={() => void handleConfirmPasswordReset()}
+                disabled={isRecovering}
+                onClick={() => void handleSendPasswordReset()}
                 className="flex-1 rounded-[10px] bg-[#101828] py-2.5 text-[12.5px] font-semibold text-white hover:bg-[#1D2939] disabled:opacity-50"
               >
-                {isRecovering ? 'Updating...' : 'Reset & Sign In'}
+                {isRecovering ? 'Sending Link...' : 'Send Reset Link'}
               </button>
             </div>
           </div>

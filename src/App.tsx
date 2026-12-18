@@ -71,6 +71,7 @@ import {
   QUICK_ACTIONS,
 } from './data/mockDashboard';
 import { ROLE_ALLOWED_TABS, ROLE_HOME_NAV } from './data/roleAccess';
+import { supabase } from './lib/supabase';
 import {
   type BackendUserDto,
   logoutSession,
@@ -197,8 +198,16 @@ export function App() {
       }
       setActiveNav((prev) => (prev === 'auth' ? ROLE_HOME_NAV[role] : prev));
     })();
+    const subscription = supabase?.auth.onAuthStateChange((event) => {
+      if (event === 'SIGNED_OUT') {
+        setAuthUser(null);
+        setActiveNav('auth');
+      }
+    });
+
     return () => {
       cancelled = true;
+      subscription?.data.subscription.unsubscribe();
     };
   }, []);
 

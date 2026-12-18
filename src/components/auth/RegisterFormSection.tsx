@@ -14,7 +14,7 @@ import {
 import {
   type BackendUserDto,
   branchLabelToCode,
-  registerAccount,
+  registerWithSupabase,
 } from '../../services/authApi';
 import type { AuthRoleId } from '../../types/dashboard';
 
@@ -109,6 +109,10 @@ export function RegisterFormSection({
       setFormError('Enter a valid 10-digit Indian mobile number');
       return;
     }
+    if (!email.trim() || !email.includes('@')) {
+      setFormError('Enter a valid email address for Supabase verification');
+      return;
+    }
     if (selectedRole === 'owner' && libraryName.trim().length < 3) {
       setFormError('Enter your Library / Study Center name');
       return;
@@ -139,10 +143,10 @@ export function RegisterFormSection({
 
     setIsSubmitting(true);
     try {
-      const res = await registerAccount({
+      const res = await registerWithSupabase({
         fullName: cleanName,
         phone: digits.slice(-10),
-        email: email.trim() || undefined,
+        email: email.trim(),
         password,
         role: selectedRole === 'owner' ? 'OWNER' : 'STUDENT',
         ...(selectedRole === 'owner'
@@ -155,9 +159,17 @@ export function RegisterFormSection({
               branchCode: branchLabelToCode(selectedBranch),
             }),
       });
+      if (res.needsEmailVerification || !res.user) {
+        onToast(
+          res.message ||
+            'Check your email inbox to confirm your Supabase account, then Sign In.',
+        );
+        onSwitchToLogin();
+        return;
+      }
       onRegisterSuccess(res.user);
     } catch (err) {
-      const msg = err instanceof Error ? err.message : 'Registration failed';
+      const msg = err instanceof Error ? err.message : 'Supabase registration failed';
       setFormError(msg);
       onToast(msg);
     } finally {
@@ -218,12 +230,13 @@ export function RegisterFormSection({
 
         <div>
           <label className="text-[11px] font-semibold text-[#344054]">
-            Email Address
+            Email Address *
           </label>
           <div className="relative mt-1">
             <Mail className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#667085]" />
             <input
               type="email"
+              required
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               placeholder="name@example.com"
@@ -388,7 +401,7 @@ export function RegisterFormSection({
         {isSubmitting ? (
           <>
             <Loader2 className="h-4 w-4 animate-spin" />
-            <span>Creating PostgreSQL Account...</span>
+            <span>Creating Supabase Account...</span>
           </>
         ) : (
           <>

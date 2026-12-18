@@ -8,14 +8,15 @@ import {
   KeyRound,
   Loader2,
   Lock,
+  Mail,
   Phone,
   Smartphone,
 } from 'lucide-react';
 import {
   type BackendUserDto,
-  loginWithPassword,
-  sendOtpCode,
-  verifyOtpLogin,
+  loginWithSupabaseEmail,
+  sendSupabasePhoneOtp,
+  verifySupabasePhoneOtp,
 } from '../../services/authApi';
 import type { AuthRoleId } from '../../types/dashboard';
 
@@ -30,7 +31,7 @@ interface LoginFormSectionProps {
 }
 
 /**
- * Backend-connected Login Form supporting Student OTP / Password and Staff/Owner credentials.
+ * Supabase-powered Login Form supporting Email/Password across all roles and Supabase SMS OTP for Students.
  */
 export function LoginFormSection({
   selectedRole,
@@ -41,20 +42,19 @@ export function LoginFormSection({
   onOpenForgot,
   onToast,
 }: LoginFormSectionProps) {
-  const [loginMethod, setLoginMethod] = useState<'otp' | 'password'>(
-    selectedRole === 'student' ? 'otp' : 'password',
-  );
+  const [loginMethod, setLoginMethod] = useState<'password' | 'otp'>('password');
   const [phone, setPhone] = useState('9820144521');
-  const [staffEmail, setStaffEmail] = useState(
+  const [email, setEmail] = useState(
     selectedRole === 'owner'
       ? 'tejas.sharma@abhyasika.com'
-      : 'rahul.desk@abhyasika.com',
+      : selectedRole === 'staff'
+        ? 'rahul.desk@abhyasika.com'
+        : 'aarav.patel@abhyasika.com',
   );
-  const [password, setPassword] = useState('Abhyasika@2026');
+  const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [otpSent, setOtpSent] = useState(false);
   const [otpCode, setOtpCode] = useState('');
-  const [rememberDevice, setRememberDevice] = useState(true);
   const [isSendingOtp, setIsSendingOtp] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
@@ -70,16 +70,11 @@ export function LoginFormSection({
     }
     setIsSendingOtp(true);
     try {
-      const res = await sendOtpCode(digits.slice(-10), 'LOGIN');
+      await sendSupabasePhoneOtp(digits.slice(-10));
       setOtpSent(true);
-      if (res.devOtpPreview) {
-        setOtpCode(res.devOtpPreview);
-        onToast(`OTP sent (Dev Preview: ${res.devOtpPreview})`);
-      } else {
-        onToast(res.message);
-      }
+      onToast(`Supabase SMS OTP sent to +91 ${digits.slice(-10)}`);
     } catch (err) {
-      const msg = err instanceof Error ? err.message : 'Failed to dispatch OTP';
+      const msg = err instanceof Error ? err.message : 'Failed to dispatch Supabase OTP';
       setFormError(msg);
       onToast(msg);
     } finally {
@@ -98,19 +93,15 @@ export function LoginFormSection({
         return;
       }
       if (!/^\d{6}$/.test(otpCode.trim())) {
-        setFormError('Click Send OTP and enter the 6-digit verification code');
+        setFormError('Click Send OTP and enter the 6-digit SMS code');
         return;
       }
       setIsSubmitting(true);
       try {
-        const res = await verifyOtpLogin({
-          phone: digits.slice(-10),
-          otp: otpCode.trim(),
-          purpose: 'LOGIN',
-        });
-        onLoginSuccess(res.user);
+        const user = await verifySupabasePhoneOtp(digits.slice(-10), otpCode.trim());
+        onLoginSuccess(user);
       } catch (err) {
-        const msg = err instanceof Error ? err.message : 'OTP verification failed';
+        const msg = err instanceof Error ? err.message : 'Supabase OTP verification failed';
         setFormError(msg);
         onToast(msg);
       } finally {
@@ -119,30 +110,22 @@ export function LoginFormSection({
       return;
     }
 
-    const identifier =
-      selectedRole === 'student'
-        ? `+91${phone.replace(/\D/g, '').slice(-10)}`
-        : staffEmail.trim();
-
-    if (selectedRole === 'student' && phone.replace(/\D/g, '').length < 10) {
-      setFormError('Enter a valid 10-digit student mobile number');
+    const cleanEmail = email.trim();
+    if (!cleanEmail || !cleanEmail.includes('@')) {
+      setFormError('Enter a valid registered email address');
       return;
     }
-    if (selectedRole !== 'student' && !identifier) {
-      setFormError('Enter registered staff/owner email or mobile number');
-      return;
-    }
-    if (password.trim().length < 4) {
-      setFormError('Enter your password');
+    if (password.trim().length < 6) {
+      setFormError('Enter your Supabase account password (min 6 chars)');
       return;
     }
 
     setIsSubmitting(true);
     try {
-      const res = await loginWithPassword(identifier, password);
-      onLoginSuccess(res.user);
+      const user = await loginWithSupabaseEmail(cleanEmail, password);
+      onLoginSuccess(user);
     } catch (err) {
-      const msg = err instanceof Error ? err.message : 'Login failed';
+      const msg = err instanceof Error ? err.message : 'Supabase login failed';
       setFormError(msg);
       onToast(msg);
     } finally {
@@ -190,21 +173,6 @@ export function LoginFormSection({
             type="button"
             onClick={() => {
               setFormError(null);
-              setLoginMethod('otp');
-            }}
-            className={`inline-flex items-center justify-center gap-1.5 rounded-[8px] py-1.5 text-[11.5px] font-semibold transition-colors ${
-              loginMethod === 'otp'
-                ? 'bg-white text-[#101828] shadow-xs'
-                : 'text-[#667085]'
-            }`}
-          >
-            <Smartphone className="h-3.5 w-3.5" />
-            <span>Mobile OTP</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => {
-              setFormError(null);
               setLoginMethod('password');
             }}
             className={`inline-flex items-center justify-center gap-1.5 rounded-[8px] py-1.5 text-[11.5px] font-semibold transition-colors ${
@@ -214,13 +182,28 @@ export function LoginFormSection({
             }`}
           >
             <KeyRound className="h-3.5 w-3.5" />
-            <span>Password</span>
+            <span>Email &amp; Password</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setFormError(null);
+              setLoginMethod('otp');
+            }}
+            className={`inline-flex items-center justify-center gap-1.5 rounded-[8px] py-1.5 text-[11.5px] font-semibold transition-colors ${
+              loginMethod === 'otp'
+                ? 'bg-white text-[#101828] shadow-xs'
+                : 'text-[#667085]'
+            }`}
+          >
+            <Smartphone className="h-3.5 w-3.5" />
+            <span>Phone OTP</span>
           </button>
         </div>
       )}
 
       {/* Identifier Field */}
-      {selectedRole === 'student' ? (
+      {selectedRole === 'student' && loginMethod === 'otp' ? (
         <div>
           <label className="text-[11px] font-semibold text-[#344054]">
             Registered Mobile Number *
@@ -245,20 +228,27 @@ export function LoginFormSection({
         <div>
           <label className="text-[11px] font-semibold text-[#344054]">
             {selectedRole === 'owner'
-              ? 'Owner Email or Phone *'
-              : 'Staff Desk Email or Phone *'}
+              ? 'Owner Email Address *'
+              : selectedRole === 'staff'
+                ? 'Staff Desk Email Address *'
+                : 'Student Email Address *'}
           </label>
-          <input
-            type="text"
-            value={staffEmail}
-            onChange={(e) => setStaffEmail(e.target.value)}
-            placeholder={
-              selectedRole === 'owner'
-                ? 'tejas.sharma@abhyasika.com'
-                : 'rahul.desk@abhyasika.com'
-            }
-            className="mt-1 h-[42px] w-full rounded-[12px] border border-[#EAECF0] bg-[#F7F8FA] px-3.5 text-[13px] font-medium text-[#101828] focus:border-[#2684E8] focus:bg-white focus:outline-none"
-          />
+          <div className="relative mt-1">
+            <Mail className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#667085]" />
+            <input
+              type="email"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              placeholder={
+                selectedRole === 'owner'
+                  ? 'tejas.sharma@abhyasika.com'
+                  : selectedRole === 'staff'
+                    ? 'rahul.desk@abhyasika.com'
+                    : 'student@abhyasika.com'
+              }
+              className="h-[42px] w-full rounded-[12px] border border-[#EAECF0] bg-[#F7F8FA] pl-9 pr-3.5 text-[13px] font-medium text-[#101828] focus:border-[#2684E8] focus:bg-white focus:outline-none"
+            />
+          </div>
         </div>
       )}
 
@@ -267,7 +257,7 @@ export function LoginFormSection({
         <div className="rounded-[12px] border border-[#EAECF0] bg-[#F7F8FA] p-3">
           <div className="flex items-center justify-between gap-2">
             <span className="text-[11px] font-semibold text-[#344054]">
-              6-Digit Verification OTP
+              6-Digit Supabase SMS OTP
             </span>
             <button
               type="button"
@@ -275,11 +265,7 @@ export function LoginFormSection({
               onClick={() => void handleSendOtp()}
               className="text-[11px] font-semibold text-[#2684E8] hover:text-[#175CD3] disabled:opacity-50"
             >
-              {isSendingOtp
-                ? 'Sending...'
-                : otpSent
-                  ? 'Resend OTP'
-                  : 'Send OTP'}
+              {isSendingOtp ? 'Sending...' : otpSent ? 'Resend OTP' : 'Send OTP'}
             </button>
           </div>
           <input
@@ -287,11 +273,11 @@ export function LoginFormSection({
             maxLength={6}
             value={otpCode}
             onChange={(e) => setOtpCode(e.target.value)}
-            placeholder="Tap Send OTP"
+            placeholder="Enter 6-digit SMS code"
             className="mt-2 h-[40px] w-full rounded-[10px] border border-[#EAECF0] bg-white px-3 text-center text-[15px] font-bold tracking-[0.35em] text-[#101828] focus:border-[#2684E8] focus:outline-none"
           />
           <p className="mt-1.5 text-[10.5px] text-[#667085]">
-            Server-verified CSPRNG OTP with 5-min expiry &amp; 3-attempt lock.
+            Dispatched &amp; verified directly via Supabase Phone Auth.
           </p>
         </div>
       ) : (
@@ -314,7 +300,7 @@ export function LoginFormSection({
               type={showPassword ? 'text' : 'password'}
               value={password}
               onChange={(e) => setPassword(e.target.value)}
-              placeholder="Enter your password"
+              placeholder="Enter your Supabase password"
               className="h-[42px] w-full rounded-[12px] border border-[#EAECF0] bg-[#F7F8FA] pl-9 pr-10 text-[13px] font-medium text-[#101828] focus:border-[#2684E8] focus:bg-white focus:outline-none"
             />
             <button
@@ -323,27 +309,11 @@ export function LoginFormSection({
               aria-label={showPassword ? 'Hide password' : 'Show password'}
               className="absolute right-3 top-1/2 -translate-y-1/2 text-[#667085] hover:text-[#101828]"
             >
-              {showPassword ? (
-                <EyeOff className="h-4 w-4" />
-              ) : (
-                <Eye className="h-4 w-4" />
-              )}
+              {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
             </button>
           </div>
         </div>
       )}
-
-      <label className="flex cursor-pointer items-center justify-between pt-0.5 text-[11.5px] text-[#475467]">
-        <span className="inline-flex items-center gap-2">
-          <input
-            type="checkbox"
-            checked={rememberDevice}
-            onChange={(e) => setRememberDevice(e.target.checked)}
-            className="h-3.5 w-3.5 accent-[#101828]"
-          />
-          Keep secure HttpOnly session active
-        </span>
-      </label>
 
       <button
         type="submit"
@@ -353,7 +323,7 @@ export function LoginFormSection({
         {isSubmitting ? (
           <>
             <Loader2 className="h-4 w-4 animate-spin" />
-            <span>Verifying Credentials...</span>
+            <span>Authenticating via Supabase...</span>
           </>
         ) : (
           <>
