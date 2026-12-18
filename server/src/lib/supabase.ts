@@ -1,47 +1,117 @@
-import { createClient, type SupabaseClient, type User as SupabaseAuthUser } from '@supabase/supabase-js';
+import { verifyCredentials } from '@supabase/server/core';
+import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import { env } from '../config/env.js';
 import { AppError } from '../middleware/errorHandler.js';
 
 function isRealSupabaseValue(val: string): boolean {
   if (!val) return false;
   const lower = val.toLowerCase();
-  return !lower.includes('your_project_ref') && !lower.includes('your_supabase_');
+  return (
+    !lower.includes('your_project_ref') &&
+    !lower.includes('your_supabase_') &&
+    !val.includes('••') &&
+    !val.includes('...')
+  );
 }
 
-export const isSupabaseConfigured =
-  isRealSupabaseValue(env.SUPABASE_URL) &&
-  (isRealSupabaseValue(env.SUPABASE_SERVICE_ROLE_KEY) ||
-    isRealSupabaseValue(env.SUPABASE_ANON_KEY));
+const supabaseUrl = isRealSupabaseValue(env.SUPABASE_URL) ? env.SUPABASE_URL : '';
+const publishableKey = isRealSupabaseValue(env.SUPABASE_PUBLISHABLE_KEY)
+  ? env.SUPABASE_PUBLISHABLE_KEY
+  : isRealSupabaseValue(env.SUPABASE_ANON_KEY)
+    ? env.SUPABASE_ANON_KEY
+    : '';
+const secretKey = isRealSupabaseValue(env.SUPABASE_SECRET_KEY)
+  ? env.SUPABASE_SECRET_KEY
+  : isRealSupabaseValue(env.SUPABASE_SERVICE_ROLE_KEY)
+    ? env.SUPABASE_SERVICE_ROLE_KEY
+    : '';
+const jwksUrlStr = isRealSupabaseValue(env.SUPABASE_JWKS_URL)
+  ? env.SUPABASE_JWKS_URL
+  : supabaseUrl
+    ? `${supabaseUrl.replace(/\/+$/, '')}/auth/v1/.well-known/jwks.json`
+    : '';
 
-export const isSupabaseAdminConfigured =
-  isRealSupabaseValue(env.SUPABASE_URL) &&
-  isRealSupabaseValue(env.SUPABASE_SERVICE_ROLE_KEY);
+export const isSupabaseConfigured = Boolean(supabaseUrl && (jwksUrlStr || publishableKey || secretKey));
+export const isSupabaseAdminConfigured = Boolean(supabaseUrl && secretKey);
 
-const activeKey = isRealSupabaseValue(env.SUPABASE_SERVICE_ROLE_KEY)
-  ? env.SUPABASE_SERVICE_ROLE_KEY
-  : env.SUPABASE_ANON_KEY;
+const activeApiKey = secretKey || publishableKey;
 
-export const supabaseServerClient: SupabaseClient | null = isSupabaseConfigured
-  ? createClient(env.SUPABASE_URL, activeKey, {
-      auth: {
-        autoRefreshToken: false,
-        persistSession: false,
-        detectSessionInUrl: false,
-      },
-    })
-  : null;
+export const supabaseServerClient: SupabaseClient | null =
+  supabaseUrl && activeApiKey
+    ? createClient(supabaseUrl, activeApiKey, {
+        auth: {
+          autoRefreshToken: false,
+          persistSession: false,
+          detectSessionInUrl: false,
+        },
+      })
+    : null;
+
+export interface VerifiedSupabaseIdentity {
+  id: string;
+  email?: string;
+  phone?: string;
+  user_metadata: Record<string, unknown>;
+}
 
 /**
- * Cryptographically & authoritatively verifies a Supabase Access JWT against Supabase Auth.
+ * Cryptographically verifies a Supabase Access JWT via `@supabase/server/core` (JWKS)
+ * and falls back to `supabase.auth.getUser(token)` if needed.
  */
 export async function verifySupabaseAccessToken(
   token: string,
-): Promise<SupabaseAuthUser> {
+): Promise<VerifiedSupabaseIdentity> {
+  if (!isSupabaseConfigured) {
+    throw new AppError(
+      503,
+      'SUPABASE_NOT_CONFIGURED',
+      'Supabase Auth is not configured. Set SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, and SUPABASE_JWKS_URL in server/.env.',
+    );
+  }
+
+  if (jwksUrlStr) {
+    const jwks = new URL(jwksUrlStr);
+    const { data, error } = await verifyCredentials(
+      { token, apikey: null },
+      {
+        auth: 'user',
+        audience: 'authenticated',
+        issuer: `${supabaseUrl.replace(/\/+$/, '')}/auth/v1`,
+        env: {
+          url: supabaseUrl,
+          publishableKeys: publishableKey ? { default: publishableKey } : {},
+          secretKeys: secretKey ? { default: secretKey } : {},
+          jwks,
+        },
+      },
+    );
+
+    if (error || !data?.userClaims?.id) {
+      throw new AppError(
+        401,
+        'INVALID_TOKEN',
+        error?.message || 'Supabase JWT verification failed',
+      );
+    }
+
+    const rawPhone =
+      typeof data.jwtClaims?.phone === 'string' && data.jwtClaims.phone
+        ? data.jwtClaims.phone
+        : undefined;
+
+    return {
+      id: data.userClaims.id,
+      email: data.userClaims.email,
+      phone: rawPhone,
+      user_metadata: data.userClaims.userMetadata ?? {},
+    };
+  }
+
   if (!supabaseServerClient) {
     throw new AppError(
       503,
       'SUPABASE_NOT_CONFIGURED',
-      'Supabase Auth is not configured on backend. Set SUPABASE_URL and SUPABASE_ANON_KEY (or SUPABASE_SERVICE_ROLE_KEY) in server/.env.',
+      'Supabase Auth client is unavailable on backend.',
     );
   }
 
@@ -53,11 +123,17 @@ export async function verifySupabaseAccessToken(
       error?.message || 'Supabase session token is invalid or expired',
     );
   }
-  return data.user;
+
+  return {
+    id: data.user.id,
+    email: data.user.email,
+    phone: data.user.phone,
+    user_metadata: (data.user.user_metadata ?? {}) as Record<string, unknown>,
+  };
 }
 
 /**
- * Best-effort admin provisioning in Supabase Auth when Staff/Owner creates an account internally.
+ * Best-effort admin provisioning in Supabase Auth when `SUPABASE_SECRET_KEY` is configured.
  */
 export async function provisionSupabaseAuthUser(payload: {
   email?: string | null;
