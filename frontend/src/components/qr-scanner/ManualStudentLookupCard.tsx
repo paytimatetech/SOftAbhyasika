@@ -50,8 +50,8 @@ export function ManualStudentLookupCard({
           type="text"
           value={query}
           onChange={(e) => onChangeQuery(e.target.value)}
-          placeholder="Manual Student Lookup (Phone / STU-ID)"
-          aria-label="Manual Student Lookup by Phone or STU-ID"
+          placeholder="Paste QR token (AMSQR1...) or Phone / STU-ID"
+          aria-label="Scan signed QR token or lookup by Phone or STU-ID"
           className="h-[42px] w-full rounded-full border border-[#EAECF0] bg-[#F2F4F7] pl-10 pr-9 text-[12px] font-medium text-[#101828] placeholder:text-[#667085] focus:border-[#2684E8] focus:bg-white focus:outline-none"
         />
         {query && (

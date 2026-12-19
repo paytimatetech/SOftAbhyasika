@@ -102,7 +102,11 @@ export function QrScannerView({
 
   const handleSimulateScan = async () => {
     const candidate = quickCandidates[scanCursor % Math.max(quickCandidates.length, 1)];
-    const query = candidate?.studentCode ?? 'STU-1024';
+    if (!candidate) {
+      onToast('No active students found in this branch yet — admit a student first or scan a signed AMSQR1 token');
+      return;
+    }
+    const query = candidate.studentCode;
     try {
       const res = await submitQrScanApi({
         studentQuery: query,
@@ -135,19 +139,30 @@ export function QrScannerView({
     }
 
     try {
+      const isSignedToken = q.startsWith('AMSQR1.');
       const res = await submitQrScanApi({
         studentQuery: q,
-        eventType: 'CHECK_IN',
+        ...(isSignedToken ? {} : { eventType: 'CHECK_IN' as const }),
         shiftLabel: selectedShift,
-        gateLabel: 'Manual Desk Lookup #01',
+        gateLabel: isSignedToken
+          ? 'QR Scanner #01 (Signed Pass)'
+          : 'Manual Desk Lookup #01',
       });
       setRecentVerification(res.verification);
       setLastLogId(res.logId);
-      setFeedbackState('success-checkin');
+      setFeedbackState(res.eventType === 'CHECK_OUT' ? 'checkout' : 'success-checkin');
       setLookupQuery('');
       await loadScannerState();
-      onScanVerified?.(res.verification.name, res.verification.seatInfo, 'in');
-      onToast(`Manual lookup verified for ${res.verification.name} (${res.verification.studentId})`);
+      onScanVerified?.(
+        res.verification.name,
+        res.verification.seatInfo,
+        res.eventType === 'CHECK_OUT' ? 'out' : 'in',
+      );
+      onToast(
+        isSignedToken
+          ? `Signed QR verified (${res.eventType === 'CHECK_OUT' ? 'Checked Out' : 'Checked In'}): ${res.verification.name}`
+          : `Manual lookup verified for ${res.verification.name} (${res.verification.studentId})`,
+      );
     } catch (err) {
       onToast(err instanceof Error ? err.message : 'No matching student found');
     }
