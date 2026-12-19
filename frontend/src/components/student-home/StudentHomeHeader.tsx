@@ -10,7 +10,7 @@ interface StudentHomeHeaderProps {
  * Compact white Student Portal header with Abhyasika brand icon, Notification bell, and Profile circle button.
  */
 export function StudentHomeHeader({
-  hasUnread = true,
+  hasUnread = false,
   onNotificationClick,
   onProfileClick,
 }: StudentHomeHeaderProps) {
@@ -60,10 +60,29 @@ export function StudentHomeHeader({
   );
 }
 
+interface WelcomeGreetingSectionProps {
+  studentName: string;
+  studentCode?: string;
+}
+
 /**
- * Welcome greeting section with student name and right-side date pill (Tue, 6 Oct).
+ * Welcome greeting section displaying the real logged-in student's name and current date.
  */
-export function WelcomeGreetingSection() {
+export function WelcomeGreetingSection({
+  studentName,
+  studentCode,
+}: WelcomeGreetingSectionProps) {
+  const firstName =
+    studentName.trim().split(/\s+/).filter(Boolean)[0] || 'Student';
+  const hour = new Date().getHours();
+  const greeting =
+    hour < 12 ? 'Good morning' : hour < 17 ? 'Good afternoon' : 'Good evening';
+  const todayLabel = new Date().toLocaleDateString('en-GB', {
+    weekday: 'short',
+    day: 'numeric',
+    month: 'short',
+  });
+
   return (
     <section
       aria-label="Student Welcome"
@@ -71,16 +90,18 @@ export function WelcomeGreetingSection() {
     >
       <div className="min-w-0">
         <h2 className="text-[16px] font-bold leading-snug text-[#101828] sm:text-[18px]">
-          Good morning, Rahul
+          {greeting}, {firstName}
         </h2>
         <p className="mt-0.5 text-[11.5px] text-[#667085] sm:text-[12.5px]">
-          Here&apos;s your study space for today.
+          {studentCode
+            ? `Student ID: ${studentCode} • Here's your study space.`
+            : "Here's your study space for today."}
         </p>
       </div>
 
       <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-[#EAECF0] bg-[#F2F4F7] px-2.5 py-1 text-[10.5px] font-semibold text-[#344054]">
         <Calendar className="h-3 w-3 text-[#667085]" strokeWidth={1.9} />
-        <span>Tue, 6 Oct</span>
+        <span>{todayLabel}</span>
       </span>
     </section>
   );

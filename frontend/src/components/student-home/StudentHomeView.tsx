@@ -1,7 +1,11 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { QrCode, X } from 'lucide-react';
-import { INITIAL_STUDENT_RECENT_REQUEST } from '../../data/mockStudentHome';
-import type { NavTabId } from '../../types/dashboard';
+import type { BackendUserDto } from '../../services/authApi';
+import {
+  fetchMyStudentSnapshot,
+  type LiveStudentSnapshot,
+} from '../../services/studentApi';
+import type { NavTabId, StudentHomeRequestItem } from '../../types/dashboard';
 import { CurrentSeatCard } from './CurrentSeatCard';
 import { FeesAndAttendanceSection } from './FeesAndAttendanceSection';
 import { MembershipOverviewCard } from './MembershipOverviewCard';
@@ -16,20 +20,60 @@ import {
 } from './StudentHomeHeader';
 
 interface StudentHomeViewProps {
+  authUser?: BackendUserDto | null;
   onNavigate: (tab: NavTabId) => void;
   onToast?: (message: string) => void;
 }
 
 /**
- * Full-screen responsive Student Home Dashboard (Home Screen STD v2).
+ * Full-screen responsive Student Home Dashboard connected to the authenticated user's live PostgreSQL record.
  */
-export function StudentHomeView({ onNavigate }: StudentHomeViewProps) {
-  const recentRequest = INITIAL_STUDENT_RECENT_REQUEST;
+export function StudentHomeView({
+  authUser,
+  onNavigate,
+  onToast,
+}: StudentHomeViewProps) {
+  const [snapshot, setSnapshot] = useState<LiveStudentSnapshot | null>(null);
   const [bottomTab, setBottomTab] = useState<
     'home' | 'attendance' | 'fees' | 'requests' | 'more'
   >('home');
-
   const [seatQrOpen, setSeatQrOpen] = useState(false);
+
+  useEffect(() => {
+    let cancelled = false;
+    void (async () => {
+      try {
+        const data = await fetchMyStudentSnapshot();
+        if (!cancelled) setSnapshot(data);
+      } catch (err) {
+        if (!cancelled && onToast && authUser) {
+          onToast(err instanceof Error ? err.message : 'Unable to load student space');
+        }
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [authUser, onToast]);
+
+  const studentName =
+    snapshot?.user.fullName ?? authUser?.fullName ?? 'Student';
+  const studentCode =
+    snapshot?.student?.studentCode ?? authUser?.studentProfile?.studentCode;
+  const branchName =
+    snapshot?.user.branch.name ?? authUser?.branch?.name ?? 'Main Branch';
+  const seat = snapshot?.student?.seat ?? null;
+  const membership = snapshot?.student?.membership ?? null;
+  const fees = snapshot?.student?.fees;
+  const attendance = snapshot?.student?.attendance;
+
+  const recentRequest: StudentHomeRequestItem = snapshot?.student?.recentRequest ?? {
+    id: 'no-request',
+    title: 'No Requests Yet',
+    statusLabel: 'Clear',
+    description: 'Need a seat, shift change, or locker? Submit a new request anytime.',
+    submittedAt: 'Active',
+  };
 
   const handleBottomNav = (
     tab: 'home' | 'attendance' | 'fees' | 'requests' | 'more',
@@ -55,24 +99,37 @@ export function StudentHomeView({ onNavigate }: StudentHomeViewProps) {
   return (
     <div className="min-h-screen w-full bg-[#F7F8FA] pb-24 md:pb-10">
       <StudentHomeHeader
-        hasUnread
+        hasUnread={(snapshot?.student?.unreadNotifications ?? 0) > 0}
         onNotificationClick={() => onNavigate('student-notifications')}
         onProfileClick={() => onNavigate('student-profile')}
       />
 
       <main className="mx-auto w-full max-w-[1440px] space-y-5 px-4 pt-4 md:px-6 md:pt-6 lg:px-8">
-        <WelcomeGreetingSection />
+        <WelcomeGreetingSection
+          studentName={studentName}
+          studentCode={studentCode}
+        />
 
         <div className="grid grid-cols-1 gap-5 lg:grid-cols-12 lg:items-start lg:gap-6">
           {/* Left Column: Current Seat + Membership Overview */}
           <div className="space-y-4 lg:col-span-6">
             <CurrentSeatCard
+              seatCode={seat?.code}
+              hallName={seat?.hallName}
+              zoneTag={seat?.zoneTag}
+              shiftName={membership?.shiftName}
+              shiftTiming={membership?.shiftTiming}
+              branchName={branchName}
               onViewSeat={() => onNavigate('my-membership')}
               onRequestChange={() => onNavigate('create-request')}
               onOpenDeskQr={() => setSeatQrOpen(true)}
             />
 
             <MembershipOverviewCard
+              planName={membership?.planName}
+              validUntil={membership?.validUntil}
+              daysRemaining={membership?.daysRemaining}
+              validityPct={membership?.validityPct}
               onOpenMembership={() => onNavigate('my-membership')}
             />
           </div>
@@ -80,6 +137,13 @@ export function StudentHomeView({ onNavigate }: StudentHomeViewProps) {
           {/* Right Column: Fees & Attendance + Quick Actions + Recent Request */}
           <div className="space-y-4 lg:col-span-6">
             <FeesAndAttendanceSection
+              pendingInr={fees?.pendingInr}
+              dueLabel={fees?.dueLabel}
+              feeStatusLabel={fees?.statusLabel}
+              attendanceRatePct={attendance?.ratePct}
+              presentDays={attendance?.presentDays}
+              absentDays={attendance?.absentDays}
+              lateDays={attendance?.lateDays}
               onViewFees={() => onNavigate('student-fees')}
               onViewAttendanceLogs={() => onNavigate('student-attendance')}
             />
@@ -116,7 +180,7 @@ export function StudentHomeView({ onNavigate }: StudentHomeViewProps) {
         onSelectTab={handleBottomNav}
       />
 
-      {/* Desk A-24 QR Modal */}
+      {/* Dynamic Student Pass QR Modal */}
       {seatQrOpen && (
         <div
           className="fixed inset-0 z-50 flex items-end justify-center bg-[#101828]/45 p-0 backdrop-blur-[2px] sm:items-center sm:p-4"
@@ -132,7 +196,7 @@ export function StudentHomeView({ onNavigate }: StudentHomeViewProps) {
                   MY STUDY DESK PASS
                 </p>
                 <h3 className="text-[15px] font-semibold text-[#101828]">
-                  Desk A-24 • Quiet Pod
+                  {seat ? `Desk ${seat.code} • ${seat.hallName}` : studentCode || 'Student Pass'}
                 </h3>
               </div>
               <button
@@ -149,10 +213,12 @@ export function StudentHomeView({ onNavigate }: StudentHomeViewProps) {
             </div>
 
             <p className="mt-3 text-[12px] font-semibold text-[#101828]">
-              Rahul Sharma • Morning Shift (6:00 AM – 12:00 PM)
+              {studentName}
+              {membership ? ` • ${membership.shiftName}` : ''}
             </p>
             <p className="mt-0.5 text-[11px] text-[#667085]">
-              Room A • Main Branch (FC Road, Pune)
+              {studentCode ? `${studentCode} • ` : ''}
+              {branchName}
             </p>
 
             <button
