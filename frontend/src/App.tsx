@@ -360,6 +360,7 @@ export function App() {
         {/* Top Header for Home view only (all dedicated screens provide their own top bars) */}
         {!isAddingStudent && activeNav === 'home' && (
           <Header
+            userName={authUser?.fullName ?? staffProfile.name}
             selectedBranch={selectedBranch}
             selectedShift={selectedShift}
             branchOptions={branchOptions}
@@ -690,6 +691,7 @@ export function App() {
           />
         ) : activeNav === 'student-home' ? (
           <StudentHomeView
+            authUser={authUser}
             onNavigate={handleSelectNav}
             onToast={showToast}
           />
@@ -741,9 +743,9 @@ export function App() {
             onProfileClick={() => setActiveNav('student-profile')}
             onTicketSubmitted={({ category, location }) => {
               prependActivity({
-                actorName: 'Rahul Sharma',
+                actorName: authUser?.fullName ?? 'Student',
                 description: `Reported ${category} maintenance issue`,
-                meta: `${location} • Ticket #402`,
+                meta: `${location} • Maintenance Ticket`,
                 type: 'swap',
               });
               setActiveNav('student-facilities');
@@ -758,14 +760,21 @@ export function App() {
           />
         ) : activeNav === 'student-profile' ? (
           <StudentProfileView
+            authUser={authUser}
             onBack={() => setActiveNav('student-home')}
             onNavigateTab={handleSelectNav}
             onToast={showToast}
           />
         ) : activeNav === 'edit-student-profile' ? (
           <EditStudentProfileView
+            authUser={authUser}
             onBack={() => setActiveNav('student-profile')}
             onCancel={() => setActiveNav('student-profile')}
+            onSaveProfile={(updated) => {
+              setAuthUser((prev) =>
+                prev ? { ...prev, fullName: updated.fullName.trim() || prev.fullName } : prev,
+              );
+            }}
             onToast={showToast}
           />
         ) : activeNav === 'my-membership' ? (

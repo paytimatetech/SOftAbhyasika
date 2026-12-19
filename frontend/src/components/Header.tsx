@@ -12,6 +12,7 @@ interface HeaderProps {
   onNotificationClick: () => void;
   onSettingsClick: () => void;
   notificationsOpen?: boolean;
+  userName?: string;
 }
 
 /**
@@ -28,7 +29,12 @@ export function Header({
   onNotificationClick,
   onSettingsClick,
   notificationsOpen = false,
+  userName = 'Staff',
 }: HeaderProps) {
+  const firstName = userName.trim().split(/\s+/).filter(Boolean)[0] || 'Staff';
+  const hour = new Date().getHours();
+  const greeting =
+    hour < 12 ? 'Good morning' : hour < 17 ? 'Good afternoon' : 'Good evening';
   return (
     <>
       <header className="sticky top-0 z-30 border-b border-[#EAECF0] bg-white/95 px-4 py-3 backdrop-blur-md md:px-6 md:py-3.5 lg:px-8">
@@ -136,7 +142,7 @@ export function Header({
         </nav>
 
         <h2 className="text-[24px] font-semibold leading-[30px] tracking-[-0.02em] text-[#101828] md:text-[28px] md:leading-[34px]">
-          Good morning, Rahul
+          {greeting}, {firstName}
         </h2>
         <p className="mt-1 text-[14px] leading-[20px] text-[#667085] md:text-[15px]">
           Here&apos;s your library overview.
