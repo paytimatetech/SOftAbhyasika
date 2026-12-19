@@ -1,10 +1,12 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { BellOff, Megaphone, SlidersHorizontal } from 'lucide-react';
 import {
-  INITIAL_STUDENT_NOTIFICATIONS,
-  PINNED_LIBRARY_ANNOUNCEMENTS,
-} from '../../data/mockStudentNotifications';
+  fetchMyNotifications,
+  markAllMyNotificationsRead,
+  markMyNotificationRead,
+} from '../../services/studentApi';
 import type {
+  LibraryAnnouncementItem,
   NavTabId,
   StudentNotificationCategory,
   StudentNotificationItem,
@@ -25,7 +27,7 @@ interface StudentNotificationsViewProps {
 }
 
 /**
- * Full-screen responsive Student Notifications & Library Announcements module.
+ * Full-screen responsive Student Notifications & Library Announcements module (Live PostgreSQL).
  */
 export function StudentNotificationsView({
   onBack,
@@ -33,12 +35,55 @@ export function StudentNotificationsView({
   onNavigate,
   onToast,
 }: StudentNotificationsViewProps) {
-  const [notifications, setNotifications] = useState<StudentNotificationItem[]>(
-    INITIAL_STUDENT_NOTIFICATIONS,
-  );
+  const [notifications, setNotifications] = useState<StudentNotificationItem[]>([]);
+  const [announcements, setAnnouncements] = useState<LibraryAnnouncementItem[]>([]);
+  const [loading, setLoading] = useState(true);
   const [activeFilter, setActiveFilter] = useState<FilterTabId>('all');
   const [feeSmsEnabled, setFeeSmsEnabled] = useState(true);
   const [quietHoursMuted, setQuietHoursMuted] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    fetchMyNotifications()
+      .then((res) => {
+        if (!active) return;
+        setNotifications(
+          res.notifications.map((n) => ({
+            id: n.id,
+            category: n.category,
+            categoryLabel: n.badgeLabel,
+            priority: n.category === 'fee' ? 'urgent' : 'normal',
+            title: n.title,
+            message: n.description,
+            timeText: n.timestamp,
+            unread: n.unread,
+            actionLabel: n.actionLabel,
+            targetNav: n.targetNav as NavTabId | undefined,
+          })),
+        );
+        setAnnouncements(
+          res.announcements.map((a) => ({
+            id: a.id,
+            title: a.title,
+            summary: a.description,
+            effectiveWindow: a.scheduleTag,
+            branchTag: 'Your Branch',
+            tone: a.pinned ? 'blue' : 'warning',
+            pinned: a.pinned,
+          })),
+        );
+      })
+      .catch((err) => {
+        if (!active) return;
+        onToast(err instanceof Error ? err.message : 'Unable to load notifications');
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [onToast]);
 
   const unreadCount = useMemo(
     () => notifications.filter((n) => n.unread).length,
@@ -79,22 +124,33 @@ export function StudentNotificationsView({
     return notifications.filter((n) => n.category === activeFilter);
   }, [notifications, activeFilter]);
 
-  const handleMarkRead = (id: string) => {
+  const handleMarkRead = async (id: string) => {
     setNotifications((prev) =>
       prev.map((n) => (n.id === id ? { ...n, unread: false } : n)),
     );
-    onToast('Notification marked as read');
+    try {
+      await markMyNotificationRead(id);
+      onToast('Notification marked as read');
+    } catch (err) {
+      onToast(err instanceof Error ? err.message : 'Failed to update notification');
+    }
   };
 
-  const handleMarkAllRead = () => {
+  const handleMarkAllRead = async () => {
     setNotifications((prev) => prev.map((n) => ({ ...n, unread: false })));
-    onToast('All student notifications marked as read');
+    try {
+      await markAllMyNotificationsRead();
+      onToast('All student notifications marked as read');
+    } catch (err) {
+      onToast(err instanceof Error ? err.message : 'Failed to mark all as read');
+    }
   };
 
   const handleAction = (
     targetNav: NavTabId | undefined,
     item: StudentNotificationItem,
   ) => {
+    void markMyNotificationRead(item.id).catch(() => {});
     setNotifications((prev) =>
       prev.map((n) => (n.id === item.id ? { ...n, unread: false } : n)),
     );
@@ -157,11 +213,15 @@ export function StudentNotificationsView({
                 RECENT PERSONAL ALERTS ({visibleNotifications.length})
               </h2>
               <span className="text-[11px] font-medium text-[#667085]">
-                Updated 2m ago
+                {loading ? 'Syncing…' : 'Live Sync'}
               </span>
             </div>
 
-            {visibleNotifications.length > 0 ? (
+            {loading ? (
+              <div className="rounded-[16px] border border-[#EAECF0] bg-white p-8 text-center text-[12.5px] text-[#667085]">
+                Loading your notifications…
+              </div>
+            ) : visibleNotifications.length > 0 ? (
               <div className="space-y-3">
                 {visibleNotifications.map((item) => (
                   <StudentNotificationCard
@@ -206,12 +266,12 @@ export function StudentNotificationsView({
                   </div>
                 </div>
                 <span className="rounded-full bg-[#F2F4F7] px-2.5 py-0.5 text-[10.5px] font-semibold text-[#344054]">
-                  {PINNED_LIBRARY_ANNOUNCEMENTS.length} Pinned
+                  {announcements.length} Pinned
                 </span>
               </div>
 
               <div className="mt-3 space-y-2.5">
-                {PINNED_LIBRARY_ANNOUNCEMENTS.map((ann) => (
+                {announcements.map((ann) => (
                   <AnnouncementBoardCard key={ann.id} announcement={ann} />
                 ))}
               </div>
