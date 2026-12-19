@@ -125,9 +125,16 @@ authRouter.post(
         : `+91${String(Math.floor(7000000000 + Math.random() * 2999999999))}`;
 
       const cleanEmail = sbUser.email ? sbUser.email.toLowerCase() : null;
+      if (requestedRole === 'OWNER' && !/^\d{4}$/.test(body.ownerPin ?? '')) {
+        throw new AppError(
+          400,
+          'OWNER_PIN_REQUIRED',
+          'A valid 4-digit security PIN is required to register an Owner account',
+        );
+      }
       const pinHash =
         requestedRole === 'OWNER'
-          ? await hashSecret(body.ownerPin || '1234', env.OWNER_PIN_PEPPER)
+          ? await hashSecret(body.ownerPin!, env.OWNER_PIN_PEPPER)
           : null;
 
       const createdUser = await prisma.$transaction(
