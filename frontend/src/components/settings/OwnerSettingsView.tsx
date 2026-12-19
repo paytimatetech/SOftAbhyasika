@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
   BarChart3,
   Bell,
@@ -21,7 +21,13 @@ import {
   PREFERENCES_ROWS,
   STUDY_HALL_OPERATIONS_ROWS,
 } from '../../data/mockOwnerSettings';
+import {
+  fetchOwnerBranches,
+  fetchOwnerOperationsConfig,
+  fetchOwnerProfileData,
+} from '../../services/ownerApi';
 import type {
+  BranchDirectoryRecord,
   NavTabId,
   OwnerSettingsRowData,
   PlansConfigTabId,
@@ -50,15 +56,44 @@ export function OwnerSettingsView({
   onToast,
 }: OwnerSettingsViewProps) {
   const [selectedBranch, setSelectedBranch] = useState(OWNER_BRANCH_OPTIONS[0]);
+  const [branchOptions, setBranchOptions] = useState<string[]>(OWNER_BRANCH_OPTIONS);
+  const [branches, setBranches] = useState<BranchDirectoryRecord[]>([]);
+  const [adminName, setAdminName] = useState('Administrator');
   const [activeRow, setActiveRow] = useState<OwnerSettingsRowData | null>(null);
   const [logoutConfirmOpen, setLogoutConfirmOpen] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    Promise.all([
+      fetchOwnerBranches().catch(() => [] as BranchDirectoryRecord[]),
+      fetchOwnerProfileData().catch(() => null),
+      fetchOwnerOperationsConfig().catch(() => null),
+    ]).then(([brList, profileData]) => {
+      if (!active) return;
+      if (brList.length > 0) {
+        setBranches(brList);
+        const names = brList.map((b) => `${b.name} (${b.code})`);
+        setBranchOptions(names);
+        setSelectedBranch(names[0]);
+      }
+      if (profileData?.profile?.name) {
+        setAdminName(profileData.profile.name);
+      }
+    });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const currentBranch =
+    branches.find((b) => `${b.name} (${b.code})` === selectedBranch) ?? branches[0] ?? null;
 
   return (
     <div className="flex w-full flex-col">
       {/* 2. Owner Application Header */}
       <OwnerApplicationHeader
         selectedBranch={selectedBranch}
-        branchOptions={OWNER_BRANCH_OPTIONS}
+        branchOptions={branchOptions}
         onBranchChange={(branch) => {
           setSelectedBranch(branch);
           onToast(`Switched Owner Administration to ${branch}`);
@@ -70,7 +105,12 @@ export function OwnerSettingsView({
         {/* Top Grid: Owner Profile Card + Quick Staff Modules Switcher */}
         <div className="grid grid-cols-1 gap-4 lg:grid-cols-12 lg:items-stretch">
           <div className="lg:col-span-7">
-            <OwnerProfileCard />
+            <OwnerProfileCard
+              branchName={currentBranch?.name ?? 'Abhyasika Study'}
+              branchCode={currentBranch?.code ?? 'AMS-HQ'}
+              adminName={adminName}
+              statusLabel={currentBranch?.status === 'active' ? 'HQ ACTIVE' : 'ONLINE'}
+            />
           </div>
 
           <section

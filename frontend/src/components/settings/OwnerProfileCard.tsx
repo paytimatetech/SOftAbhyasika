@@ -11,10 +11,22 @@ export function LicensingTierBadge({ tier }: { tier: string }) {
   );
 }
 
+interface OwnerProfileCardProps {
+  branchName?: string;
+  branchCode?: string;
+  adminName?: string;
+  statusLabel?: string;
+}
+
 /**
- * Prominent white Owner Profile Card for Abhyasika Study (AMS-HQ).
+ * Prominent white Owner Profile Card connected to live PostgreSQL HQ metadata.
  */
-export function OwnerProfileCard() {
+export function OwnerProfileCard({
+  branchName = 'Abhyasika Study',
+  branchCode = 'AMS-HQ',
+  adminName = 'Administrator',
+  statusLabel = 'HQ ACTIVE',
+}: OwnerProfileCardProps) {
   return (
     <section
       aria-label="Owner Profile"
@@ -29,7 +41,7 @@ export function OwnerProfileCard() {
           <div className="min-w-0">
             <div className="flex items-center gap-1.5">
               <h2 className="truncate text-[15px] font-semibold leading-[20px] text-[#101828]">
-                Abhyasika Study
+                {branchName}
               </h2>
               <BadgeCheck
                 aria-label="Verified entity"
@@ -39,14 +51,14 @@ export function OwnerProfileCard() {
             </div>
 
             <p className="mt-0.5 text-[11px] font-medium text-[#667085]">
-              Branch ID: <span className="font-semibold text-[#344054]">AMS-HQ</span>
+              Branch ID: <span className="font-semibold text-[#344054]">{branchCode}</span>
             </p>
           </div>
         </div>
 
         <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-[#A6F4C5] bg-[#ECFDF3] px-2.5 py-0.5 text-[9.5px] font-bold uppercase tracking-[0.05em] text-[#027A48]">
           <span className="h-1.5 w-1.5 rounded-full bg-[#12B76A]" />
-          HQ ACTIVE
+          {statusLabel}
         </span>
       </div>
 
@@ -54,7 +66,9 @@ export function OwnerProfileCard() {
       <div className="mt-3.5 grid grid-cols-2 gap-3 rounded-[12px] border border-[#EAECF0] bg-[#F2F4F7] p-3">
         <div className="min-w-0">
           <p className="text-[10px] font-medium text-[#667085]">Lead Administrator</p>
-          <p className="mt-0.5 truncate text-[12.5px] font-semibold text-[#101828]">Sunil Kadam</p>
+          <p className="mt-0.5 truncate text-[12.5px] font-semibold text-[#101828]">
+            {adminName}
+          </p>
         </div>
 
         <div className="min-w-0 border-l border-[#EAECF0] pl-3">
