@@ -1,6 +1,10 @@
-import { useState } from 'react';
-import { CheckCircle2, QrCode, X } from 'lucide-react';
-import { INITIAL_STUDENT_RECENT_PAYMENTS } from '../../data/mockStudentFees';
+import { useCallback, useEffect, useState } from 'react';
+import { QrCode, X } from 'lucide-react';
+import {
+  fetchMyFees,
+  payMyFees,
+  type LiveStudentFeesResponse,
+} from '../../services/studentApi';
 import type {
   StudentPaymentMethodId,
   StudentRecentPaymentItem,
@@ -23,15 +27,22 @@ interface StudentFeesViewProps {
   onToast: (message: string) => void;
 }
 
+function mapMethodToApi(
+  m: StudentPaymentMethodId,
+): 'UPI' | 'CASH' | 'CARD' | 'NEFT' | 'AUTO_DEBIT' {
+  if (m === 'Debit / Credit Card') return 'CARD';
+  if (m === 'Net Banking') return 'NEFT';
+  if (m === 'Desk Counter') return 'CASH';
+  return 'UPI';
+}
+
 /**
- * Full-screen responsive Student Fees & Payment Management screen.
+ * Full-screen responsive Student Fees & Payment Management screen (Live PostgreSQL).
  */
 export function StudentFeesView({ onBack, onToast }: StudentFeesViewProps) {
-  const [outstandingAmount, setOutstandingAmount] = useState(2500);
-  const [paidThisMonth, setPaidThisMonth] = useState(2500);
-  const [payments, setPayments] = useState<StudentRecentPaymentItem[]>(
-    INITIAL_STUDENT_RECENT_PAYMENTS,
-  );
+  const [data, setData] = useState<LiveStudentFeesResponse | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [submitting, setSubmitting] = useState(false);
   const [selectedMethod, setSelectedMethod] =
     useState<StudentPaymentMethodId>('UPI');
 
@@ -40,29 +51,55 @@ export function StudentFeesView({ onBack, onToast }: StudentFeesViewProps) {
   const [ledgerModalOpen, setLedgerModalOpen] = useState(false);
   const [receiptModalOpen, setReceiptModalOpen] = useState(false);
 
-  const latestPayment = payments[0];
+  const loadFees = useCallback(async () => {
+    setLoading(true);
+    try {
+      const res = await fetchMyFees();
+      setData(res);
+    } catch (err) {
+      onToast(err instanceof Error ? err.message : 'Unable to load fees ledger');
+    } finally {
+      setLoading(false);
+    }
+  }, [onToast]);
 
-  const handleConfirmPayment = () => {
-    if (outstandingAmount <= 0) return;
+  useEffect(() => {
+    void loadFees();
+  }, [loadFees]);
 
-    const newReceiptRef = '#RCP-90418';
-    const newTx: StudentRecentPaymentItem = {
-      id: `srp-${Date.now()}`,
-      iconType: selectedMethod === 'Desk Counter' ? 'cash' : 'bank',
-      title: 'October Membership Fee',
-      date: '06 Oct 2026',
-      methodLabel: selectedMethod,
-      amount: outstandingAmount,
-      statusLabel: 'Paid',
-      receiptRef: newReceiptRef,
-    };
+  const outstandingAmount = data?.summary.outstandingAmount ?? 0;
+  const paidThisMonth = data?.summary.paidThisMonth ?? 0;
+  const payments: StudentRecentPaymentItem[] = (data?.payments ?? []).map((p) => ({
+    id: p.id,
+    iconType: p.iconType,
+    title: p.title,
+    date: p.date,
+    methodLabel: p.methodLabel,
+    amount: p.amount,
+    statusLabel: 'Paid',
+    receiptRef: p.receiptRef,
+  }));
+  const latestPayment = payments[0] ?? null;
 
-    setPayments((prev) => [newTx, ...prev]);
-    setPaidThisMonth((prev) => prev + outstandingAmount);
-    setOutstandingAmount(0);
-    setPayModalOpen(false);
-    setQrModalOpen(false);
-    onToast(`₹2,500 settled via ${selectedMethod} (${newReceiptRef})`);
+  const handleConfirmPayment = async () => {
+    if (outstandingAmount <= 0 || submitting) return;
+    setSubmitting(true);
+    try {
+      const res = await payMyFees({
+        invoiceId: data?.summary.nextInvoiceId ?? undefined,
+        method: mapMethodToApi(selectedMethod),
+      });
+      setPayModalOpen(false);
+      setQrModalOpen(false);
+      onToast(
+        `₹${res.payment.amount.toLocaleString('en-IN')} settled via ${selectedMethod} (${res.payment.receiptRef})`,
+      );
+      await loadFees();
+    } catch (err) {
+      onToast(err instanceof Error ? err.message : 'Payment failed');
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   return (
@@ -70,48 +107,75 @@ export function StudentFeesView({ onBack, onToast }: StudentFeesViewProps) {
       <StudentFeesHeader onBack={onBack} />
 
       <main className="mx-auto w-full max-w-[1440px] space-y-5 px-4 pt-4 md:px-6 md:pt-6 lg:px-8">
-        <div className="grid grid-cols-1 gap-5 lg:grid-cols-12 lg:items-start lg:gap-6">
-          {/* Left Column: Outstanding Balance + Stats + Last Payment Verified + Upcoming Dues */}
-          <div className="space-y-4 lg:col-span-6">
-            <OutstandingBalanceCard
-              outstandingAmount={outstandingAmount}
-              onPayNow={() => setPayModalOpen(true)}
-            />
-
-            <StudentPaymentStatsRow
-              paidThisMonth={paidThisMonth}
-              pendingAmount={outstandingAmount}
-            />
-
-            <LastPaymentVerifiedCard
-              receiptRef={latestPayment.receiptRef}
-              amountText={`₹${latestPayment.amount.toLocaleString('en-IN')} • ${latestPayment.date}`}
-              onInspectReceipt={() => setReceiptModalOpen(true)}
-            />
-
-            <UpcomingDuesCard
-              isSettled={outstandingAmount === 0}
-              onPayMembership={() => setPayModalOpen(true)}
-              onOpenQrCode={() => setQrModalOpen(true)}
-            />
+        {loading && !data ? (
+          <div className="rounded-[16px] border border-[#EAECF0] bg-white p-8 text-center text-[13px] text-[#667085]">
+            Loading your live fees &amp; invoice ledger…
           </div>
+        ) : (
+          <div className="grid grid-cols-1 gap-5 lg:grid-cols-12 lg:items-start lg:gap-6">
+            <div className="space-y-4 lg:col-span-6">
+              <OutstandingBalanceCard
+                outstandingAmount={outstandingAmount}
+                dueLabel={
+                  data?.summary.nextDueDate
+                    ? `Due: ${data.summary.nextDueDate}`
+                    : 'No pending dues'
+                }
+                seatLabel={data?.summary.seatLabel ?? 'No seat assigned'}
+                onPayNow={() => setPayModalOpen(true)}
+              />
 
-          {/* Right Column: Recent Payments + Quick Settlement + Full Ledger + Footer */}
-          <div className="space-y-4 lg:col-span-6">
-            <RecentPaymentsCard payments={payments} />
+              <StudentPaymentStatsRow
+                paidThisMonth={paidThisMonth}
+                pendingAmount={outstandingAmount}
+              />
 
-            <QuickSettlementCard
-              amount={outstandingAmount}
-              selectedMethod={selectedMethod}
-              onSelectMethod={setSelectedMethod}
-              onProceedToPay={() => setPayModalOpen(true)}
-            />
+              {latestPayment && (
+                <LastPaymentVerifiedCard
+                  receiptRef={latestPayment.receiptRef}
+                  amountText={`₹${latestPayment.amount.toLocaleString('en-IN')} • ${latestPayment.date}`}
+                  onInspectReceipt={() => setReceiptModalOpen(true)}
+                />
+              )}
 
-            <ViewFullLedgerAndFooter
-              onViewLedger={() => setLedgerModalOpen(true)}
-            />
+              <UpcomingDuesCard
+                isSettled={outstandingAmount === 0}
+                amount={outstandingAmount}
+                invoiceNumber={data?.summary.nextInvoiceNumber ?? null}
+                dueDate={data?.summary.nextDueDate ?? null}
+                seatLabel={data?.summary.seatLabel ?? 'No seat assigned'}
+                onPayMembership={() => setPayModalOpen(true)}
+                onOpenQrCode={() => setQrModalOpen(true)}
+              />
+            </div>
+
+            <div className="space-y-4 lg:col-span-6">
+              {payments.length > 0 ? (
+                <RecentPaymentsCard payments={payments} />
+              ) : (
+                <div className="rounded-[16px] border border-[#EAECF0] bg-white p-6 text-center shadow-[0_1px_3px_rgba(16,24,40,0.04)]">
+                  <p className="text-[13.5px] font-semibold text-[#101828]">
+                    No Payment Receipts Yet
+                  </p>
+                  <p className="mt-1 text-[12px] text-[#667085]">
+                    Completed membership and desk fee payments will appear here automatically.
+                  </p>
+                </div>
+              )}
+
+              <QuickSettlementCard
+                amount={outstandingAmount}
+                selectedMethod={selectedMethod}
+                onSelectMethod={setSelectedMethod}
+                onProceedToPay={() => setPayModalOpen(true)}
+              />
+
+              <ViewFullLedgerAndFooter
+                onViewLedger={() => setLedgerModalOpen(true)}
+              />
+            </div>
           </div>
-        </div>
+        )}
       </main>
 
       {/* Instant Payment Confirmation Modal */}
@@ -130,7 +194,8 @@ export function StudentFeesView({ onBack, onToast }: StudentFeesViewProps) {
                   ABHYASIKA SECURE PAY
                 </p>
                 <h3 className="mt-0.5 text-[16px] font-semibold text-[#101828]">
-                  Pay October Membership • ₹{outstandingAmount.toLocaleString('en-IN')}
+                  Settle {data?.summary.nextInvoiceNumber ?? 'Membership'} • ₹
+                  {outstandingAmount.toLocaleString('en-IN')}
                 </h3>
               </div>
               <button
@@ -144,9 +209,9 @@ export function StudentFeesView({ onBack, onToast }: StudentFeesViewProps) {
 
             <div className="mt-4 space-y-2 rounded-[12px] border border-[#EAECF0] bg-[#F7F8FA] p-3.5 text-[12px]">
               <div className="flex justify-between">
-                <span className="text-[#667085]">Plan</span>
+                <span className="text-[#667085]">Allocation</span>
                 <span className="font-semibold text-[#101828]">
-                  Monthly AC Plan • Desk Hall B-14
+                  {data?.summary.seatLabel ?? 'Branch Desk'}
                 </span>
               </div>
               <div className="flex justify-between">
@@ -171,10 +236,11 @@ export function StudentFeesView({ onBack, onToast }: StudentFeesViewProps) {
               </button>
               <button
                 type="button"
-                onClick={handleConfirmPayment}
-                className="flex-1 rounded-full bg-[#030B20] py-2.5 text-[12px] font-semibold text-white hover:bg-[#101828]"
+                disabled={submitting}
+                onClick={() => void handleConfirmPayment()}
+                className="flex-1 rounded-full bg-[#030B20] py-2.5 text-[12px] font-semibold text-white hover:bg-[#101828] disabled:opacity-60"
               >
-                Confirm Payment
+                {submitting ? 'Processing…' : 'Confirm Payment'}
               </button>
             </div>
           </div>
@@ -214,80 +280,25 @@ export function StudentFeesView({ onBack, onToast }: StudentFeesViewProps) {
             </div>
 
             <p className="mt-3 text-[12px] font-semibold text-[#101828]">
-              abhyasika.fcroad@icici
+              {data?.summary.branchName ?? 'Abhyasika Branch'}
             </p>
             <p className="mt-0.5 text-[11px] text-[#667085]">
-              Instant auto-reconciliation for Hall B-14
+              Instant reconciliation into branch fee ledger
             </p>
-
-            {outstandingAmount > 0 && (
-              <button
-                type="button"
-                onClick={handleConfirmPayment}
-                className="mt-4 w-full rounded-full bg-[#030B20] py-2.5 text-[12.5px] font-semibold text-white"
-              >
-                Simulate UPI Payment Success
-              </button>
-            )}
-          </div>
-        </div>
-      )}
-
-      {/* Receipt Preview Modal */}
-      {receiptModalOpen && (
-        <div
-          className="fixed inset-0 z-50 flex items-end justify-center bg-[#101828]/45 p-0 backdrop-blur-[2px] sm:items-center sm:p-4"
-          onClick={() => setReceiptModalOpen(false)}
-        >
-          <div
-            className="w-full max-w-sm rounded-t-[20px] bg-white p-5 shadow-xl sm:rounded-[18px]"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="flex items-center gap-2 border-b border-[#EAECF0] pb-3">
-              <CheckCircle2 className="h-5 w-5 text-[#12B76A]" />
-              <div>
-                <h3 className="text-[15px] font-semibold text-[#101828]">
-                  Verified Fee Receipt
-                </h3>
-                <p className="text-[11px] text-[#667085]">{latestPayment.receiptRef}</p>
-              </div>
-            </div>
-
-            <div className="mt-4 space-y-2 rounded-[12px] bg-[#F7F8FA] p-3.5 text-[12px]">
-              <div className="flex justify-between">
-                <span className="text-[#667085]">Description</span>
-                <span className="font-semibold text-[#101828]">{latestPayment.title}</span>
-              </div>
-              <div className="flex justify-between">
-                <span className="text-[#667085]">Date</span>
-                <span className="font-semibold text-[#101828]">{latestPayment.date}</span>
-              </div>
-              <div className="flex justify-between">
-                <span className="text-[#667085]">Mode</span>
-                <span className="font-semibold text-[#101828]">
-                  {latestPayment.methodLabel}
-                </span>
-              </div>
-              <div className="flex justify-between border-t border-[#EAECF0] pt-2">
-                <span className="font-semibold text-[#101828]">Paid Amount</span>
-                <span className="font-bold text-[#12B76A]">
-                  ₹{latestPayment.amount.toLocaleString('en-IN')}
-                </span>
-              </div>
-            </div>
 
             <button
               type="button"
-              onClick={() => setReceiptModalOpen(false)}
-              className="mt-4 w-full rounded-full bg-[#101828] py-2.5 text-[12.5px] font-semibold text-white"
+              disabled={submitting || outstandingAmount <= 0}
+              onClick={() => void handleConfirmPayment()}
+              className="mt-4 w-full rounded-full bg-[#030B20] py-2.5 text-[12.5px] font-semibold text-white hover:bg-[#101828] disabled:opacity-60"
             >
-              Done
+              {submitting ? 'Confirming…' : 'Mark Payment Complete'}
             </button>
           </div>
         </div>
       )}
 
-      {/* Full Fiscal Ledger Modal */}
+      {/* Full Ledger Modal */}
       {ledgerModalOpen && (
         <div
           className="fixed inset-0 z-50 flex items-end justify-center bg-[#101828]/45 p-0 backdrop-blur-[2px] sm:items-center sm:p-4"
@@ -300,10 +311,10 @@ export function StudentFeesView({ onBack, onToast }: StudentFeesViewProps) {
             <div className="flex items-start justify-between border-b border-[#EAECF0] pb-3">
               <div>
                 <p className="text-[10.5px] font-semibold uppercase tracking-[0.06em] text-[#2684E8]">
-                  COMPLETE STUDENT LEDGER
+                  COMPLETE INVOICE LEDGER
                 </p>
                 <h3 className="mt-0.5 text-[15px] font-semibold text-[#101828]">
-                  Fiscal Year 2026–27
+                  All Invoices &amp; Balances
                 </h3>
               </div>
               <button
@@ -314,35 +325,76 @@ export function StudentFeesView({ onBack, onToast }: StudentFeesViewProps) {
                 <X className="h-4 w-4" />
               </button>
             </div>
-
-            <div className="mt-4 max-h-[300px] space-y-2 overflow-y-auto pr-1 text-[12px]">
-              {payments.map((p) => (
-                <div
-                  key={p.id}
-                  className="flex items-center justify-between rounded-[11px] border border-[#EAECF0] bg-[#F7F8FA] p-3"
-                >
-                  <div>
-                    <p className="font-semibold text-[#101828]">{p.title}</p>
-                    <p className="text-[10.5px] text-[#667085]">
-                      {p.date} • {p.methodLabel} • {p.receiptRef}
-                    </p>
+            <div className="mt-4 max-h-[300px] space-y-2 overflow-y-auto text-[12px]">
+              {(data?.invoices ?? []).length === 0 ? (
+                <p className="py-4 text-center text-[#667085]">No invoices recorded yet.</p>
+              ) : (
+                (data?.invoices ?? []).map((inv) => (
+                  <div
+                    key={inv.id}
+                    className="flex items-center justify-between rounded-[10px] border border-[#EAECF0] bg-[#F7F8FA] p-3"
+                  >
+                    <div>
+                      <p className="font-semibold text-[#101828]">{inv.invoiceNumber}</p>
+                      <p className="text-[10.5px] text-[#667085]">Due: {inv.dueDate}</p>
+                    </div>
+                    <div className="text-right">
+                      <p className="font-bold text-[#101828]">
+                        ₹{inv.totalAmount.toLocaleString('en-IN')}
+                      </p>
+                      <span className="text-[10px] font-semibold text-[#667085]">
+                        {inv.status}
+                      </span>
+                    </div>
                   </div>
-                  <div className="text-right">
-                    <p className="font-bold text-[#101828]">
-                      ₹{p.amount.toLocaleString('en-IN')}
-                    </p>
-                    <span className="text-[10px] font-semibold text-[#12B76A]">Paid</span>
-                  </div>
-                </div>
-              ))}
+                ))
+              )}
             </div>
+          </div>
+        </div>
+      )}
 
+      {/* Latest Receipt Modal */}
+      {receiptModalOpen && latestPayment && (
+        <div
+          className="fixed inset-0 z-50 flex items-end justify-center bg-[#101828]/45 p-0 backdrop-blur-[2px] sm:items-center sm:p-4"
+          onClick={() => setReceiptModalOpen(false)}
+        >
+          <div
+            className="w-full max-w-sm rounded-t-[20px] bg-white p-5 shadow-xl sm:rounded-[18px]"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <h3 className="text-[15px] font-semibold text-[#101828]">
+              Receipt {latestPayment.receiptRef}
+            </h3>
+            <div className="mt-3 space-y-1.5 rounded-[12px] border border-[#EAECF0] bg-[#F7F8FA] p-3 text-[12px]">
+              <div className="flex justify-between">
+                <span className="text-[#667085]">Reference</span>
+                <span className="font-semibold text-[#101828]">{latestPayment.title}</span>
+              </div>
+              <div className="flex justify-between">
+                <span className="text-[#667085]">Date</span>
+                <span className="font-semibold text-[#101828]">{latestPayment.date}</span>
+              </div>
+              <div className="flex justify-between">
+                <span className="text-[#667085]">Method</span>
+                <span className="font-semibold text-[#101828]">
+                  {latestPayment.methodLabel}
+                </span>
+              </div>
+              <div className="flex justify-between border-t border-[#EAECF0] pt-2">
+                <span className="font-semibold text-[#101828]">Amount Paid</span>
+                <span className="font-bold text-[#12B76A]">
+                  ₹{latestPayment.amount.toLocaleString('en-IN')}
+                </span>
+              </div>
+            </div>
             <button
               type="button"
-              onClick={() => setLedgerModalOpen(false)}
+              onClick={() => setReceiptModalOpen(false)}
               className="mt-4 w-full rounded-full bg-[#101828] py-2.5 text-[12.5px] font-semibold text-white"
             >
-              Close Ledger
+              Close Receipt
             </button>
           </div>
         </div>
