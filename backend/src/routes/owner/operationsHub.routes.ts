@@ -659,18 +659,30 @@ ownerDashboardRouter.get('/', async (_req, res, next) => {
       };
     });
 
-    const weeklyData = Array.from({ length: 7 }).map((_, i) => {
-      const totalUpi = payments
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+    const weeklyData = Array.from({ length: 7 }).map((_, idx) => {
+      const offsetDays = 6 - idx;
+      const dayStart = new Date(today.getTime() - offsetDays * 86400000);
+      const dayEnd = new Date(dayStart.getTime() + 86400000);
+      const dayPayments = payments.filter(
+        (p) => p.paidAt >= dayStart && p.paidAt < dayEnd,
+      );
+      const upiAmount = dayPayments
         .filter((p) => p.method !== 'CASH')
         .reduce((s, p) => s + p.amount, 0);
-      const totalCash = payments
+      const cashAmount = dayPayments
         .filter((p) => p.method === 'CASH')
         .reduce((s, p) => s + p.amount, 0);
+      const label =
+        offsetDays === 0
+          ? 'Today'
+          : dayStart.toLocaleDateString('en-US', { weekday: 'short' });
       return {
-        id: `w-${i}`,
-        day: ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Today'][i],
-        upiAmount: Math.max(1500, Math.round(totalUpi / (7 - (i % 4)))),
-        cashAmount: Math.max(500, Math.round(totalCash / (7 - (i % 3)))),
+        id: `w-${idx}`,
+        day: label,
+        upiAmount,
+        cashAmount,
       };
     });
 
