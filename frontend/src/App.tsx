@@ -156,6 +156,8 @@ export function App() {
   const [manualStudentQuery, setManualStudentQuery] = useState('');
   const [manualGovtId4, setManualGovtId4] = useState('');
   const [manualOverrideNote, setManualOverrideNote] = useState('');
+  const [selectedRequestId, setSelectedRequestId] = useState<string | null>(null);
+  const [selectedTicketId, setSelectedTicketId] = useState<string | null>(null);
 
   const loadStaffDashboard = useCallback(async () => {
     try {
@@ -718,15 +720,20 @@ export function App() {
           />
         ) : activeNav === 'request-details' ? (
           <RequestDetailsView
+            selectedRequestId={selectedRequestId}
             onBack={() => setActiveNav('student-home')}
             onProfileClick={() => setActiveNav('student-profile')}
+            onCreateRequest={() => setActiveNav('create-request')}
             onToast={showToast}
           />
         ) : activeNav === 'create-request' ? (
           <CreateRequestView
             onBack={() => setActiveNav('student-home')}
             onProfileClick={() => setActiveNav('student-profile')}
-            onTrackRequests={() => setActiveNav('request-details')}
+            onTrackRequests={(requestId) => {
+              if (requestId) setSelectedRequestId(requestId);
+              setActiveNav('request-details');
+            }}
             onToast={showToast}
           />
         ) : activeNav === 'student-facilities' ? (
@@ -734,26 +741,35 @@ export function App() {
             onBack={() => setActiveNav('student-home')}
             onProfileClick={() => setActiveNav('student-profile')}
             onReportIssueClick={() => setActiveNav('create-facility-ticket')}
-            onViewTicketDetails={() => setActiveNav('ticket-details')}
+            onViewTicketDetails={(ticketId) => {
+              if (ticketId) setSelectedTicketId(ticketId);
+              setActiveNav('ticket-details');
+            }}
             onToast={showToast}
           />
         ) : activeNav === 'create-facility-ticket' ? (
           <CreateFacilityTicketView
             onBack={() => setActiveNav('student-facilities')}
             onProfileClick={() => setActiveNav('student-profile')}
-            onTicketSubmitted={({ category, location }) => {
+            onTicketSubmitted={({ id, category, location }) => {
               prependActivity({
                 actorName: authUser?.fullName ?? 'Student',
                 description: `Reported ${category} maintenance issue`,
                 meta: `${location} • Maintenance Ticket`,
                 type: 'swap',
               });
-              setActiveNav('student-facilities');
+              if (id) {
+                setSelectedTicketId(id);
+                setActiveNav('ticket-details');
+              } else {
+                setActiveNav('student-facilities');
+              }
             }}
             onToast={showToast}
           />
         ) : activeNav === 'ticket-details' ? (
           <TicketDetailsView
+            selectedTicketId={selectedTicketId}
             onBack={() => setActiveNav('student-facilities')}
             onProfileClick={() => setActiveNav('student-profile')}
             onToast={showToast}
@@ -780,7 +796,7 @@ export function App() {
         ) : activeNav === 'my-membership' ? (
           <MyMembershipView
             onBack={() => setActiveNav('student-profile')}
-            onNavigateToRequests={() => setActiveNav('create-request')}
+            onNavigateToRequests={() => setActiveNav('request-details')}
             onToast={showToast}
           />
         ) : activeNav === 'home' ? (
