@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
   AlertTriangle,
   Building2,
@@ -9,6 +9,7 @@ import {
 } from 'lucide-react';
 import {
   type BackendUserDto,
+  fetchPublicBranches,
   isSupabaseFrontendConfigured,
   mapBackendRoleToFrontend,
   sendSupabasePasswordReset,
@@ -43,6 +44,24 @@ export function AuthPortalView({
 }: AuthPortalViewProps) {
   const [authMode, setAuthMode] = useState<AuthModeId>('login');
   const [selectedRole, setSelectedRole] = useState<AuthRoleId>('student');
+  const [liveBranchOptions, setLiveBranchOptions] = useState<string[]>(branchOptions);
+
+  useEffect(() => {
+    let active = true;
+    fetchPublicBranches()
+      .then((list) => {
+        if (!active || list.length === 0) return;
+        const labels = list.map((b) => `${b.name} (${b.code})`);
+        setLiveBranchOptions(labels);
+        if (!labels.includes(selectedBranch)) {
+          onChangeBranch(labels[0]);
+        }
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Supabase Password Recovery Modal state
   const [forgotOpen, setForgotOpen] = useState(false);
@@ -217,7 +236,7 @@ export function AuthPortalView({
                 key={selectedRole}
                 selectedRole={selectedRole}
                 selectedBranch={selectedBranch}
-                branchOptions={branchOptions}
+                branchOptions={liveBranchOptions}
                 onChangeBranch={onChangeBranch}
                 onOpenForgot={() => setForgotOpen(true)}
                 onLoginSuccess={(user) => handleBackendSuccess(user, 'Signed in')}
@@ -227,7 +246,7 @@ export function AuthPortalView({
               <RegisterFormSection
                 selectedRole={selectedRole}
                 selectedBranch={selectedBranch}
-                branchOptions={branchOptions}
+                branchOptions={liveBranchOptions}
                 onChangeBranch={onChangeBranch}
                 onSwitchToLogin={() => setAuthMode('login')}
                 onRegisterSuccess={(user) =>

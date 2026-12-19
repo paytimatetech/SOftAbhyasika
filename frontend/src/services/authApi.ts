@@ -39,7 +39,24 @@ export function mapBackendRoleToFrontend(
   return 'student';
 }
 
+export interface PublicBranchOption {
+  id: string;
+  code: string;
+  name: string;
+  address: string;
+  openingHours: string;
+}
+
+export async function fetchPublicBranches(): Promise<PublicBranchOption[]> {
+  const res = await fetch('/api/auth/branches', { method: 'GET' });
+  if (!res.ok) return [];
+  const data = (await res.json()) as { success?: boolean; branches?: PublicBranchOption[] };
+  return Array.isArray(data.branches) ? data.branches : [];
+}
+
 export function branchLabelToCode(branchLabel: string): string {
+  const codeMatch = /\b(BR-\d{2,})\b/i.exec(branchLabel);
+  if (codeMatch) return codeMatch[1].toUpperCase();
   const lower = branchLabel.toLowerCase();
   if (lower.includes('fc')) return 'BR-02';
   if (lower.includes('kothrud')) return 'BR-03';
@@ -284,7 +301,11 @@ export async function registerWithSupabase(payload: {
               library_name: payload.libraryName,
               library_address: payload.libraryAddress,
             }
-          : {}),
+          : payload.branchCode
+            ? {
+                branch_code: payload.branchCode,
+              }
+            : {}),
       },
     },
   });

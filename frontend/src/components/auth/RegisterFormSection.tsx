@@ -293,7 +293,7 @@ export function RegisterFormSection({
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <div>
             <label className="text-[11px] font-semibold text-[#344054]">
-              Target Branch
+              Select Library to Join *
             </label>
             <select
               value={selectedBranch}
