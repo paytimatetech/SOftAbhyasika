@@ -40,6 +40,7 @@ import {
   staffSeatsRouter,
 } from './routes/staff/seatsAndLockers.routes.js';
 import { staffStudentsRouter } from './routes/staff/students.routes.js';
+import { studentModulesRouter } from './routes/student/studentModules.routes.js';
 import { studentSelfRouter } from './routes/student/studentSelf.routes.js';
 
 export function createApp() {
@@ -88,6 +89,7 @@ export function createApp() {
 
   // Student Self-Service Portal Routes
   app.use('/api/student', studentSelfRouter);
+  app.use('/api/student', studentModulesRouter);
 
   // 404 & Error Sanitization
   app.use(notFoundHandler);
