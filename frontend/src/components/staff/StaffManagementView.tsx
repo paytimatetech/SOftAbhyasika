@@ -48,11 +48,14 @@ export function StaffManagementView({
   const [addModalOpen, setAddModalOpen] = useState(false);
 
   // Add New Staff Draft
+  const [branchOptions, setBranchOptions] = useState<{ id: string; name: string; code: string }[]>([]);
   const [newName, setNewName] = useState('');
   const [newPhone, setNewPhone] = useState('');
+  const [newEmail, setNewEmail] = useState('');
+  const [newPassword, setNewPassword] = useState('');
   const [newRoleTitle, setNewRoleTitle] = useState('Front Desk Assistant');
   const [newRoleCat, setNewRoleCat] = useState<Exclude<StaffRoleCategory, 'all'>>('front-desk');
-  const [newBranch, setNewBranch] = useState('Main Branch • Pune');
+  const [newBranch, setNewBranch] = useState('');
   const [newShiftId, setNewShiftId] = useState<'shift-1' | 'shift-2' | 'shift-3'>('shift-1');
   const [newSalary, setNewSalary] = useState('18000');
 
@@ -63,6 +66,7 @@ export function StaffManagementView({
         setRoster(data.roster);
         setShifts(data.shifts);
         if (data.branches.length > 0) {
+          setBranchOptions(data.branches);
           setNewBranch(data.branches[0].name);
         }
       } catch (err) {
@@ -154,16 +158,27 @@ export function StaffManagementView({
 
   const handleCreateStaff = async () => {
     const trimmedName = newName.trim();
+    const trimmedEmail = newEmail.trim().toLowerCase();
     const parsedSalary = Number(newSalary.replace(/[^0-9]/g, '')) || 18000;
     if (!trimmedName || newPhone.replace(/\D/g, '').length < 10) {
       onToast('Enter staff full name and 10-digit mobile number');
       return;
     }
+    if (!trimmedEmail || !trimmedEmail.includes('@')) {
+      onToast('Enter a valid login email address for the staff member');
+      return;
+    }
+    if (newPassword.trim() && newPassword.trim().length < 8) {
+      onToast('Temporary password must be at least 8 characters');
+      return;
+    }
 
     try {
-      const created = await createOwnerStaffMember({
+      const { staff: created, supabaseProvisioned } = await createOwnerStaffMember({
         fullName: trimmedName,
         phone: newPhone.trim(),
+        email: trimmedEmail,
+        tempPassword: newPassword.trim() || undefined,
         roleTitle: newRoleTitle.trim() || 'Desk Staff',
         roleCategory: newRoleCat,
         branchName: newBranch,
@@ -172,9 +187,15 @@ export function StaffManagementView({
       });
 
       setRoster((prev) => [created, ...prev]);
-      onToast(`Provisioned ${created.name} (${created.empCode}) in PostgreSQL`);
+      onToast(
+        supabaseProvisioned
+          ? `Staff ${created.name} (${created.empCode}) ready to sign in with ${trimmedEmail}`
+          : `Saved ${created.name} (${created.empCode})! Ask staff to sign up once with ${trimmedEmail} to activate login (auto-links as STAFF).`,
+      );
       setNewName('');
       setNewPhone('');
+      setNewEmail('');
+      setNewPassword('');
       setAddModalOpen(false);
     } catch (err) {
       onToast(err instanceof Error ? err.message : 'Failed to add staff member');
@@ -657,15 +678,42 @@ export function StaffManagementView({
 
               <div className="grid grid-cols-2 gap-2.5">
                 <div>
+                  <label className="text-[11px] font-semibold text-[#344054]">Login Email *</label>
+                  <input
+                    type="email"
+                    value={newEmail}
+                    onChange={(e) => setNewEmail(e.target.value)}
+                    placeholder="staff@email.com"
+                    className="mt-1 h-[38px] w-full rounded-[9px] border border-[#EAECF0] bg-[#F7F8FA] px-3 text-[12px] text-[#101828]"
+                  />
+                </div>
+                <div>
+                  <label className="text-[11px] font-semibold text-[#344054]">
+                    Temp Password
+                  </label>
+                  <input
+                    type="password"
+                    value={newPassword}
+                    onChange={(e) => setNewPassword(e.target.value)}
+                    placeholder="Min 8 chars"
+                    className="mt-1 h-[38px] w-full rounded-[9px] border border-[#EAECF0] bg-[#F7F8FA] px-3 text-[12px] text-[#101828]"
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 gap-2.5">
+                <div>
                   <label className="text-[11px] font-semibold text-[#344054]">Branch</label>
                   <select
                     value={newBranch}
                     onChange={(e) => setNewBranch(e.target.value)}
                     className="mt-1 h-[38px] w-full rounded-[9px] border border-[#EAECF0] bg-[#F7F8FA] px-2.5 text-[12px] text-[#101828]"
                   >
-                    <option value="Main Branch • Pune">Main Branch • Pune</option>
-                    <option value="FC Road Annexe">FC Road Annexe</option>
-                    <option value="Kothrud Study Wing">Kothrud Study Wing</option>
+                    {branchOptions.map((b) => (
+                      <option key={b.id} value={b.name}>
+                        {b.name} ({b.code})
+                      </option>
+                    ))}
                   </select>
                 </div>
                 <div>

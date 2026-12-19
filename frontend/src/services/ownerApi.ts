@@ -195,20 +195,26 @@ export async function fetchOwnerStaffRoster(): Promise<{
 export async function createOwnerStaffMember(payload: {
   fullName: string;
   phone: string;
+  email: string;
+  tempPassword?: string;
   roleTitle: string;
   roleCategory: Exclude<StaffRoleCategory, 'all'>;
   branchName: string;
   shiftId: 'shift-1' | 'shift-2' | 'shift-3';
   monthlySalary: number;
-}): Promise<StaffRosterMember> {
-  const data = await apiRequest<{ success: true; staff: StaffRosterMember }>(
-    '/owner/staff',
-    {
-      method: 'POST',
-      body: JSON.stringify(payload),
-    },
-  );
-  return data.staff;
+}): Promise<{ staff: StaffRosterMember; supabaseProvisioned: boolean }> {
+  const data = await apiRequest<{
+    success: true;
+    supabaseProvisioned?: boolean;
+    staff: StaffRosterMember;
+  }>('/owner/staff', {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  });
+  return {
+    staff: data.staff,
+    supabaseProvisioned: Boolean(data.supabaseProvisioned),
+  };
 }
 
 export async function updateOwnerStaffMember(

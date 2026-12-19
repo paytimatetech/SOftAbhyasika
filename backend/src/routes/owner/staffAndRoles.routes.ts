@@ -287,12 +287,14 @@ ownerStaffRouter.post(
 
       res.status(201).json({
         success: true,
+        supabaseProvisioned: Boolean(supabaseUid),
         staff: {
           id: created.profile.id,
           empCode: created.profile.empCode,
           initials,
           name: created.user.fullName,
           phone: created.user.phone,
+          email: created.user.email,
           roleTitle: created.profile.roleTitle,
           roleCategory: created.profile.roleCategory,
           branch: targetBranch.name,
