@@ -1,8 +1,10 @@
-import { useEffect, useState } from 'react';
-import { QrCode, X } from 'lucide-react';
+import { useCallback, useEffect, useState } from 'react';
+import { Copy, QrCode, RefreshCw, X } from 'lucide-react';
 import type { BackendUserDto } from '../../services/authApi';
 import {
+  fetchMyPassQr,
   fetchMyStudentSnapshot,
+  type LiveStudentPassQr,
   type LiveStudentSnapshot,
 } from '../../services/studentApi';
 import type { NavTabId, StudentHomeRequestItem } from '../../types/dashboard';
@@ -38,6 +40,28 @@ export function StudentHomeView({
     'home' | 'attendance' | 'fees' | 'requests' | 'more'
   >('home');
   const [seatQrOpen, setSeatQrOpen] = useState(false);
+  const [passQr, setPassQr] = useState<LiveStudentPassQr | null>(null);
+  const [qrLoading, setQrLoading] = useState(false);
+  const [qrError, setQrError] = useState<string | null>(null);
+
+  const loadPassQr = useCallback(async () => {
+    setQrLoading(true);
+    setQrError(null);
+    try {
+      const res = await fetchMyPassQr();
+      setPassQr(res.qr);
+    } catch (err) {
+      setQrError(err instanceof Error ? err.message : 'Unable to generate QR pass');
+    } finally {
+      setQrLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (seatQrOpen) {
+      void loadPassQr();
+    }
+  }, [seatQrOpen, loadPassQr]);
 
   useEffect(() => {
     let cancelled = false;
@@ -208,17 +232,59 @@ export function StudentHomeView({
               </button>
             </div>
 
-            <div className="mx-auto mt-4 flex h-36 w-36 items-center justify-center rounded-[14px] border border-dashed border-[#101828] bg-[#F7F8FA]">
-              <QrCode className="h-24 w-24 text-[#101828]" strokeWidth={1.4} />
+            <div className="mx-auto mt-4 flex h-48 w-48 items-center justify-center overflow-hidden rounded-[14px] border border-[#EAECF0] bg-white p-2 shadow-inner">
+              {qrLoading ? (
+                <div className="flex flex-col items-center gap-2 text-[11px] text-[#667085]">
+                  <RefreshCw className="h-5 w-5 animate-spin text-[#101828]" />
+                  <span>Signing pass…</span>
+                </div>
+              ) : qrError ? (
+                <div className="px-2 text-center text-[11px] text-[#F04438]">
+                  {qrError}
+                </div>
+              ) : passQr ? (
+                <img
+                  src={passQr.dataUrl}
+                  alt="Signed Student Attendance QR Pass"
+                  className="h-full w-full object-contain"
+                />
+              ) : (
+                <QrCode className="h-24 w-24 text-[#101828]" strokeWidth={1.4} />
+              )}
             </div>
+
+            {passQr && (
+              <div className="mt-3 flex items-center justify-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => void loadPassQr()}
+                  className="inline-flex items-center gap-1 rounded-full border border-[#EAECF0] bg-[#F7F8FA] px-3 py-1 text-[11px] font-semibold text-[#101828] hover:bg-[#EAECF0]"
+                >
+                  <RefreshCw className="h-3 w-3" />
+                  <span>Refresh Pass</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    void navigator.clipboard?.writeText(passQr.token);
+                    onToast?.('Signed QR pass token copied');
+                  }}
+                  className="inline-flex items-center gap-1 rounded-full bg-[#101828] px-3 py-1 text-[11px] font-semibold text-white hover:bg-[#1D2939]"
+                >
+                  <Copy className="h-3 w-3" />
+                  <span>Copy Token</span>
+                </button>
+              </div>
+            )}
 
             <p className="mt-3 text-[12px] font-semibold text-[#101828]">
               {studentName}
               {membership ? ` • ${membership.shiftName}` : ''}
             </p>
-            <p className="mt-0.5 text-[11px] text-[#667085]">
-              {studentCode ? `${studentCode} • ` : ''}
-              {branchName}
+            <p className="mt-0.5 text-[10.5px] text-[#667085]">
+              {passQr
+                ? `Valid for 5 min • ${branchName} (expires ${new Date(passQr.expiresAtIso).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' })})`
+                : `${studentCode ? `${studentCode} • ` : ''}${branchName}`}
             </p>
 
             <button

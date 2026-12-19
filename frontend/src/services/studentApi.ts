@@ -435,3 +435,25 @@ export async function postMyFacilityTicketReply(
     body: JSON.stringify({ message }),
   });
 }
+
+// ============================================================
+// 7. Signed Rotating Student QR Attendance Pass
+// ============================================================
+
+export interface LiveStudentPassQr {
+  token: string;
+  dataUrl: string;
+  expiresAtIso: string;
+  ttlSeconds: number;
+  studentCode: string;
+  studentName: string;
+  branchName: string;
+  status: string;
+}
+
+export async function fetchMyPassQr(): Promise<{
+  success: true;
+  qr: LiveStudentPassQr;
+}> {
+  return apiRequest('/student/pass-qr');
+}
