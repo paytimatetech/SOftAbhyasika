@@ -122,6 +122,7 @@ export function App() {
   const [selectedShift, setSelectedShift] = useState('Shift 1 • Morning');
   const [activeRole, setActiveRole] = useState<AuthRoleId>('student');
   const [authUser, setAuthUser] = useState<BackendUserDto | null>(null);
+  const [authChecking, setAuthChecking] = useState(true);
   const [activeNav, setActiveNav] = useState<NavTabId>('auth');
   const [plansConfigTab, setPlansConfigTab] = useState<PlansConfigTabId>('plans');
   const [isAddingStudent, setIsAddingStudent] = useState(false);
@@ -190,15 +191,19 @@ export function App() {
   useEffect(() => {
     let cancelled = false;
     void (async () => {
-      const user = await restoreAuthenticatedUser();
-      if (cancelled || !user) return;
-      const role = mapBackendRoleToFrontend(user.role);
-      setAuthUser(user);
-      setActiveRole(role);
-      if (user.branch?.name) {
-        setSelectedBranch(user.branch.name);
+      try {
+        const user = await restoreAuthenticatedUser();
+        if (cancelled || !user) return;
+        const role = mapBackendRoleToFrontend(user.role);
+        setAuthUser(user);
+        setActiveRole(role);
+        if (user.branch?.name) {
+          setSelectedBranch(user.branch.name);
+        }
+        setActiveNav((prev) => (prev === 'auth' ? ROLE_HOME_NAV[role] : prev));
+      } finally {
+        if (!cancelled) setAuthChecking(false);
       }
-      setActiveNav((prev) => (prev === 'auth' ? ROLE_HOME_NAV[role] : prev));
     })();
     const subscription = supabase?.auth.onAuthStateChange((event) => {
       if (event === 'SIGNED_OUT') {
@@ -308,7 +313,7 @@ export function App() {
 
   const handleSelectNav = (id: NavTabId) => {
     setIsAddingStudent(false);
-    if (id === 'auth') {
+    if (id === 'auth' || !authUser) {
       void logoutSession();
       setAuthUser(null);
       setActiveNav('auth');
@@ -331,11 +336,53 @@ export function App() {
 
   const visibleActivities = activities.slice(0, 4);
 
+  if (authChecking) {
+    return (
+      <div className="flex min-h-screen w-full items-center justify-center bg-[#F7F8FA]">
+        <div className="flex flex-col items-center gap-3 rounded-[16px] border border-[#EAECF0] bg-white px-8 py-6 shadow-sm">
+          <div className="h-7 w-7 animate-spin rounded-full border-2 border-[#EAECF0] border-t-[#101828]" />
+          <p className="text-[12.5px] font-medium text-[#667085]">
+            Verifying secure session…
+          </p>
+        </div>
+      </div>
+    );
+  }
+
+  // Strict Security Gate: Nobody can view any app module without a verified Supabase login.
+  if (!authUser || activeNav === 'auth') {
+    return (
+      <>
+        <AuthPortalView
+          selectedBranch={selectedBranch}
+          branchOptions={branchOptions}
+          onChangeBranch={(branch) => setSelectedBranch(branch)}
+          onAuthenticated={(role, targetNav, msg, user) => {
+            if (!user) return;
+            setAuthUser(user);
+            setActiveRole(role);
+            setIsAddingStudent(false);
+            setActiveNav(targetNav);
+            showToast(msg);
+          }}
+          onToast={showToast}
+        />
+        {toastMessage && (
+          <div className="fixed bottom-6 left-1/2 z-50 w-[calc(100%-32px)] max-w-[380px] -translate-x-1/2 rounded-[12px] bg-[#101828] px-3.5 py-2.5 text-[12px] font-medium text-white shadow-[0_8px_24px_rgba(16,24,40,0.22)]">
+            <div className="flex items-center gap-2">
+              <CheckCircle2 className="h-4 w-4 shrink-0 text-[#12B76A]" strokeWidth={2} />
+              <span>{toastMessage}</span>
+            </div>
+          </div>
+        )}
+      </>
+    );
+  }
+
   return (
     <div className="min-h-screen w-full bg-[#F7F8FA] md:flex">
       {/* Tablet & Laptop Sidebar Navigation */}
-      {activeNav !== 'auth' && (
-        <SidebarNav
+      <SidebarNav
           activeRole={activeRole}
           activeNav={activeNav}
           authUser={authUser}
@@ -351,12 +398,11 @@ export function App() {
           selectedBranch={selectedBranch}
           selectedShift={selectedShift}
         />
-      )}
 
       {/* Fluid Main App Viewport (Full width on iPhone/Android, fills remaining space on Tablet/Laptop) */}
       <div
         className={`relative min-h-screen min-w-0 flex-1 bg-[#F7F8FA] ${
-          isAddingStudent || activeNav === 'auth' ? '' : 'pb-[92px] md:pb-10'
+          isAddingStudent ? '' : 'pb-[92px] md:pb-10'
         }`}
       >
         {/* Top Header for Home view only (all dedicated screens provide their own top bars) */}
@@ -389,27 +435,8 @@ export function App() {
           />
         )}
 
-        {/* Main Screen Router */}
-        {activeNav === 'auth' ? (
-          <AuthPortalView
-            selectedBranch={selectedBranch}
-            branchOptions={branchOptions}
-            onChangeBranch={(branch) => setSelectedBranch(branch)}
-            onAuthenticated={(role, targetNav, msg, user) => {
-              setAuthUser(user ?? null);
-              setActiveRole(role);
-              setIsAddingStudent(false);
-              setActiveNav(targetNav);
-              showToast(msg);
-            }}
-            onBackToWorkspace={(role) => {
-              setActiveRole(role);
-              setIsAddingStudent(false);
-              setActiveNav(ROLE_HOME_NAV[role]);
-            }}
-            onToast={showToast}
-          />
-        ) : isAddingStudent ? (
+        {/* Main Screen Router (Protected — authUser is guaranteed) */}
+        {isAddingStudent ? (
           <AddStudentView
             onBack={() => setIsAddingStudent(false)}
             onClose={() => setIsAddingStudent(false)}
@@ -947,7 +974,6 @@ export function App() {
 
         {/* Mobile Fixed Bottom Navigation Bar (hidden on Tablet/Laptop, Add Student, and dedicated Student Profile/Edit footer screens) */}
         {!isAddingStudent &&
-          activeNav !== 'auth' &&
           activeNav !== 'student-home' &&
           activeNav !== 'student-notifications' &&
           activeNav !== 'student-attendance' &&

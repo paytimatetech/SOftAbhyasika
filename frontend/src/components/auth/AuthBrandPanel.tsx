@@ -1,18 +1,9 @@
-import { Building2, CheckCircle2, Lock, QrCode, ShieldCheck, Users } from 'lucide-react';
-import type { AuthRoleId } from '../../types/dashboard';
-
-interface AuthBrandPanelProps {
-  selectedRole: AuthRoleId;
-  onQuickDemoLogin: (role: AuthRoleId) => void;
-}
+import { Building2, CheckCircle2, Lock, QrCode, ShieldCheck } from 'lucide-react';
 
 /**
- * Desktop/Tablet left-hand presentation column highlighting AMS Library features & quick portal demo buttons.
+ * Desktop/Tablet left-hand presentation column highlighting AMS Library security & portal features.
  */
-export function AuthBrandPanel({
-  selectedRole,
-  onQuickDemoLogin,
-}: AuthBrandPanelProps) {
+export function AuthBrandPanel() {
   return (
     <aside className="hidden flex-col justify-between rounded-[22px] bg-[#101828] p-7 text-white shadow-[0_12px_36px_rgba(16,24,40,0.16)] lg:col-span-5 lg:flex">
       <div>
@@ -34,7 +25,7 @@ export function AuthBrandPanel({
           Unified Study Hall Operations for Students, Staff &amp; Owners.
         </h3>
         <p className="mt-3 text-[13.5px] leading-relaxed text-white/75">
-          Manage real-time desk occupancy, QR gate check-ins, locker vaults,
+          Manage real-time desk occupancy, signed QR gate check-ins, locker vaults,
           automated fee reminders, and multi-branch revenue ledgers from one portal.
         </p>
 
@@ -43,10 +34,10 @@ export function AuthBrandPanel({
             <QrCode className="mt-0.5 h-4.5 w-4.5 shrink-0 text-[#2684E8]" />
             <div>
               <p className="text-[13px] font-semibold text-white">
-                Instant QR Desk Check-In &amp; Turnstile Sync
+                Rotating Signed QR Attendance Passes
               </p>
               <p className="text-[11.5px] text-white/65">
-                OTP-verified student passes with 60 FPS gate scanner support.
+                HMAC-signed student passes expire every 5 minutes to prevent sharing or forgery.
               </p>
             </div>
           </div>
@@ -70,7 +61,7 @@ export function AuthBrandPanel({
                 Multi-Branch Capacity &amp; Locker Control
               </p>
               <p className="text-[11.5px] text-white/65">
-                Monitor Main Branch, FC Road Annexe &amp; Kothrud Wing live.
+                Live desk inventory, requests, and maintenance tickets synced via PostgreSQL.
               </p>
             </div>
           </div>
@@ -79,39 +70,17 @@ export function AuthBrandPanel({
 
       <div className="mt-8 border-t border-white/10 pt-5">
         <div className="flex items-center justify-between text-[11px] font-semibold uppercase tracking-[0.06em] text-white/60">
-          <span>Quick Supabase Sign-In</span>
+          <span className="inline-flex items-center gap-1.5">
+            <Lock className="h-3.5 w-3.5 text-[#2684E8]" /> Login Required
+          </span>
           <span className="inline-flex items-center gap-1 text-[#12B76A]">
             <CheckCircle2 className="h-3.5 w-3.5" /> Supabase Auth
           </span>
         </div>
-
-        <div className="mt-3 grid grid-cols-3 gap-2">
-          {(
-            [
-              { id: 'student', label: 'Student', icon: Users },
-              { id: 'staff', label: 'Staff Desk', icon: Lock },
-              { id: 'owner', label: 'Owner HQ', icon: Building2 },
-            ] as const
-          ).map((item) => {
-            const Icon = item.icon;
-            const active = selectedRole === item.id;
-            return (
-              <button
-                key={item.id}
-                type="button"
-                onClick={() => onQuickDemoLogin(item.id)}
-                className={`flex flex-col items-center gap-1 rounded-[12px] border px-2.5 py-2.5 text-[11.5px] font-semibold transition-colors ${
-                  active
-                    ? 'border-[#2684E8] bg-[#2684E8]/20 text-white'
-                    : 'border-white/15 bg-white/5 text-white/80 hover:bg-white/10'
-                }`}
-              >
-                <Icon className="h-4 w-4" strokeWidth={1.9} />
-                <span>{item.label}</span>
-              </button>
-            );
-          })}
-        </div>
+        <p className="mt-2 text-[11.5px] leading-relaxed text-white/60">
+          Access to Student, Staff, and Owner portals is strictly protected by verified
+          Supabase authentication and server-side RBAC.
+        </p>
       </div>
     </aside>
   );

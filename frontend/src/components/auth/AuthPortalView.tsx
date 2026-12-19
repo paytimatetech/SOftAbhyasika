@@ -1,9 +1,7 @@
 import { useState } from 'react';
 import {
   AlertTriangle,
-  ArrowLeft,
   Building2,
-  Loader2,
   ShieldCheck,
   UserCheck,
   Users,
@@ -12,7 +10,6 @@ import {
 import {
   type BackendUserDto,
   isSupabaseFrontendConfigured,
-  loginWithSupabaseEmail,
   mapBackendRoleToFrontend,
   sendSupabasePasswordReset,
 } from '../../services/authApi';
@@ -31,7 +28,6 @@ interface AuthPortalViewProps {
     message: string,
     user?: BackendUserDto,
   ) => void;
-  onBackToWorkspace: (role: AuthRoleId) => void;
   onToast: (message: string) => void;
 }
 
@@ -43,12 +39,10 @@ export function AuthPortalView({
   branchOptions,
   onChangeBranch,
   onAuthenticated,
-  onBackToWorkspace,
   onToast,
 }: AuthPortalViewProps) {
   const [authMode, setAuthMode] = useState<AuthModeId>('login');
   const [selectedRole, setSelectedRole] = useState<AuthRoleId>('student');
-  const [demoLoadingRole, setDemoLoadingRole] = useState<AuthRoleId | null>(null);
 
   // Supabase Password Recovery Modal state
   const [forgotOpen, setForgotOpen] = useState(false);
@@ -72,37 +66,6 @@ export function AuthPortalView({
       `${actionText} • ${user.fullName} (${user.role})`,
       user,
     );
-  };
-
-  const handleQuickDemoLogin = async (role: AuthRoleId) => {
-    setSelectedRole(role);
-    if (!isSupabaseFrontendConfigured) {
-      onToast(
-        'Set VITE_SUPABASE_URL & VITE_SUPABASE_ANON_KEY in .env to enable Supabase Auth',
-      );
-      return;
-    }
-
-    setDemoLoadingRole(role);
-    const email =
-      role === 'student'
-        ? 'aarav.patel@abhyasika.com'
-        : role === 'staff'
-          ? 'rahul.desk@abhyasika.com'
-          : 'tejas.sharma@abhyasika.com';
-
-    try {
-      const user = await loginWithSupabaseEmail(email, 'Abhyasika@2026');
-      handleBackendSuccess(user, 'Signed in via Supabase');
-    } catch (err) {
-      const msg =
-        err instanceof Error
-          ? err.message
-          : 'Demo user not created in Supabase Auth yet — sign up or add credentials';
-      onToast(msg);
-    } finally {
-      setDemoLoadingRole(null);
-    }
   };
 
   const handleSendPasswordReset = async () => {
@@ -145,31 +108,16 @@ export function AuthPortalView({
             </div>
           </div>
 
-          <button
-            type="button"
-            onClick={() => onBackToWorkspace(selectedRole)}
-            className="inline-flex items-center gap-1.5 rounded-full border border-[#EAECF0] bg-[#F7F8FA] px-3 py-1.5 text-[11.5px] font-semibold text-[#101828] transition-colors hover:bg-[#EAECF0]"
-          >
-            <ArrowLeft className="h-3.5 w-3.5" strokeWidth={1.9} />
-            <span>
-              Preview{' '}
-              {selectedRole === 'student'
-                ? 'Student'
-                : selectedRole === 'staff'
-                  ? 'Staff'
-                  : 'Owner'}{' '}
-              UI
-            </span>
-          </button>
+          <span className="inline-flex items-center gap-1.5 rounded-full border border-[#D1FADF] bg-[#ECFDF3] px-3 py-1 text-[11px] font-semibold text-[#027A48]">
+            <ShieldCheck className="h-3.5 w-3.5" strokeWidth={2} />
+            <span>Protected Portal</span>
+          </span>
         </div>
       </header>
 
       {/* Main Responsive Split Container */}
       <main className="mx-auto grid w-full max-w-[1280px] grid-cols-1 gap-6 px-4 py-6 md:px-6 md:py-10 lg:grid-cols-12 lg:items-stretch">
-        <AuthBrandPanel
-          selectedRole={selectedRole}
-          onQuickDemoLogin={(role) => void handleQuickDemoLogin(role)}
-        />
+        <AuthBrandPanel />
 
         {/* Auth Form Card */}
         <section
@@ -288,35 +236,6 @@ export function AuthPortalView({
                 onToast={onToast}
               />
             )}
-
-            {/* Mobile/Tablet Quick Supabase Account Strip */}
-            <div className="mt-5 border-t border-[#EAECF0] pt-4 lg:hidden">
-              <p className="text-center text-[10.5px] font-semibold uppercase tracking-[0.06em] text-[#667085]">
-                Quick Supabase Login
-              </p>
-              <div className="mt-2.5 grid grid-cols-3 gap-2">
-                {(['student', 'staff', 'owner'] as const).map((r) => (
-                  <button
-                    key={r}
-                    type="button"
-                    disabled={demoLoadingRole !== null}
-                    onClick={() => void handleQuickDemoLogin(r)}
-                    className="inline-flex items-center justify-center gap-1 rounded-[10px] border border-[#EAECF0] bg-[#F7F8FA] py-2 text-[11.5px] font-semibold text-[#101828] hover:bg-[#EAECF0] disabled:opacity-60"
-                  >
-                    {demoLoadingRole === r && (
-                      <Loader2 className="h-3 w-3 animate-spin" />
-                    )}
-                    <span>
-                      {r === 'student'
-                        ? 'Student'
-                        : r === 'staff'
-                          ? 'Staff Desk'
-                          : 'Owner HQ'}
-                    </span>
-                  </button>
-                ))}
-              </div>
-            </div>
 
             <div className="mt-4 flex items-center justify-center gap-1.5 text-[11px] text-[#667085]">
               <ShieldCheck className="h-3.5 w-3.5 text-[#12B76A]" strokeWidth={2} />
