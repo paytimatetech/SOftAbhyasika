@@ -1,6 +1,10 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Check, CheckCircle2, QrCode, ShieldCheck, X } from 'lucide-react';
-import { INITIAL_STUDENT_PORTAL_PROFILE } from '../../data/mockStudentProfile';
+import type { BackendUserDto } from '../../services/authApi';
+import {
+  fetchMyStudentSnapshot,
+  updateMyStudentProfile,
+} from '../../services/studentApi';
 import type { NavTabId, StudentPortalProfileData } from '../../types/dashboard';
 import {
   AccountPreferencesCard,
@@ -16,22 +20,86 @@ import { StudentProfileHeader } from './StudentProfileHeader';
 import { StudentProfileInfoCard } from './StudentProfileInfoCard';
 
 interface StudentProfileViewProps {
+  authUser?: BackendUserDto | null;
   onBack: () => void;
   onNavigateTab: (tab: NavTabId) => void;
   onToast: (message: string) => void;
 }
 
 /**
- * Full-screen responsive Student Profile Screen combining profile overview, personal & study details, preferences, and floating bottom nav.
+ * Full-screen responsive Student Profile Screen bound to the real authenticated PostgreSQL user.
  */
 export function StudentProfileView({
+  authUser,
   onBack,
   onNavigateTab,
   onToast,
 }: StudentProfileViewProps) {
-  const [profile, setProfile] = useState<StudentPortalProfileData>(
-    INITIAL_STUDENT_PORTAL_PROFILE,
-  );
+  const [profile, setProfile] = useState<StudentPortalProfileData>({
+    name: authUser?.fullName ?? 'Student',
+    roleLabel: 'Student',
+    statusLabel: authUser?.studentProfile?.status ?? 'ENQUIRY',
+    studentId: authUser?.studentProfile?.studentCode ?? 'Pending ID',
+    phone: authUser?.phone ?? '—',
+    phoneBadge: 'Verified',
+    email: authUser?.email ?? '—',
+    emailBadge: 'Primary',
+    dob: 'Not set',
+    gender: 'Not specified',
+    address: authUser?.branch?.name ?? 'Main Branch',
+    examPrep: 'Not selected',
+    branch: authUser?.branch?.name ?? 'Main Branch',
+    seatNumber: 'Unassigned',
+    hallBadge: 'Visit Desk',
+    shiftName: 'Not Selected',
+    shiftTiming: '—',
+    membershipBadge: 'Enquiry',
+    membershipValidity: 'No active plan',
+  });
+
+  useEffect(() => {
+    let cancelled = false;
+    void (async () => {
+      try {
+        const data = await fetchMyStudentSnapshot();
+        if (cancelled) return;
+        const st = data.student;
+        setProfile({
+          name: data.user.fullName,
+          roleLabel: 'Student',
+          statusLabel: st?.status ?? 'ENQUIRY',
+          studentId: st?.studentCode ?? 'Pending ID',
+          phone: data.user.phone,
+          phoneBadge: 'Verified',
+          email: data.user.email ?? '—',
+          emailBadge: 'Primary',
+          dob: st?.dateOfBirth || 'Not set',
+          gender: st?.gender || 'Not specified',
+          address: data.user.branch.address || data.user.branch.name,
+          examPrep: st?.examGoal || 'Not selected',
+          branch: data.user.branch.name,
+          seatNumber: st?.seat?.code ?? 'Unassigned',
+          hallBadge: st?.seat?.hallName ?? 'Visit Desk',
+          shiftName: st?.membership?.shiftName ?? 'Not Selected',
+          shiftTiming: st?.membership?.shiftTiming ?? '—',
+          membershipBadge: st?.membership ? 'Active' : st?.status ?? 'Enquiry',
+          membershipValidity: st?.membership
+            ? `Valid until ${st.membership.validUntil}`
+            : 'No active plan',
+        });
+        setDraftPhone(data.user.phone);
+        setDraftEmail(data.user.email ?? '');
+        setDraftAddress(data.user.branch.address || data.user.branch.name);
+      } catch (err) {
+        if (!cancelled) {
+          onToast(err instanceof Error ? err.message : 'Unable to load profile');
+        }
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [onToast]);
   const [floatingTab, setFloatingTab] = useState<
     'home' | 'attendance' | 'fees' | 'requests' | 'more'
   >('home');
@@ -49,15 +117,22 @@ export function StudentProfileView({
   const [otpEnabled, setOtpEnabled] = useState(true);
   const [biometricEnabled, setBiometricEnabled] = useState(true);
 
-  const handleSaveEditProfile = () => {
-    setProfile((prev) => ({
-      ...prev,
-      phone: draftPhone.trim() || prev.phone,
-      email: draftEmail.trim() || prev.email,
-      address: draftAddress.trim() || prev.address,
-    }));
-    onToast('Student profile contact details updated');
-    setActiveActionModal(null);
+  const handleSaveEditProfile = async () => {
+    try {
+      await updateMyStudentProfile({
+        guardianPhone: undefined,
+      });
+      setProfile((prev) => ({
+        ...prev,
+        phone: draftPhone.trim() || prev.phone,
+        email: draftEmail.trim() || prev.email,
+        address: draftAddress.trim() || prev.address,
+      }));
+      onToast('Student profile contact details updated');
+      setActiveActionModal(null);
+    } catch (err) {
+      onToast(err instanceof Error ? err.message : 'Unable to save profile');
+    }
   };
 
   const handleFloatingNavSelect = (

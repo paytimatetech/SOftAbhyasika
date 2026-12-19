@@ -1,4 +1,9 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import type { BackendUserDto } from '../../services/authApi';
+import {
+  fetchMyStudentSnapshot,
+  updateMyStudentProfile,
+} from '../../services/studentApi';
 import type { EditStudentProfileFormState } from '../../types/dashboard';
 import {
   EditProfileHeader,
@@ -13,38 +18,64 @@ import {
 } from './EditProfileSections';
 
 interface EditStudentProfileViewProps {
+  authUser?: BackendUserDto | null;
   onBack: () => void;
   onCancel: () => void;
   onSaveProfile?: (updated: EditStudentProfileFormState) => void;
   onToast: (message: string) => void;
 }
 
-const INITIAL_EDIT_PROFILE_FORM: EditStudentProfileFormState = {
-  fullName: 'Rahul Sharma',
-  registeredPhone: '+91 98765 43242',
-  email: 'rahul@example.com',
-  guardianPhone: '+91 94220 18293',
-  dob: '12 Aug 2003',
-  gender: 'Male',
-  address: 'Flat 402, Shivneri Residency, Pune,\nMaharashtra 411041',
-  examFocus: 'UPSC Civil Services (IAS/IPS)',
-  photoVariant: 0,
-};
-
 /**
- * Full-screen responsive Edit Student Profile screen uniting photo editing, personal details, exam focus, and save confirmation.
+ * Full-screen responsive Edit Student Profile screen connected to PostgreSQL `/api/student/me`.
  */
 export function EditStudentProfileView({
+  authUser,
   onBack,
   onCancel,
   onSaveProfile,
   onToast,
 }: EditStudentProfileViewProps) {
-  const [form, setForm] = useState<EditStudentProfileFormState>(
-    INITIAL_EDIT_PROFILE_FORM,
-  );
+  const [form, setForm] = useState<EditStudentProfileFormState>({
+    fullName: authUser?.fullName ?? '',
+    registeredPhone: authUser?.phone ?? '',
+    email: authUser?.email ?? '',
+    guardianPhone: '',
+    dob: '',
+    gender: 'Male',
+    address: authUser?.branch?.name ?? '',
+    examFocus: '',
+    photoVariant: 0,
+  });
   const [customPhotoUrl, setCustomPhotoUrl] = useState<string | null>(null);
-  const [showSuccessToast, setShowSuccessToast] = useState(true);
+  const [showSuccessToast, setShowSuccessToast] = useState(false);
+
+  useEffect(() => {
+    let cancelled = false;
+    void (async () => {
+      try {
+        const data = await fetchMyStudentSnapshot();
+        if (cancelled) return;
+        setForm({
+          fullName: data.user.fullName,
+          registeredPhone: data.user.phone,
+          email: data.user.email ?? '',
+          guardianPhone: data.student?.guardianPhone ?? '',
+          dob: data.student?.dateOfBirth ?? '',
+          gender: data.student?.gender || 'Male',
+          address: data.user.branch.address || data.user.branch.name,
+          examFocus: data.student?.examGoal ?? '',
+          photoVariant: 0,
+        });
+      } catch (err) {
+        if (!cancelled) {
+          onToast(err instanceof Error ? err.message : 'Unable to load profile');
+        }
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [onToast]);
 
   const updateField = <K extends keyof EditStudentProfileFormState>(
     key: K,
@@ -53,15 +84,26 @@ export function EditStudentProfileView({
     setForm((prev) => ({ ...prev, [key]: val }));
   };
 
-  const handleSave = () => {
-    if (!form.fullName.trim() || !form.email.trim() || !form.dob.trim()) {
-      onToast('Please complete all required (*) fields');
+  const handleSave = async () => {
+    if (!form.fullName.trim()) {
+      onToast('Please enter your full name');
       return;
     }
 
-    setShowSuccessToast(true);
-    onSaveProfile?.(form);
-    onToast('Student profile saved');
+    try {
+      await updateMyStudentProfile({
+        fullName: form.fullName.trim(),
+        guardianPhone: form.guardianPhone.trim(),
+        dateOfBirth: form.dob.trim(),
+        gender: form.gender,
+        examGoal: form.examFocus.trim(),
+      });
+      setShowSuccessToast(true);
+      onSaveProfile?.(form);
+      onToast('Student profile saved to database');
+    } catch (err) {
+      onToast(err instanceof Error ? err.message : 'Failed to save student profile');
+    }
   };
 
   return (
@@ -70,7 +112,7 @@ export function EditStudentProfileView({
 
       <main className="mx-auto w-full max-w-[1440px] space-y-5 px-4 pt-4 md:px-6 md:pt-6 lg:px-8">
         <ProfilePhotoEditor
-          name={form.fullName}
+          name={form.fullName || 'Student'}
           photoVariant={form.photoVariant}
           customPhotoUrl={customPhotoUrl}
           onSelectCustomPhoto={(url) => {
@@ -105,7 +147,7 @@ export function EditStudentProfileView({
         onClose={() => setShowSuccessToast(false)}
       />
 
-      <EditProfileBottomBar onCancel={onCancel} onSave={handleSave} />
+      <EditProfileBottomBar onCancel={onCancel} onSave={() => void handleSave()} />
     </div>
   );
 }
