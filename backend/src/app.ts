@@ -40,6 +40,7 @@ import {
   staffSeatsRouter,
 } from './routes/staff/seatsAndLockers.routes.js';
 import { staffStudentsRouter } from './routes/staff/students.routes.js';
+import { studentSelfRouter } from './routes/student/studentSelf.routes.js';
 
 export function createApp() {
   const app = express();
@@ -84,6 +85,9 @@ export function createApp() {
   app.use('/api/staff/facilities', staffFacilitiesRouter);
   app.use('/api/staff/fees', staffFeesRouter);
   app.use('/api/staff/alerts', staffAlertsRouter);
+
+  // Student Self-Service Portal Routes
+  app.use('/api/student', studentSelfRouter);
 
   // 404 & Error Sanitization
   app.use(notFoundHandler);
