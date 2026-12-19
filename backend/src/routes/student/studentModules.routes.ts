@@ -351,12 +351,11 @@ studentModulesRouter.get('/attendance', async (req, res, next) => {
         const outTime = checkIn.checkOutAt ?? checkOut?.recordedAt ?? null;
         timing = outTime ? `${inStr} – ${formatTime12h(outTime)}` : `${inStr} – Active`;
         duration = checkIn.durationLabel ?? checkOut?.durationLabel ?? 'Active';
-      } else if (day <= cutoffDay && dayLogs.length === 0) {
+      } else if (day <= cutoffDay && dayLogs.length === 0 && logs.length > 0) {
         state = 'absent';
         timing = 'No check-in recorded';
         duration = '0h 00m';
-        // Only count elapsed days as absent when student has at least one admission or attendance log
-        if (logs.length > 0) absentDays += 1;
+        absentDays += 1;
       }
 
       return {

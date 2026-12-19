@@ -20,7 +20,9 @@ export function RecentAttendanceSection({
         <h2 className="text-[13.5px] font-semibold text-[#101828]">
           Recent Attendance
         </h2>
-        <span className="text-[11px] font-medium text-[#667085]">Last 3 sessions</span>
+        <span className="text-[11px] font-medium text-[#667085]">
+          {sessions.length} {sessions.length === 1 ? 'session' : 'sessions'}
+        </span>
       </div>
 
       {/* Session Cards */}
