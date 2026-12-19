@@ -189,7 +189,7 @@ export function StaffManagementView({
       setRoster((prev) => [created, ...prev]);
       onToast(
         supabaseProvisioned
-          ? `Staff ${created.name} (${created.empCode}) ready to sign in with ${trimmedEmail}`
+          ? `Staff ${created.name} (${created.empCode}) created! If email confirmation is on, confirm inbox link for ${trimmedEmail} then sign in with the temp password.`
           : `Saved ${created.name} (${created.empCode})! Ask staff to sign up once with ${trimmedEmail} to activate login (auto-links as STAFF).`,
       );
       setNewName('');

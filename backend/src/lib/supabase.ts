@@ -133,7 +133,9 @@ export async function verifySupabaseAccessToken(
 }
 
 /**
- * Best-effort admin provisioning in Supabase Auth when `SUPABASE_SECRET_KEY` is configured.
+ * Provisions a user in Supabase Auth:
+ * - Uses `auth.admin.createUser` (instant confirmed login) when `SUPABASE_SECRET_KEY` is configured.
+ * - Falls back to `auth.signUp` (sends real email verification link) when only the publishable key is configured.
  */
 export async function provisionSupabaseAuthUser(payload: {
   email?: string | null;
@@ -142,23 +144,50 @@ export async function provisionSupabaseAuthUser(payload: {
   fullName: string;
   role: 'OWNER' | 'STAFF' | 'STUDENT';
 }): Promise<string | null> {
-  if (!supabaseServerClient || !isSupabaseAdminConfigured) {
+  if (!supabaseServerClient) {
+    return null;
+  }
+
+  if (isSupabaseAdminConfigured) {
+    try {
+      const { data, error } = await supabaseServerClient.auth.admin.createUser({
+        email: payload.email || undefined,
+        phone: payload.phone || undefined,
+        password: payload.password,
+        email_confirm: Boolean(payload.email),
+        phone_confirm: Boolean(payload.phone),
+        user_metadata: {
+          full_name: payload.fullName,
+          requested_role: payload.role,
+        },
+      });
+      if (error || !data.user) {
+        return null;
+      }
+      return data.user.id;
+    } catch {
+      return null;
+    }
+  }
+
+  // Publishable-key fallback: register user via Supabase Auth signUp (requires email confirmation click)
+  if (!payload.email || !payload.password || payload.password.length < 8) {
     return null;
   }
 
   try {
-    const { data, error } = await supabaseServerClient.auth.admin.createUser({
-      email: payload.email || undefined,
-      phone: payload.phone || undefined,
+    const { data, error } = await supabaseServerClient.auth.signUp({
+      email: payload.email,
       password: payload.password,
-      email_confirm: Boolean(payload.email),
-      phone_confirm: Boolean(payload.phone),
-      user_metadata: {
-        full_name: payload.fullName,
-        requested_role: payload.role,
+      options: {
+        data: {
+          full_name: payload.fullName,
+          phone: payload.phone ?? undefined,
+          requested_role: payload.role,
+        },
       },
     });
-    if (error || !data.user) {
+    if (error || !data.user?.id) {
       return null;
     }
     return data.user.id;
