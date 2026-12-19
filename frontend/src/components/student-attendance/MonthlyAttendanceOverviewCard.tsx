@@ -1,5 +1,10 @@
 interface MonthlyAttendanceOverviewCardProps {
-  selectedMonth: string;
+  monthLabel: string;
+  monthLongUpper: string;
+  ratePct: number;
+  presentDays: number;
+  absentDays: number;
+  lateDays: number;
 }
 
 /**
@@ -52,13 +57,14 @@ export function CircularAttendanceProgress({ percent }: { percent: number }) {
  * Monthly Attendance Overview card featuring period badges, 86% circular progress, and Present/Absent/Late rows.
  */
 export function MonthlyAttendanceOverviewCard({
-  selectedMonth,
+  monthLabel,
+  monthLongUpper,
+  ratePct,
+  presentDays,
+  absentDays,
+  lateDays,
 }: MonthlyAttendanceOverviewCardProps) {
-  const isSep = selectedMonth.startsWith('Sep');
-  const rate = isSep ? 91 : 86;
-  const presentDays = isSep ? '22 days' : '18 days';
-  const absentDays = isSep ? '2 days' : '3 days';
-  const lateDays = isSep ? '1 day' : '1 day';
+  const isCurrent = monthLabel === new Date().toLocaleDateString('en-US', { month: 'short', year: 'numeric' });
 
   return (
     <section
@@ -68,16 +74,16 @@ export function MonthlyAttendanceOverviewCard({
       {/* Period Selection Badges */}
       <div className="flex items-center justify-between gap-2">
         <span className="rounded-full bg-[#F2F4F7] px-2.5 py-0.5 text-[9.5px] font-semibold uppercase tracking-[0.06em] text-[#667085]">
-          {isSep ? 'LAST MONTH' : 'THIS MONTH'}
+          {isCurrent ? 'THIS MONTH' : 'SELECTED MONTH'}
         </span>
         <span className="rounded-full bg-[#DCE6FF]/60 px-2.5 py-0.5 text-[9.5px] font-semibold uppercase tracking-[0.06em] text-[#101828]">
-          {isSep ? 'SEPTEMBER 2026' : 'OCTOBER 2026'}
+          {monthLongUpper}
         </span>
       </div>
 
       {/* Two-Column Progress Ring + Statistics */}
       <div className="mt-4 flex items-center gap-4 sm:gap-6">
-        <CircularAttendanceProgress percent={rate} />
+        <CircularAttendanceProgress percent={ratePct} />
 
         <div className="flex-1 divide-y divide-[#EAECF0] rounded-[12px] border border-[#EAECF0] bg-[#F7F8FA] px-3 py-1">
           <div className="flex items-center justify-between gap-2 py-2">
@@ -85,7 +91,9 @@ export function MonthlyAttendanceOverviewCard({
               <span className="h-2.5 w-2.5 shrink-0 rounded-full bg-[#12B76A]" />
               <span className="text-[11.5px] font-medium text-[#344054]">Present</span>
             </div>
-            <span className="text-[12px] font-bold text-[#101828]">{presentDays}</span>
+            <span className="text-[12px] font-bold text-[#101828]">
+              {presentDays} {presentDays === 1 ? 'day' : 'days'}
+            </span>
           </div>
 
           <div className="flex items-center justify-between gap-2 py-2">
@@ -93,7 +101,9 @@ export function MonthlyAttendanceOverviewCard({
               <span className="h-2.5 w-2.5 shrink-0 rounded-full bg-[#F04438]" />
               <span className="text-[11.5px] font-medium text-[#344054]">Absent</span>
             </div>
-            <span className="text-[12px] font-bold text-[#101828]">{absentDays}</span>
+            <span className="text-[12px] font-bold text-[#101828]">
+              {absentDays} {absentDays === 1 ? 'day' : 'days'}
+            </span>
           </div>
 
           <div className="flex items-center justify-between gap-2 py-2">
@@ -101,7 +111,9 @@ export function MonthlyAttendanceOverviewCard({
               <span className="h-2.5 w-2.5 shrink-0 rounded-full bg-[#F79009]" />
               <span className="text-[11.5px] font-medium text-[#344054]">Late</span>
             </div>
-            <span className="text-[12px] font-bold text-[#101828]">{lateDays}</span>
+            <span className="text-[12px] font-bold text-[#101828]">
+              {lateDays} {lateDays === 1 ? 'day' : 'days'}
+            </span>
           </div>
         </div>
       </div>

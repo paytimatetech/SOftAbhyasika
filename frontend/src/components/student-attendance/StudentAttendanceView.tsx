@@ -1,9 +1,9 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { X } from 'lucide-react';
 import {
-  FULL_STUDENT_ATTENDANCE_HISTORY,
-  RECENT_STUDENT_ATTENDANCE_SESSIONS,
-} from '../../data/mockStudentAttendance';
+  fetchMyAttendance,
+  type LiveStudentAttendanceResponse,
+} from '../../services/studentApi';
 import { AttendanceCalendarCard } from './AttendanceCalendarCard';
 import { MonthlyAttendanceOverviewCard } from './MonthlyAttendanceOverviewCard';
 import { RecentAttendanceSection } from './RecentAttendanceSection';
@@ -17,7 +17,7 @@ interface StudentAttendanceViewProps {
 }
 
 /**
- * Full-screen responsive Student Attendance Management screen.
+ * Full-screen responsive Student Attendance Management screen (Live PostgreSQL).
  */
 export function StudentAttendanceView({
   onBack,
@@ -25,9 +25,37 @@ export function StudentAttendanceView({
   onProfileClick,
   onToast,
 }: StudentAttendanceViewProps) {
-  const [selectedMonth, setSelectedMonth] = useState('Oct 2026');
-  const [selectedDay, setSelectedDay] = useState(6);
+  const [selectedMonth, setSelectedMonth] = useState<string>('');
+  const [selectedDay, setSelectedDay] = useState<number>(new Date().getDate());
   const [historyOpen, setHistoryOpen] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const [data, setData] = useState<LiveStudentAttendanceResponse | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    setLoading(true);
+    fetchMyAttendance(selectedMonth || undefined)
+      .then((res) => {
+        if (!active) return;
+        setData(res);
+        if (!selectedMonth) {
+          setSelectedMonth(res.month);
+        }
+      })
+      .catch((err) => {
+        if (!active) return;
+        onToast(err instanceof Error ? err.message : 'Unable to load attendance logs');
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [selectedMonth, onToast]);
+
+  const monthLabel = data?.monthLabel ?? 'Loading…';
+  const sessions = data?.sessions ?? [];
 
   return (
     <div className="min-h-screen w-full bg-[#F7F8FA] pb-12">
@@ -38,30 +66,62 @@ export function StudentAttendanceView({
       />
 
       <main className="mx-auto w-full max-w-[1440px] space-y-5 px-4 pt-4 md:px-6 md:pt-6 lg:px-8">
-        <div className="grid grid-cols-1 gap-5 lg:grid-cols-12 lg:items-start lg:gap-6">
-          {/* Left Column: Monthly Overview + Calendar */}
-          <div className="space-y-4 lg:col-span-6">
-            <MonthlyAttendanceOverviewCard selectedMonth={selectedMonth} />
-
-            <AttendanceCalendarCard
-              selectedMonth={selectedMonth}
-              onChangeMonth={(m) => {
-                setSelectedMonth(m);
-                onToast(`Viewing attendance for ${m}`);
-              }}
-              selectedDay={selectedDay}
-              onSelectDay={setSelectedDay}
-            />
+        {loading && !data ? (
+          <div className="rounded-[16px] border border-[#EAECF0] bg-white p-8 text-center text-[13px] text-[#667085]">
+            Loading your live attendance records…
           </div>
+        ) : data ? (
+          <div className="grid grid-cols-1 gap-5 lg:grid-cols-12 lg:items-start lg:gap-6">
+            {/* Left Column: Monthly Overview + Calendar */}
+            <div className="space-y-4 lg:col-span-6">
+              <MonthlyAttendanceOverviewCard
+                monthLabel={data.monthLabel}
+                monthLongUpper={data.monthLongUpper}
+                ratePct={data.summary.ratePct}
+                presentDays={data.summary.presentDays}
+                absentDays={data.summary.absentDays}
+                lateDays={data.summary.lateDays}
+              />
 
-          {/* Right Column: Recent Attendance Sessions + Full History */}
-          <div className="lg:col-span-6">
-            <RecentAttendanceSection
-              sessions={RECENT_STUDENT_ATTENDANCE_SESSIONS}
-              onViewFullHistory={() => setHistoryOpen(true)}
-            />
+              <AttendanceCalendarCard
+                monthValue={data.month}
+                monthLabel={data.monthLabel}
+                monthOptions={data.monthOptions}
+                days={data.calendarDays}
+                leadingBlanks={data.leadingBlanks}
+                onChangeMonth={(m) => {
+                  setSelectedMonth(m);
+                  onToast(`Viewing attendance for ${m}`);
+                }}
+                selectedDay={selectedDay}
+                onSelectDay={setSelectedDay}
+              />
+            </div>
+
+            {/* Right Column: Recent Attendance Sessions + Full History */}
+            <div className="lg:col-span-6">
+              {sessions.length > 0 ? (
+                <RecentAttendanceSection
+                  sessions={sessions.map((s) => ({
+                    ...s,
+                    dayTag: s.monthShort,
+                  }))}
+                  onViewFullHistory={() => setHistoryOpen(true)}
+                />
+              ) : (
+                <div className="rounded-[16px] border border-[#EAECF0] bg-white p-8 text-center shadow-[0_1px_3px_rgba(16,24,40,0.04)]">
+                  <h3 className="text-[14px] font-semibold text-[#101828]">
+                    No Attendance Scans Yet
+                  </h3>
+                  <p className="mt-1 text-[12px] text-[#667085]">
+                    Once you scan your pass at the library front desk for {monthLabel}, your
+                    entry and exit sessions will appear here live.
+                  </p>
+                </div>
+              )}
+            </div>
           </div>
-        </div>
+        ) : null}
       </main>
 
       {/* Complete Monthly History Modal */}
@@ -80,7 +140,7 @@ export function StudentAttendanceView({
                   COMPLETE MONTHLY LOG
                 </p>
                 <h3 className="mt-0.5 text-[15px] font-semibold text-[#101828]">
-                  Attendance History • {selectedMonth}
+                  Attendance History • {monthLabel}
                 </h3>
               </div>
               <button
@@ -93,7 +153,7 @@ export function StudentAttendanceView({
             </div>
 
             <div className="mt-4 max-h-[320px] space-y-2 overflow-y-auto pr-1 text-[12px]">
-              {FULL_STUDENT_ATTENDANCE_HISTORY.map((entry) => (
+              {sessions.map((entry) => (
                 <div
                   key={entry.id}
                   className="flex items-center justify-between rounded-[11px] border border-[#EAECF0] bg-[#F7F8FA] p-3"

@@ -1,32 +1,32 @@
 import { Calendar, ChevronDown } from 'lucide-react';
-import {
-  OCT_2026_CALENDAR_DAYS,
-  OCT_2026_LEADING_BLANKS,
-  SEP_2026_CALENDAR_DAYS,
-  STUDENT_ATTENDANCE_MONTH_OPTIONS,
-  WEEKDAY_HEADERS,
-} from '../../data/mockStudentAttendance';
+import type { LiveStudentAttendanceResponse } from '../../services/studentApi';
+
+const WEEKDAY_HEADERS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 
 interface AttendanceCalendarCardProps {
-  selectedMonth: string;
-  onChangeMonth: (month: string) => void;
+  monthValue: string;
+  monthLabel: string;
+  monthOptions: LiveStudentAttendanceResponse['monthOptions'];
+  days: LiveStudentAttendanceResponse['calendarDays'];
+  leadingBlanks: number;
+  onChangeMonth: (monthValue: string) => void;
   selectedDay: number;
   onSelectDay: (day: number) => void;
 }
 
 /**
- * Monthly Attendance Calendar card with weekday header, status legend, 01–31 grid, and selected date detail pill.
+ * Monthly Attendance Calendar card driven by live PostgreSQL attendance logs.
  */
 export function AttendanceCalendarCard({
-  selectedMonth,
+  monthValue,
+  monthLabel,
+  monthOptions,
+  days,
+  leadingBlanks,
   onChangeMonth,
   selectedDay,
   onSelectDay,
 }: AttendanceCalendarCardProps) {
-  const isOct = selectedMonth === 'Oct 2026';
-  const days = isOct ? OCT_2026_CALENDAR_DAYS : SEP_2026_CALENDAR_DAYS;
-  const leadingBlanks = isOct ? OCT_2026_LEADING_BLANKS : 1; // Sep 1, 2026 is Tuesday
-
   const selectedDayInfo = days.find((d) => d.day === selectedDay) ?? days[0];
 
   return (
@@ -46,16 +46,16 @@ export function AttendanceCalendarCard({
         <div className="relative inline-flex items-center">
           <select
             aria-label="Select attendance calendar month"
-            value={selectedMonth}
+            value={monthValue}
             onChange={(e) => {
               onChangeMonth(e.target.value);
-              onSelectDay(e.target.value === 'Oct 2026' ? 6 : 15);
+              onSelectDay(1);
             }}
             className="appearance-none rounded-full border border-[#EAECF0] bg-[#F2F4F7] py-1 pl-3 pr-7 text-[11px] font-semibold text-[#101828] focus:border-[#2684E8] focus:outline-none"
           >
-            {STUDENT_ATTENDANCE_MONTH_OPTIONS.map((m) => (
-              <option key={m} value={m}>
-                {m}
+            {monthOptions.map((m) => (
+              <option key={m.value} value={m.value}>
+                {m.label}
               </option>
             ))}
           </select>
@@ -148,15 +148,17 @@ export function AttendanceCalendarCard({
       </div>
 
       {/* Selected Date Summary Strip */}
-      <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-[10px] bg-[#F2F4F7] px-3 py-2 text-[11px]">
-        <span className="font-semibold text-[#101828]">
-          {selectedDayInfo.label} {selectedMonth.split(' ')[0]} •{' '}
-          <span className="capitalize">{selectedDayInfo.state}</span>
-        </span>
-        <span className="text-[#667085]">
-          {selectedDayInfo.timing} ({selectedDayInfo.duration})
-        </span>
-      </div>
+      {selectedDayInfo && (
+        <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-[10px] bg-[#F2F4F7] px-3 py-2 text-[11px]">
+          <span className="font-semibold text-[#101828]">
+            {selectedDayInfo.label} {monthLabel.split(' ')[0]} •{' '}
+            <span className="capitalize">{selectedDayInfo.state}</span>
+          </span>
+          <span className="text-[#667085]">
+            {selectedDayInfo.timing} ({selectedDayInfo.duration})
+          </span>
+        </div>
+      )}
     </section>
   );
 }
