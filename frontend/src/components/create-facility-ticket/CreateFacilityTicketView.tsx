@@ -1,10 +1,13 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { ArrowRight, CheckCircle2, X } from 'lucide-react';
 import {
   FACILITY_CATEGORIES,
   FACILITY_LOCATION_PRESETS,
-  INITIAL_FACILITY_PHOTO,
 } from '../../data/mockCreateFacilityTicket';
+import {
+  createMyFacilityTicket,
+  fetchMyFacilityTickets,
+} from '../../services/studentApi';
 import type {
   FacilityPhotoAttachment,
   FacilityTicketCategoryId,
@@ -25,6 +28,7 @@ interface CreateFacilityTicketViewProps {
   onBack: () => void;
   onProfileClick: () => void;
   onTicketSubmitted: (summary: {
+    id?: string;
     category: string;
     location: string;
     urgency: string;
@@ -33,7 +37,7 @@ interface CreateFacilityTicketViewProps {
 }
 
 /**
- * Full-screen responsive Create Facility Ticket / Report an Issue screen.
+ * Full-screen responsive Create Facility Ticket / Report an Issue screen (Live PostgreSQL).
  */
 export function CreateFacilityTicketView({
   onBack,
@@ -43,31 +47,66 @@ export function CreateFacilityTicketView({
 }: CreateFacilityTicketViewProps) {
   const [selectedCategory, setSelectedCategory] =
     useState<FacilityTicketCategoryId>('ac');
-  const [room, setRoom] = useState('Room A (Quiet Study)');
-  const [seat, setSeat] = useState('Seat A-24');
-  const [description, setDescription] = useState(
-    'Air conditioning unit #2 above desk A-24 is blowing warm air and making a rattling noise during study hours.',
-  );
+  const [room, setRoom] = useState('Main Branch');
+  const [seat, setSeat] = useState('Common Area');
+  const [description, setDescription] = useState('');
   const [urgency, setUrgency] = useState<FacilityUrgencyId>('medium');
-  const [attachments, setAttachments] = useState<FacilityPhotoAttachment[]>([
-    INITIAL_FACILITY_PHOTO,
-  ]);
+  const [attachments, setAttachments] = useState<FacilityPhotoAttachment[]>([]);
 
   const [locationModalOpen, setLocationModalOpen] = useState(false);
-  const [submittedOpen, setSubmittedOpen] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
+  const [createdTicket, setCreatedTicket] = useState<{
+    id: string;
+    ticketCode: string;
+  } | null>(null);
 
-  const handleSubmitTicket = () => {
+  useEffect(() => {
+    let active = true;
+    fetchMyFacilityTickets()
+      .then((res) => {
+        if (!active) return;
+        setRoom(res.defaultHall);
+        setSeat(res.defaultSeat);
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const categoryLabel =
+    FACILITY_CATEGORIES.find((c) => c.id === selectedCategory)?.label ?? 'Other';
+
+  const handleSubmitTicket = async () => {
     if (description.trim().length < 10) {
       onToast('Issue description must be at least 10 characters');
       return;
     }
-
-    setSubmittedOpen(true);
-    onToast('Ticket #402 dispatched to Floor Operations Manager');
+    setSubmitting(true);
+    try {
+      const apiCat = selectedCategory.toUpperCase() as
+        | 'AC'
+        | 'ELECTRICAL'
+        | 'WIFI'
+        | 'CLEANING'
+        | 'FURNITURE'
+        | 'OTHER';
+      const apiPriority = urgency.toUpperCase() as 'LOW' | 'MEDIUM' | 'HIGH';
+      const res = await createMyFacilityTicket({
+        category: apiCat,
+        priority: apiPriority,
+        title: `${categoryLabel} issue at ${seat}`,
+        location: `${room} • ${seat}`,
+        description: description.trim(),
+      });
+      setCreatedTicket({ id: res.ticket.id, ticketCode: res.ticket.ticketCode });
+      onToast(`Ticket ${res.ticket.ticketCode} dispatched to Floor Operations`);
+    } catch (err) {
+      onToast(err instanceof Error ? err.message : 'Unable to submit facility ticket');
+    } finally {
+      setSubmitting(false);
+    }
   };
-
-  const categoryLabel =
-    FACILITY_CATEGORIES.find((c) => c.id === selectedCategory)?.label ?? 'AC';
 
   return (
     <div className="min-h-screen w-full bg-[#F7F8FA] pb-12">
@@ -75,7 +114,6 @@ export function CreateFacilityTicketView({
 
       <main className="mx-auto w-full max-w-[1440px] space-y-5 px-5 pt-5 md:px-6 lg:px-8">
         <div className="grid grid-cols-1 gap-5 lg:grid-cols-12 lg:items-start lg:gap-6">
-          {/* Upper / Left Column: Category + Location + Description */}
           <div className="space-y-5 lg:col-span-6">
             <CategorySelectorGrid
               selectedCategory={selectedCategory}
@@ -94,7 +132,6 @@ export function CreateFacilityTicketView({
             />
           </div>
 
-          {/* Lower / Right Column: Priority + Photo Upload + Submit */}
           <div className="space-y-5 lg:col-span-6">
             <PrioritySelectorSection
               selectedUrgency={urgency}
@@ -109,19 +146,19 @@ export function CreateFacilityTicketView({
               }
             />
 
-            {/* Submit Ticket Section */}
             <section aria-label="Submit Ticket" className="pt-2 text-center">
               <button
                 type="button"
-                onClick={handleSubmitTicket}
-                className="inline-flex h-[56px] w-full items-center justify-center gap-2 rounded-full bg-black px-6 text-[14px] font-semibold text-white shadow-[0_6px_18px_rgba(0,0,0,0.2)] transition-colors hover:bg-[#101828]"
+                disabled={submitting}
+                onClick={() => void handleSubmitTicket()}
+                className="inline-flex h-[56px] w-full items-center justify-center gap-2 rounded-full bg-black px-6 text-[14px] font-semibold text-white shadow-[0_6px_18px_rgba(0,0,0,0.2)] transition-colors hover:bg-[#101828] disabled:opacity-60"
               >
-                <span>Submit Ticket</span>
+                <span>{submitting ? 'Submitting Ticket…' : 'Submit Ticket'}</span>
                 <ArrowRight className="h-4.5 w-4.5" strokeWidth={2} />
               </button>
 
               <p className="mt-3 text-[11px] text-[#667085]">
-                Our floor operations manager will be dispatched immediately.
+                Our floor operations manager will be notified immediately.
               </p>
             </section>
           </div>
@@ -186,24 +223,26 @@ export function CreateFacilityTicketView({
       )}
 
       {/* Ticket Submitted Confirmation Modal */}
-      {submittedOpen && (
+      {createdTicket && (
         <div className="fixed inset-0 z-50 flex items-end justify-center bg-[#101828]/50 p-0 backdrop-blur-[2px] sm:items-center sm:p-4">
           <div className="w-full max-w-sm rounded-t-[20px] bg-white p-5 text-center shadow-2xl sm:rounded-[18px]">
             <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-[#EAF8F0] text-[#12B76A]">
               <CheckCircle2 className="h-6 w-6" />
             </div>
             <h3 className="mt-3 text-[16px] font-semibold text-[#101828]">
-              Ticket #402 Dispatched!
+              Ticket {createdTicket.ticketCode} Dispatched!
             </h3>
             <p className="mt-1 text-[12px] text-[#667085]">
-              {categoryLabel} issue at {room} ({seat}) has been assigned to Ground Floor
+              {categoryLabel} issue at {room} ({seat}) has been assigned to your branch
               maintenance crew.
             </p>
             <button
               type="button"
               onClick={() => {
-                setSubmittedOpen(false);
+                const id = createdTicket.id;
+                setCreatedTicket(null);
                 onTicketSubmitted({
+                  id,
                   category: categoryLabel,
                   location: `${room} • ${seat}`,
                   urgency,
