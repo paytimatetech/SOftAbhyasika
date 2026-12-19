@@ -43,14 +43,8 @@ export function LoginFormSection({
   onToast,
 }: LoginFormSectionProps) {
   const [loginMethod, setLoginMethod] = useState<'password' | 'otp'>('password');
-  const [phone, setPhone] = useState('9820144521');
-  const [email, setEmail] = useState(
-    selectedRole === 'owner'
-      ? 'tejas.sharma@abhyasika.com'
-      : selectedRole === 'staff'
-        ? 'rahul.desk@abhyasika.com'
-        : 'aarav.patel@abhyasika.com',
-  );
+  const [phone, setPhone] = useState('');
+  const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [otpSent, setOtpSent] = useState(false);
@@ -239,13 +233,7 @@ export function LoginFormSection({
               type="email"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
-              placeholder={
-                selectedRole === 'owner'
-                  ? 'tejas.sharma@abhyasika.com'
-                  : selectedRole === 'staff'
-                    ? 'rahul.desk@abhyasika.com'
-                    : 'student@abhyasika.com'
-              }
+              placeholder="Enter your registered email"
               className="h-[42px] w-full rounded-[12px] border border-[#EAECF0] bg-[#F7F8FA] pl-9 pr-3.5 text-[13px] font-medium text-[#101828] focus:border-[#2684E8] focus:bg-white focus:outline-none"
             />
           </div>
