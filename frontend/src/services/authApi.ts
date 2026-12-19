@@ -279,6 +279,12 @@ export async function registerWithSupabase(payload: {
         full_name: payload.fullName,
         phone: payload.phone,
         requested_role: payload.role,
+        ...(payload.role === 'OWNER'
+          ? {
+              library_name: payload.libraryName,
+              library_address: payload.libraryAddress,
+            }
+          : {}),
       },
     },
   });

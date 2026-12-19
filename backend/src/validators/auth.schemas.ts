@@ -33,7 +33,7 @@ export const supabaseSyncSchema = z
   .object({
     fullName: z.string().trim().min(2).max(80).optional(),
     phone: optionalPhoneSchema,
-    role: z.enum(['STUDENT', 'OWNER']).optional().default('STUDENT'),
+    role: z.enum(['STUDENT', 'OWNER']).optional(),
     branchCode: z.string().trim().min(2).max(20).optional(),
     libraryName: z.string().trim().min(3).max(100).optional(),
     libraryAddress: z.string().trim().min(5).max(200).optional(),

@@ -106,8 +106,11 @@ authRouter.post(
 
       const meta = (sbUser.user_metadata ?? {}) as Record<string, unknown>;
       const requestedRole =
-        body.role ??
-        (meta.requested_role === 'OWNER' ? 'OWNER' : 'STUDENT');
+        meta.requested_role === 'OWNER'
+          ? 'OWNER'
+          : body.role === 'OWNER'
+            ? 'OWNER'
+            : 'STUDENT';
 
       const rawFullName =
         body.fullName ||
@@ -125,17 +128,24 @@ authRouter.post(
         : `+91${String(Math.floor(7000000000 + Math.random() * 2999999999))}`;
 
       const cleanEmail = sbUser.email ? sbUser.email.toLowerCase() : null;
-      if (requestedRole === 'OWNER' && !/^\d{4}$/.test(body.ownerPin ?? '')) {
+      if (requestedRole === 'OWNER' && body.ownerPin && !/^\d{4}$/.test(body.ownerPin)) {
         throw new AppError(
           400,
-          'OWNER_PIN_REQUIRED',
-          'A valid 4-digit security PIN is required to register an Owner account',
+          'OWNER_PIN_INVALID',
+          'Owner security PIN must be exactly 4 digits',
         );
       }
+      // If registering across a fresh browser tab after email confirm without sessionStorage PIN,
+      // leave pinHash null rather than falling back to a weak default like '1234'.
       const pinHash =
-        requestedRole === 'OWNER'
-          ? await hashSecret(body.ownerPin!, env.OWNER_PIN_PEPPER)
+        requestedRole === 'OWNER' && body.ownerPin
+          ? await hashSecret(body.ownerPin, env.OWNER_PIN_PEPPER)
           : null;
+
+      const metaLibraryName =
+        typeof meta.library_name === 'string' ? meta.library_name.trim() : '';
+      const metaLibraryAddress =
+        typeof meta.library_address === 'string' ? meta.library_address.trim() : '';
 
       const createdUser = await prisma.$transaction(
         async (tx: Prisma.TransactionClient) => {
@@ -147,8 +157,14 @@ authRouter.post(
             const branch = await tx.branch.create({
               data: {
                 code,
-                name: body.libraryName?.trim() || `${cleanName} Study Hall`,
-                address: body.libraryAddress?.trim() || 'Main Study Hall Road',
+                name:
+                  body.libraryName?.trim() ||
+                  metaLibraryName ||
+                  `${cleanName} Study Hall`,
+                address:
+                  body.libraryAddress?.trim() ||
+                  metaLibraryAddress ||
+                  'Main Study Hall Road',
                 phone: cleanPhone,
                 supportEmail: cleanEmail ?? 'support@abhyasika.com',
                 openingHours: '06:00 AM – 11:00 PM',
