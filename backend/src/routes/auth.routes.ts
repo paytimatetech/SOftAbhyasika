@@ -62,6 +62,29 @@ authRouter.get('/status', (_req, res) => {
 });
 
 /**
+ * GET /api/auth/branches — Public read-only list of active libraries so new students can choose which library to join.
+ * Exposes only non-sensitive display fields (no phone/email/financial data).
+ */
+authRouter.get('/branches', async (_req, res, next) => {
+  try {
+    const branches = await prisma.branch.findMany({
+      where: { status: 'ACTIVE' },
+      orderBy: [{ isPrimaryHq: 'desc' }, { createdAt: 'asc' }],
+      select: {
+        id: true,
+        code: true,
+        name: true,
+        address: true,
+        openingHours: true,
+      },
+    });
+    res.json({ success: true, branches });
+  } catch (err) {
+    next(err);
+  }
+});
+
+/**
  * POST /api/auth/supabase/sync
  * Verifies a Supabase Access JWT and ensures a corresponding PostgreSQL User + Profile exists.
  */
@@ -178,7 +201,9 @@ authRouter.post(
             });
             targetBranchId = branch.id;
           } else {
-            const preferredCode = body.branchCode || 'BR-01';
+            const metaBranchCode =
+              typeof meta.branch_code === 'string' ? meta.branch_code.trim() : '';
+            const preferredCode = body.branchCode || metaBranchCode || 'BR-01';
             const branch =
               (await tx.branch.findUnique({ where: { code: preferredCode } })) ??
               (await tx.branch.findFirst({ orderBy: { createdAt: 'asc' } }));
