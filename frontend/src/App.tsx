@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   Activity,
   CheckCircle2,
@@ -218,12 +218,17 @@ export function App() {
     };
   }, []);
 
-  const showToast = (message: string) => {
+  const toastTimerRef = useRef<number | null>(null);
+  const showToast = useCallback((message: string) => {
     setToastMessage(message);
-    window.setTimeout(() => {
+    if (toastTimerRef.current !== null) {
+      window.clearTimeout(toastTimerRef.current);
+    }
+    toastTimerRef.current = window.setTimeout(() => {
       setToastMessage((prev) => (prev === message ? null : prev));
+      toastTimerRef.current = null;
     }, 2800);
-  };
+  }, []);
 
   const prependActivity = (entry: Omit<ActivityFeedItem, 'id' | 'time'>) => {
     const now = new Date();
