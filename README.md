@@ -1,104 +1,93 @@
 # Abhyasika Library Management System (AMS)
 
-A responsive, mobile-first **Library & Study Hall Management System** built with React, TypeScript, Vite, and Tailwind CSS. It provides role-restricted portals for **Students**, **Front Desk Staff**, and **Library Owners** across mobile, tablet, and desktop viewports.
-
----
-
-## Tech Stack
-
-- **Framework:** React `19` (`react`, `react-dom`)
-- **Language:** TypeScript `5.8`
-- **Build Tool:** Vite `6`
-- **Styling:** Tailwind CSS `4` (`@tailwindcss/vite`)
-- **Icons:** Lucide React (`lucide-react`)
-
----
-
-## Role-Based Portals & Modules
-
-Navigation and accessible routes are filtered per logged-in role via `src/data/roleAccess.ts` (`ROLE_HOME_NAV`, `ROLE_ALLOWED_TABS`, `ROLE_SIDEBAR_ITEMS`).
-
-### 1. Authentication & Onboarding (`auth`)
-- **Login & Register (`AuthPortalView`)**: Role selector (`Student`, `Staff Desk`, `Owner HQ`), branch selector, Student Mobile OTP / Password login, registration with password strength indicator, password recovery modal, and 1-tap demo sign-in.
-
-### 2. Student Portal (`student-home`)
-- **Student Home**: Current seat allocation & QR desk pass, membership cycle summary, attendance & fee snapshot, quick actions, and latest request status.
-- **Alerts & Notice Board (`student-notifications`)**: Categorized notifications (`Fee & Renewal`, `Seat & Shifts`, `Facility Ticket`, `Announcement`), pinned library circulars, and alert channel toggles.
-- **My Attendance (`student-attendance`)**: Monthly attendance ring, status calendar, and session check-in/out logs.
-- **Fees & Payments (`student-fees`)**: Outstanding balance, upcoming dues timeline, UPI/QR payment modal, and transaction history.
-- **My Membership (`my-membership`)**: Active plan progress, zone/desk specifics, cycle timeline, and historical plans.
-- **Requests (`create-request`, `request-details`)**: Submit seat change, shift change, pause, or checkout requests and track coordinator review timeline.
-- **Facilities & Tickets (`student-facilities`, `create-facility-ticket`, `ticket-details`)**: Report AC/electrical/Wi-Fi/cleaning issues, view open/resolved tickets, photo evidence preview, and live staff updates/follow-up replies.
-- **Profile (`student-profile`, `edit-student-profile`)**: Digital ID viewer, personal & study details, contact editing, login preferences, and logout.
-
-### 3. Front Desk Staff Portal (`home`)
-- **Main Staff Dashboard**: Live shift banner, occupancy & collection metrics, Desk Quick Actions (`Scan QR`, `Add Student`, `Collect Fee`, `Seat Layout`), urgent action queue, connectivity monitor, and live activity feed.
-- **Student Directory & 4-Step Admission (`students`, `AddStudentView`)**: Search/filter students (`Active`, `Enquiry`, `Paused`) and run the 4-step registration wizard (Identity, Membership Plan, Desk Allocation, Review & POS Receipt).
-- **Seat Management (`seats`)**: Interactive Hall A/B & Silent Cubicles desk matrix across Morning/Evening/Night shifts.
-- **Lockers & Key Vault (`lockers`)**: Upper & Lower Tier locker grid, pending locker requests queue, key deposit issue/refund, and maintenance status toggles.
-- **Attendance & QR Scanner (`attendance`, `qr-scanner`)**: Live gate turnstile stream, manual override/punch, and 60 FPS QR verification terminal UI.
-- **Requests, Facilities, Fees & Alerts (`requests`, `facilities`, `fees`, `staff-notifications`)**: Desk approval workflows, maintenance dispatch, cash/UPI collection ledger, and staff task reminders.
-
-### 4. Owner Portal (`owner-dashboard`)
-- **Owner HQ Dashboard**: Multi-branch KPI summary, branch comparison, 7-day intake trend, approvals queue, and quick command shortcuts.
-- **Multi-Branch Management (`branches`)**: Study centers directory (`Main Branch • Pune`, `FC Road Annexe`, `Kothrud Study Wing`), Add/Edit Branch forms, and active workspace switcher.
-- **Staff, Shifts & RBAC (`staff-management`, `roles-permissions`)**: Staff roster assignment across shifts and PIN-authorized role permission matrices.
-- **Financials (`owner-fees`, `expenses`, `reports`)**: Audited POS cashflow ledger, vendor bills & monthly OpEx tracking (`Rent`, `Payroll`, `Utilities`, `Maintenance`), and downloadable CSV/PDF audit reports.
-- **Plans, Fees, Shifts & Settings (`plans-config`, `reminders`, `more`, `owner-profile`)**: CRUD management for membership plans, late fee/deposit/GST rules, shift windows, expiry/fee reminders, and owner account security.
+A responsive, mobile-first **Library & Study Hall Management System** split cleanly into **`frontend/`** (React + TypeScript + Vite + Tailwind CSS + Supabase Auth) and **`backend/`** (Express + TypeScript + Prisma + PostgreSQL + `@supabase/server`).
 
 ---
 
 ## Project Structure
 
 ```text
-src/
-├── App.tsx                 # Main router, role access guard, modals & responsive shell
-├── main.tsx                # Application entry point
-├── index.css               # Tailwind CSS v4 styles
-├── types/
-│   └── dashboard.ts        # Shared TypeScript interfaces & NavTabId union
-├── data/
-│   ├── roleAccess.ts       # Role-restricted sidebar & route permissions
-│   └── mock*.ts            # Structured mock datasets per module
-└── components/
-    ├── auth/               # Login & Registration portal
-    ├── branches/           # Multi-branch management
-    ├── expenses/           # Owner OpEx & vendor ledger
-    ├── lockers/            # Locker vault & key allocation
-    ├── plans-config/       # Plans, fees & shift CRUD views
-    ├── student-*/          # Student portal views
-    ├── ticket-details/     # Maintenance ticket timeline & updates
-    ├── owner-*/            # Owner dashboard & logs
-    ├── admission/          # 4-step student admission wizard
-    ├── attendance/         # Staff attendance dashboard
-    ├── qr-scanner/         # Staff QR scanner screen
-    ├── seats/              # Seat management matrix
-    ├── fees/               # Staff fees & dues dashboard
-    ├── requests/           # Desk student requests
-    ├── facilities/         # Staff facility maintenance
-    └── ...                 # Shared headers, navigation, cards & sheets
+.
+├── frontend/                  # React 19 + TypeScript + Vite 6 + Tailwind CSS v4
+│   ├── src/
+│   │   ├── App.tsx            # Router, role guards, Staff dashboard & modals
+│   │   ├── lib/supabase.ts    # Supabase JS client config
+│   │   ├── services/          # Typed API clients (authApi, ownerApi, staffApi)
+│   │   ├── data/              # Role access map & static UI metadata
+│   │   ├── types/             # Shared TypeScript interfaces
+│   │   └── components/        # Auth, Student, Staff & Owner modules
+│   ├── vite.config.ts         # Dev proxy (/api -> http://127.0.0.1:4000)
+│   ├── .env.example           # VITE_SUPABASE_URL, VITE_SUPABASE_ANON_KEY
+│   └── package.json
+│
+├── backend/                   # Express + TypeScript + Prisma + PostgreSQL API
+│   ├── prisma/
+│   │   ├── schema.prisma      # Full relational schema & migrations
+│   │   └── seed.ts            # Database + optional Supabase demo seed
+│   ├── src/
+│   │   ├── app.ts             # Express app & route mounting
+│   │   ├── index.ts           # Server bootstrap
+│   │   ├── config/env.ts      # Zod environment validation
+│   │   ├── lib/               # Prisma & Supabase (@supabase/server JWKS) clients
+│   │   ├── middleware/        # Auth, RBAC, PIN check, rate limiters & Helmet
+│   │   ├── routes/            # auth, health, audit, owner/*, staff/*
+│   │   └── validators/        # Zod request schemas
+│   ├── docker-compose.yml     # Local PostgreSQL 16 container
+│   ├── .env.example           # DATABASE_URL, SUPABASE_* & security keys
+│   └── package.json
+│
+└── package.json               # Root convenience scripts
 ```
+
+---
+
+## Tech Stack
+
+- **Frontend (`frontend/`):** React 19, TypeScript 5.8, Vite 6, Tailwind CSS 4, Lucide React, `@supabase/supabase-js`
+- **Backend (`backend/`):** Node.js, Express 4, TypeScript 5.8, Prisma 6, PostgreSQL 16, Zod, Helmet, `@supabase/server`, `@supabase/supabase-js`
+- **Authentication:** Supabase Auth (Email/Password, Phone OTP when SMS provider is enabled, Password Recovery) verified on the backend via `@supabase/server/core` JWKS with PostgreSQL RBAC (`OWNER`, `STAFF`, `STUDENT`).
 
 ---
 
 ## Getting Started
 
+### 1. Environment Variables
+- Copy `frontend/.env.example` → `frontend/.env` and set `VITE_SUPABASE_URL` & `VITE_SUPABASE_ANON_KEY`.
+- Copy `backend/.env.example` → `backend/.env` and set `DATABASE_URL`, `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`, `SUPABASE_JWKS_URL`, and optional `SUPABASE_SECRET_KEY`.
+
+### 2. Install Dependencies
 ```bash
-# Install dependencies
-npm install
+cd backend && npm install
+cd ../frontend && npm install
+```
 
-# Start development server
-npm run dev
+### 3. Start PostgreSQL & Migrate
+```bash
+cd backend
+docker compose up -d
+npx prisma migrate deploy
+npm run prisma:seed
+```
 
-# Type-check and build for production
+### 4. Run Frontend & Backend
+From the project root:
+```bash
+# Terminal 1 (Backend API on http://127.0.0.1:4000)
+npm run dev:backend
+
+# Terminal 2 (Frontend Vite app on http://localhost:5173)
+npm run dev:frontend
+```
+
+### 5. Build Everything
+```bash
 npm run build
-
-# Preview production build
-npm run preview
 ```
 
 ---
 
-## Notes
-
-- UI data is currently backed by client-side state and mock datasets under `src/data/` for demonstration and frontend prototyping.
+## Connected Modules Status
+- **Authentication:** Supabase Auth + `@supabase/server` JWKS verification + PostgreSQL profile sync
+- **Owner Portal (`OWNER`):** Connected to PostgreSQL via `/api/owner/*` (Dashboard, Branches, Plans/Shifts/Fee Policy, Staff, Roles & Permissions, Expenses, Cashflow Ledger, Attendance Log, Reminders, Reports/CSV, Profile)
+- **Staff Portal (`STAFF`):** Connected to PostgreSQL via `/api/staff/*` (Dashboard, Student Directory, 4-Step Admission, Seats, Lockers, Attendance, QR Scanner, Requests, Facilities, Fees & Dues, Staff Alerts)
+- **Student Portal (`STUDENT`):** UI complete; backend API wiring pending
