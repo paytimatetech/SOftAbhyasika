@@ -6,6 +6,7 @@ import { requireAuth, requireRole } from '../../middleware/auth.js';
 import { AppError } from '../../middleware/errorHandler.js';
 import { validateBody, validateParams } from '../../middleware/validate.js';
 import { writeAuditLog } from '../../services/audit.service.js';
+import { isSignedQrToken, verifyStudentQrPass } from '../../utils/qrPass.js';
 import {
   formatIstTime,
   formatShortDate,
@@ -20,7 +21,7 @@ staffAttendanceRouter.use(requireAuth, requireRole('STAFF', 'OWNER'));
 const logIdParamSchema = z.object({ id: z.string().uuid('Invalid attendance log ID') });
 
 const scanQrSchema = z.object({
-  studentQuery: z.string().trim().min(2).max(100),
+  studentQuery: z.string().trim().min(2).max(600),
   eventType: z.enum(['CHECK_IN', 'CHECK_OUT']).optional(),
   shiftLabel: z.string().trim().max(80).optional(),
   gateLabel: z.string().trim().max(80).default('QR Scanner #01 (Front Gate)'),
@@ -215,15 +216,42 @@ staffAttendanceRouter.post(
       const { studentQuery, eventType, shiftLabel, gateLabel } =
         req.body as z.infer<typeof scanQrSchema>;
 
-      const qDigits = studentQuery.replace(/\D/g, '');
+      let verifiedQrCode: string | null = null;
+      if (isSignedQrToken(studentQuery)) {
+        const verified = verifyStudentQrPass(studentQuery);
+        if (!verified.valid) {
+          throw new AppError(
+            403,
+            verified.reason === 'EXPIRED' ? 'QR_EXPIRED' : 'INVALID_QR',
+            verified.reason === 'EXPIRED'
+              ? 'This QR pass has expired. Ask the student to refresh their QR pass.'
+              : 'Invalid or tampered QR attendance pass.',
+          );
+        }
+        if (verified.payload.branchId !== branch.id) {
+          throw new AppError(
+            403,
+            'QR_WRONG_BRANCH',
+            'This student QR pass belongs to a different library branch.',
+          );
+        }
+        verifiedQrCode = verified.payload.code;
+      }
+
+      const lookupTerm = verifiedQrCode ?? studentQuery;
+      const qDigits = lookupTerm.replace(/\D/g, '');
       const student = await prisma.studentProfile.findFirst({
         where: {
           branchId: branch.id,
-          OR: [
-            { studentCode: { equals: studentQuery, mode: 'insensitive' } },
-            { user: { fullName: { contains: studentQuery, mode: 'insensitive' } } },
-            ...(qDigits.length >= 6 ? [{ user: { phone: { endsWith: qDigits.slice(-10) } } }] : []),
-          ],
+          OR: verifiedQrCode
+            ? [{ studentCode: { equals: verifiedQrCode, mode: 'insensitive' } }]
+            : [
+                { studentCode: { equals: lookupTerm, mode: 'insensitive' } },
+                { user: { fullName: { contains: lookupTerm, mode: 'insensitive' } } },
+                ...(qDigits.length >= 6
+                  ? [{ user: { phone: { endsWith: qDigits.slice(-10) } } }]
+                  : []),
+              ],
         },
         include: {
           user: { select: { fullName: true } },

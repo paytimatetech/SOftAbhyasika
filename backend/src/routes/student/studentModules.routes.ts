@@ -6,12 +6,14 @@ import type {
   TicketPriority,
 } from '@prisma/client';
 import { Router } from 'express';
+import QRCode from 'qrcode';
 import { z } from 'zod';
 import { prisma } from '../../lib/prisma.js';
 import { requireAuth, requireRole } from '../../middleware/auth.js';
 import { AppError } from '../../middleware/errorHandler.js';
 import { validateBody, validateParams } from '../../middleware/validate.js';
 import { writeAuditLog } from '../../services/audit.service.js';
+import { signStudentQrPass } from '../../utils/qrPass.js';
 
 export const studentModulesRouter = Router();
 
@@ -1178,3 +1180,53 @@ studentModulesRouter.post(
     }
   },
 );
+
+// ============================================================
+// 7. SIGNED ROTATING STUDENT QR ATTENDANCE PASS
+// ============================================================
+
+studentModulesRouter.get('/pass-qr', async (req, res, next) => {
+  try {
+    const dbUser = await getCallerStudent(req.user!.id);
+    if (!dbUser?.studentProfile) {
+      throw new AppError(400, 'STUDENT_PROFILE_REQUIRED', 'No student profile linked to this account');
+    }
+    const sp = dbUser.studentProfile;
+    if (sp.status === 'PAUSED' || sp.status === 'VACATED') {
+      throw new AppError(
+        403,
+        'PASS_INACTIVE',
+        `Your QR attendance pass is unavailable while status is ${sp.status.toLowerCase()}`,
+      );
+    }
+
+    const signed = signStudentQrPass({
+      studentCode: sp.studentCode,
+      branchId: dbUser.branchId,
+      ttlSeconds: 300,
+    });
+
+    const dataUrl = await QRCode.toDataURL(signed.token, {
+      width: 280,
+      margin: 2,
+      color: { dark: '#101828', light: '#FFFFFF' },
+      errorCorrectionLevel: 'M',
+    });
+
+    res.json({
+      success: true,
+      qr: {
+        token: signed.token,
+        dataUrl,
+        expiresAtIso: signed.expiresAtIso,
+        ttlSeconds: signed.ttlSeconds,
+        studentCode: sp.studentCode,
+        studentName: dbUser.fullName,
+        branchName: dbUser.branch.name,
+        status: sp.status,
+      },
+    });
+  } catch (err) {
+    next(err);
+  }
+});
