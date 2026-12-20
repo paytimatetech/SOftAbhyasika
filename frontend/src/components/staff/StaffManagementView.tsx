@@ -3,6 +3,7 @@ import { Check, Clock, Loader2, Search, X } from 'lucide-react';
 import { STAFF_ROLE_FILTERS } from '../../data/mockStaffManagement';
 import {
   createOwnerStaffMember,
+  deleteOwnerStaffMember,
   fetchOwnerStaffRoster,
   updateOwnerStaffMember,
 } from '../../services/ownerApi';
@@ -46,6 +47,21 @@ export function StaffManagementView({
 
   const [permModalTarget, setPermModalTarget] = useState<StaffRosterMember | null>(null);
   const [addModalOpen, setAddModalOpen] = useState(false);
+
+  // Edit Staff Modal State
+  const [editTarget, setEditTarget] = useState<StaffRosterMember | null>(null);
+  const [editName, setEditName] = useState('');
+  const [editPhone, setEditPhone] = useState('');
+  const [editEmail, setEditEmail] = useState('');
+  const [editRoleTitle, setEditRoleTitle] = useState('');
+  const [editRoleCat, setEditRoleCat] = useState<Exclude<StaffRoleCategory, 'all'>>('front-desk');
+  const [editSalary, setEditSalary] = useState('18000');
+  const [editBranch, setEditBranch] = useState('');
+  const [isSavingEdit, setIsSavingEdit] = useState(false);
+
+  // Delete Confirmation Modal State
+  const [deleteTarget, setDeleteTarget] = useState<StaffRosterMember | null>(null);
+  const [isDeleting, setIsDeleting] = useState(false);
 
   // Add New Staff Draft
   const [branchOptions, setBranchOptions] = useState<{ id: string; name: string; code: string }[]>([]);
@@ -174,24 +190,29 @@ export function StaffManagementView({
     }
 
     try {
-      const { staff: created, supabaseProvisioned } = await createOwnerStaffMember({
-        fullName: trimmedName,
-        phone: newPhone.trim(),
-        email: trimmedEmail,
-        tempPassword: newPassword.trim() || undefined,
-        roleTitle: newRoleTitle.trim() || 'Desk Staff',
-        roleCategory: newRoleCat,
-        branchName: newBranch,
-        shiftId: newShiftId,
-        monthlySalary: parsedSalary,
-      });
+      const { staff: created, supabaseProvisioned, provisionError } =
+        await createOwnerStaffMember({
+          fullName: trimmedName,
+          phone: newPhone.trim(),
+          email: trimmedEmail,
+          tempPassword: newPassword.trim() || undefined,
+          roleTitle: newRoleTitle.trim() || 'Desk Staff',
+          roleCategory: newRoleCat,
+          branchName: newBranch,
+          shiftId: newShiftId,
+          monthlySalary: parsedSalary,
+        });
 
       setRoster((prev) => [created, ...prev]);
-      onToast(
-        supabaseProvisioned
-          ? `Staff ${created.name} (${created.empCode}) created! If email confirmation is on, confirm inbox link for ${trimmedEmail} then sign in with the temp password.`
-          : `Saved ${created.name} (${created.empCode})! Ask staff to sign up once with ${trimmedEmail} to activate login (auto-links as STAFF).`,
-      );
+      if (supabaseProvisioned) {
+        onToast(
+          `Staff ${created.name} (${created.empCode}) created! Check inbox for ${trimmedEmail} confirmation link, then sign in.`,
+        );
+      } else {
+        onToast(
+          `Saved ${created.name} (${created.empCode}), but login was NOT created: ${provisionError ?? 'ask staff to Register once with ' + trimmedEmail}`,
+        );
+      }
       setNewName('');
       setNewPhone('');
       setNewEmail('');
@@ -199,6 +220,59 @@ export function StaffManagementView({
       setAddModalOpen(false);
     } catch (err) {
       onToast(err instanceof Error ? err.message : 'Failed to add staff member');
+    }
+  };
+
+  const openEditStaffModal = (member: StaffRosterMember) => {
+    setEditTarget(member);
+    setEditName(member.name);
+    setEditPhone(member.phone);
+    setEditEmail(member.email ?? '');
+    setEditRoleTitle(member.roleTitle);
+    setEditRoleCat(member.roleCategory);
+    setEditSalary(String(member.monthlySalary));
+    setEditBranch(member.branch);
+  };
+
+  const handleSaveEditStaff = async () => {
+    if (!editTarget || isSavingEdit) return;
+    if (!editName.trim() || editPhone.replace(/\D/g, '').length < 10) {
+      onToast('Enter a valid name and 10-digit phone number');
+      return;
+    }
+    setIsSavingEdit(true);
+    try {
+      const updated = await updateOwnerStaffMember(editTarget.id, {
+        fullName: editName.trim(),
+        phone: editPhone.trim(),
+        email: editEmail.trim(),
+        roleTitle: editRoleTitle.trim() || editTarget.roleTitle,
+        roleCategory: editRoleCat,
+        monthlySalary: Number(editSalary.replace(/[^0-9]/g, '')) || editTarget.monthlySalary,
+        branchName: editBranch,
+      });
+      setRoster((prev) => prev.map((m) => (m.id === updated.id ? updated : m)));
+      onToast(`Updated ${updated.name} (${updated.empCode})`);
+      setEditTarget(null);
+    } catch (err) {
+      onToast(err instanceof Error ? err.message : 'Failed to update staff member');
+    } finally {
+      setIsSavingEdit(false);
+    }
+  };
+
+  const handleConfirmDeleteStaff = async () => {
+    if (!deleteTarget || isDeleting) return;
+    setIsDeleting(true);
+    try {
+      await deleteOwnerStaffMember(deleteTarget.id);
+      setRoster((prev) => prev.filter((m) => m.id !== deleteTarget.id));
+      onToast(`Deleted ${deleteTarget.name} (${deleteTarget.empCode})`);
+      setDeleteTarget(null);
+    } catch (err) {
+      onToast(err instanceof Error ? err.message : 'Failed to delete staff member');
+    } finally {
+      setIsDeleting(false);
     }
   };
 
@@ -395,6 +469,8 @@ export function StaffManagementView({
               member={member}
               onAssignShift={openShiftModal}
               onManagePermissions={setPermModalTarget}
+              onEditStaff={openEditStaffModal}
+              onDeleteStaff={setDeleteTarget}
             />
           ))}
         </section>
@@ -747,6 +823,183 @@ export function StaffManagementView({
                 className="flex-1 rounded-[10px] bg-[#101828] py-2.5 text-[12px] font-semibold text-white hover:bg-[#1D2939]"
               >
                 Onboard Staff
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Edit Staff Modal */}
+      {editTarget && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          className="fixed inset-0 z-50 flex items-end justify-center bg-[#101828]/45 backdrop-blur-[2px] sm:items-center sm:p-4"
+          onClick={() => setEditTarget(null)}
+        >
+          <div
+            className="w-full rounded-t-[20px] bg-white p-4 pb-6 shadow-xl sm:max-w-[460px] sm:rounded-[20px] sm:p-5"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-start justify-between border-b border-[#EAECF0] pb-3">
+              <div>
+                <p className="text-[10px] font-semibold uppercase tracking-[0.06em] text-[#2684E8]">
+                  EDIT STAFF • {editTarget.empCode}
+                </p>
+                <h3 className="mt-0.5 text-[15px] font-semibold text-[#101828]">
+                  Update Staff Details
+                </h3>
+              </div>
+              <button
+                type="button"
+                onClick={() => setEditTarget(null)}
+                className="rounded-full p-1 text-[#667085] hover:bg-[#F2F4F7]"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            <div className="mt-4 space-y-3">
+              <div>
+                <label className="text-[11px] font-semibold text-[#344054]">Full Name *</label>
+                <input
+                  type="text"
+                  value={editName}
+                  onChange={(e) => setEditName(e.target.value)}
+                  className="mt-1 h-[38px] w-full rounded-[9px] border border-[#EAECF0] bg-[#F7F8FA] px-3 text-[12.5px] text-[#101828]"
+                />
+              </div>
+
+              <div className="grid grid-cols-2 gap-2.5">
+                <div>
+                  <label className="text-[11px] font-semibold text-[#344054]">Phone *</label>
+                  <input
+                    type="text"
+                    value={editPhone}
+                    onChange={(e) => setEditPhone(e.target.value)}
+                    className="mt-1 h-[38px] w-full rounded-[9px] border border-[#EAECF0] bg-[#F7F8FA] px-3 text-[12px] text-[#101828]"
+                  />
+                </div>
+                <div>
+                  <label className="text-[11px] font-semibold text-[#344054]">Salary (₹/mo)</label>
+                  <input
+                    type="text"
+                    value={editSalary}
+                    onChange={(e) => setEditSalary(e.target.value)}
+                    className="mt-1 h-[38px] w-full rounded-[9px] border border-[#EAECF0] bg-[#F7F8FA] px-3 text-[12px] text-[#101828]"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="text-[11px] font-semibold text-[#344054]">Email Address</label>
+                <input
+                  type="email"
+                  value={editEmail}
+                  onChange={(e) => setEditEmail(e.target.value)}
+                  placeholder="staff@email.com"
+                  className="mt-1 h-[38px] w-full rounded-[9px] border border-[#EAECF0] bg-[#F7F8FA] px-3 text-[12px] text-[#101828]"
+                />
+              </div>
+
+              <div className="grid grid-cols-2 gap-2.5">
+                <div>
+                  <label className="text-[11px] font-semibold text-[#344054]">Role Title</label>
+                  <input
+                    type="text"
+                    value={editRoleTitle}
+                    onChange={(e) => setEditRoleTitle(e.target.value)}
+                    className="mt-1 h-[38px] w-full rounded-[9px] border border-[#EAECF0] bg-[#F7F8FA] px-3 text-[12px] text-[#101828]"
+                  />
+                </div>
+                <div>
+                  <label className="text-[11px] font-semibold text-[#344054]">Category</label>
+                  <select
+                    value={editRoleCat}
+                    onChange={(e) =>
+                      setEditRoleCat(e.target.value as Exclude<StaffRoleCategory, 'all'>)
+                    }
+                    className="mt-1 h-[38px] w-full rounded-[9px] border border-[#EAECF0] bg-[#F7F8FA] px-2.5 text-[12px] text-[#101828]"
+                  >
+                    <option value="front-desk">Front Desk</option>
+                    <option value="cashier">Cashier</option>
+                    <option value="supervisor">Supervisor</option>
+                    <option value="maintenance">Maintenance</option>
+                  </select>
+                </div>
+              </div>
+
+              <div>
+                <label className="text-[11px] font-semibold text-[#344054]">Branch</label>
+                <select
+                  value={editBranch}
+                  onChange={(e) => setEditBranch(e.target.value)}
+                  className="mt-1 h-[38px] w-full rounded-[9px] border border-[#EAECF0] bg-[#F7F8FA] px-2.5 text-[12px] text-[#101828]"
+                >
+                  {branchOptions.map((b) => (
+                    <option key={b.id} value={b.name}>
+                      {b.name} ({b.code})
+                    </option>
+                  ))}
+                </select>
+              </div>
+            </div>
+
+            <div className="mt-5 flex gap-2.5">
+              <button
+                type="button"
+                onClick={() => setEditTarget(null)}
+                className="flex-1 rounded-[10px] border border-[#EAECF0] bg-[#F2F4F7] py-2.5 text-[12px] font-semibold text-[#344054]"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                disabled={isSavingEdit}
+                onClick={() => void handleSaveEditStaff()}
+                className="flex-1 rounded-[10px] bg-[#101828] py-2.5 text-[12px] font-semibold text-white hover:bg-[#1D2939] disabled:opacity-60"
+              >
+                {isSavingEdit ? 'Saving…' : 'Save Changes'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Delete Staff Confirmation Modal */}
+      {deleteTarget && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          className="fixed inset-0 z-50 flex items-end justify-center bg-[#101828]/45 backdrop-blur-[2px] sm:items-center sm:p-4"
+          onClick={() => setDeleteTarget(null)}
+        >
+          <div
+            className="w-full rounded-t-[20px] bg-white p-5 shadow-xl sm:max-w-[400px] sm:rounded-[20px]"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <h3 className="text-[15px] font-semibold text-[#101828]">
+              Delete {deleteTarget.name}?
+            </h3>
+            <p className="mt-1.5 text-[12px] leading-relaxed text-[#667085]">
+              This will permanently remove <strong>{deleteTarget.empCode}</strong> and
+              revoke their staff desk access from {deleteTarget.branch}.
+            </p>
+            <div className="mt-4 flex gap-2.5">
+              <button
+                type="button"
+                onClick={() => setDeleteTarget(null)}
+                className="flex-1 rounded-[10px] border border-[#EAECF0] bg-[#F2F4F7] py-2.5 text-[12px] font-semibold text-[#344054]"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                disabled={isDeleting}
+                onClick={() => void handleConfirmDeleteStaff()}
+                className="flex-1 rounded-[10px] bg-[#F04438] py-2.5 text-[12px] font-semibold text-white hover:bg-[#D92D20] disabled:opacity-60"
+              >
+                {isDeleting ? 'Deleting…' : 'Yes, Delete'}
               </button>
             </div>
           </div>

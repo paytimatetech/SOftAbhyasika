@@ -1,10 +1,12 @@
-import { CalendarClock, Clock, Phone, Shield } from 'lucide-react';
+import { CalendarClock, Clock, Mail, Pencil, Phone, Shield, Trash2 } from 'lucide-react';
 import type { StaffDutyStatus, StaffRosterMember } from '../../types/dashboard';
 
 interface StaffRosterCardProps {
   member: StaffRosterMember;
   onAssignShift: (member: StaffRosterMember) => void;
   onManagePermissions: (member: StaffRosterMember) => void;
+  onEditStaff: (member: StaffRosterMember) => void;
+  onDeleteStaff: (member: StaffRosterMember) => void;
 }
 
 const STATUS_STYLES: Record<StaffDutyStatus, string> = {
@@ -15,12 +17,14 @@ const STATUS_STYLES: Record<StaffDutyStatus, string> = {
 };
 
 /**
- * Reusable Staff & Shift Roster Card displaying terminal, shift window, attendance & permission actions.
+ * Reusable Staff & Shift Roster Card displaying terminal, shift window, login status, Edit & Delete actions.
  */
 export function StaffRosterCard({
   member,
   onAssignShift,
   onManagePermissions,
+  onEditStaff,
+  onDeleteStaff,
 }: StaffRosterCardProps) {
   const isLive = member.status === 'On Duty';
 
@@ -52,12 +56,23 @@ export function StaffRosterCard({
             </div>
           </div>
 
-          <span
-            className={`inline-flex shrink-0 items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] font-semibold ${STATUS_STYLES[member.status]}`}
-          >
-            {isLive && <span className="h-1.5 w-1.5 rounded-full bg-[#12B76A]" />}
-            <span>{member.status}</span>
-          </span>
+          <div className="flex shrink-0 flex-col items-end gap-1">
+            <span
+              className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] font-semibold ${STATUS_STYLES[member.status]}`}
+            >
+              {isLive && <span className="h-1.5 w-1.5 rounded-full bg-[#12B76A]" />}
+              <span>{member.status}</span>
+            </span>
+            <span
+              className={`rounded-full px-2 py-0.5 text-[9.5px] font-semibold ${
+                member.loginActive
+                  ? 'bg-[#EAF8F0] text-[#027A48]'
+                  : 'bg-[#FFF4E5] text-[#B54708]'
+              }`}
+            >
+              {member.loginActive ? 'Login Active' : 'Login Pending'}
+            </span>
+          </div>
         </div>
 
         {/* Light-grey Shift & Assignment Details Panel */}
@@ -104,31 +119,61 @@ export function StaffRosterCard({
           </div>
         </div>
 
-        <p className="mt-2 inline-flex items-center gap-1.5 text-[10.5px] text-[#667085]">
-          <Phone className="h-3 w-3" />
-          <span>{member.phone}</span>
-        </p>
+        <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-[10.5px] text-[#667085]">
+          <span className="inline-flex items-center gap-1">
+            <Phone className="h-3 w-3" />
+            <span>{member.phone}</span>
+          </span>
+          {member.email && (
+            <span className="inline-flex min-w-0 items-center gap-1 truncate">
+              <Mail className="h-3 w-3 shrink-0" />
+              <span className="truncate">{member.email}</span>
+            </span>
+          )}
+        </div>
       </div>
 
       {/* Actions */}
-      <div className="mt-3 flex items-center gap-2 border-t border-[#EAECF0] pt-3">
-        <button
-          type="button"
-          onClick={() => onAssignShift(member)}
-          className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-[10px] bg-[#101828] px-3 py-2 text-[11.5px] font-semibold text-white transition-colors hover:bg-[#1D2939]"
-        >
-          <CalendarClock className="h-3.5 w-3.5" strokeWidth={1.9} />
-          <span>Assign Shift</span>
-        </button>
+      <div className="mt-3 space-y-2 border-t border-[#EAECF0] pt-3">
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={() => onAssignShift(member)}
+            className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-[10px] bg-[#101828] px-3 py-2 text-[11.5px] font-semibold text-white transition-colors hover:bg-[#1D2939]"
+          >
+            <CalendarClock className="h-3.5 w-3.5" strokeWidth={1.9} />
+            <span>Assign Shift</span>
+          </button>
 
-        <button
-          type="button"
-          onClick={() => onManagePermissions(member)}
-          className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-[10px] border border-[#EAECF0] bg-[#F2F4F7] px-3 py-2 text-[11.5px] font-semibold text-[#101828] transition-colors hover:bg-[#EAECF0]"
-        >
-          <Shield className="h-3.5 w-3.5 text-[#475467]" strokeWidth={1.9} />
-          <span>Permissions &amp; Pay</span>
-        </button>
+          <button
+            type="button"
+            onClick={() => onManagePermissions(member)}
+            className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-[10px] border border-[#EAECF0] bg-[#F2F4F7] px-3 py-2 text-[11.5px] font-semibold text-[#101828] transition-colors hover:bg-[#EAECF0]"
+          >
+            <Shield className="h-3.5 w-3.5 text-[#475467]" strokeWidth={1.9} />
+            <span>Permissions</span>
+          </button>
+        </div>
+
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={() => onEditStaff(member)}
+            className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-[10px] border border-[#EAECF0] bg-white px-3 py-1.5 text-[11.5px] font-semibold text-[#344054] transition-colors hover:border-[#2684E8] hover:text-[#175CD3]"
+          >
+            <Pencil className="h-3.5 w-3.5" strokeWidth={1.9} />
+            <span>Edit</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => onDeleteStaff(member)}
+            className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-[10px] border border-[#FECDCA] bg-[#FEF3F2] px-3 py-1.5 text-[11.5px] font-semibold text-[#B42318] transition-colors hover:bg-[#FEE4E2]"
+          >
+            <Trash2 className="h-3.5 w-3.5" strokeWidth={1.9} />
+            <span>Delete</span>
+          </button>
+        </div>
       </div>
     </article>
   );
