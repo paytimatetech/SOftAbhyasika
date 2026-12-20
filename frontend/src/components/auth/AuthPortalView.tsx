@@ -147,9 +147,9 @@ export function AuthPortalView({
         {/* Big Centered Auth Form Card */}
         <section
           aria-label="Login and Registration Form"
-          className="relative z-10 w-full max-w-[680px]"
+          className="relative z-10 w-full max-w-[820px]"
         >
-          <div className="rounded-[26px] border border-white/40 bg-white/95 p-7 shadow-[0_24px_64px_rgba(0,0,0,0.38)] backdrop-blur-md sm:p-10">
+          <div className="min-h-[600px] rounded-[28px] border border-white/40 bg-white/95 p-7 shadow-[0_24px_64px_rgba(0,0,0,0.38)] backdrop-blur-md sm:p-11 lg:p-12">
             {!isSupabaseFrontendConfigured && (
               <div className="mb-5 flex items-start gap-2.5 rounded-[12px] border border-[#FEC84B] bg-[#FFFAEB] p-3.5 text-[12.5px] text-[#7A2E0E]">
                 <AlertTriangle className="mt-0.5 h-4.5 w-4.5 shrink-0 text-[#D97706]" />

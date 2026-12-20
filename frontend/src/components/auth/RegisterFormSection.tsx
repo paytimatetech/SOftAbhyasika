@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react';
 import {
   AlertCircle,
   ArrowRight,
+  Building2,
   CheckCircle2,
   Eye,
   EyeOff,
@@ -29,7 +30,7 @@ interface RegisterFormSectionProps {
 }
 
 /**
- * Backend-connected Account Registration Form enforcing secure password rules & Staff RBAC boundary.
+ * Spacious, backend-connected Account Registration Form enforcing secure password rules & Staff RBAC boundary.
  */
 export function RegisterFormSection({
   selectedRole,
@@ -67,14 +68,14 @@ export function RegisterFormSection({
 
   if (selectedRole === 'staff') {
     return (
-      <div className="mt-5 space-y-4 rounded-[16px] border border-[#FEC84B] bg-[#FFFAEB] p-4">
-        <div className="flex items-start gap-3">
-          <ShieldAlert className="mt-0.5 h-5 w-5 shrink-0 text-[#B54708]" />
+      <div className="mt-6 space-y-4 rounded-[18px] border border-[#FEC84B] bg-[#FFFAEB] p-5 sm:p-6">
+        <div className="flex items-start gap-3.5">
+          <ShieldAlert className="mt-0.5 h-6 w-6 shrink-0 text-[#B54708]" />
           <div>
-            <h3 className="text-[13.5px] font-semibold text-[#101828]">
+            <h3 className="text-[15px] font-semibold text-[#101828]">
               Staff Accounts Require Owner Provisioning
             </h3>
-            <p className="mt-1 text-[12px] leading-relaxed text-[#475467]">
+            <p className="mt-1.5 text-[13.5px] leading-relaxed text-[#475467]">
               For backend security and privilege-escalation protection, Staff
               Desk logins cannot be publicly self-registered. Ask your Library
               Owner to create your staff profile under{' '}
@@ -87,7 +88,7 @@ export function RegisterFormSection({
         <button
           type="button"
           onClick={onSwitchToLogin}
-          className="w-full rounded-[11px] bg-[#101828] py-2.5 text-[12.5px] font-semibold text-white transition-colors hover:bg-[#1D2939]"
+          className="h-[48px] w-full rounded-[13px] bg-[#101828] text-[14px] font-semibold text-white transition-colors hover:bg-[#1D2939]"
         >
           Go to Staff Sign In
         </button>
@@ -178,23 +179,23 @@ export function RegisterFormSection({
   };
 
   return (
-    <form onSubmit={handleSubmit} className="mt-5 space-y-3">
+    <form onSubmit={handleSubmit} className="mt-6 space-y-4 sm:space-y-5">
       {formError && (
         <div
           role="alert"
-          className="flex items-start gap-2 rounded-[11px] border border-[#FDA29B] bg-[#FEF3F2] px-3 py-2.5 text-[12px] font-medium text-[#B42318]"
+          className="flex items-start gap-2.5 rounded-[12px] border border-[#FDA29B] bg-[#FEF3F2] px-3.5 py-3 text-[13px] font-medium text-[#B42318]"
         >
-          <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
+          <AlertCircle className="mt-0.5 h-4.5 w-4.5 shrink-0" />
           <span>{formError}</span>
         </div>
       )}
 
       <div>
-        <label className="text-[11px] font-semibold text-[#344054]">
+        <label className="text-[13px] font-semibold text-[#344054]">
           Full Name *
         </label>
-        <div className="relative mt-1">
-          <User className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#667085]" />
+        <div className="relative mt-1.5">
+          <User className="pointer-events-none absolute left-3.5 top-1/2 h-4.5 w-4.5 -translate-y-1/2 text-[#667085]" />
           <input
             type="text"
             value={fullName}
@@ -204,18 +205,18 @@ export function RegisterFormSection({
                 ? 'e.g. Sunil Kadam'
                 : 'e.g. Aditya Vikram Shinde'
             }
-            className="h-[40px] w-full rounded-[11px] border border-[#EAECF0] bg-[#F7F8FA] pl-9 pr-3 text-[12.5px] text-[#101828] focus:border-[#2684E8] focus:bg-white focus:outline-none"
+            className="h-[48px] w-full rounded-[13px] border border-[#D0D5DD] bg-[#F9FAFB] pl-10 pr-4 text-[14.5px] text-[#101828] focus:border-[#2684E8] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#2684E8]/15"
           />
         </div>
       </div>
 
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <div>
-          <label className="text-[11px] font-semibold text-[#344054]">
+          <label className="text-[13px] font-semibold text-[#344054]">
             Mobile Number *
           </label>
-          <div className="mt-1 flex items-center gap-1.5">
-            <span className="flex h-[40px] shrink-0 items-center rounded-[11px] border border-[#EAECF0] bg-[#F2F4F7] px-2.5 text-[12px] font-semibold text-[#101828]">
+          <div className="mt-1.5 flex items-center gap-2">
+            <span className="flex h-[48px] shrink-0 items-center rounded-[13px] border border-[#D0D5DD] bg-[#F2F4F7] px-3.5 text-[14px] font-semibold text-[#101828]">
               +91
             </span>
             <input
@@ -223,46 +224,46 @@ export function RegisterFormSection({
               value={phone}
               onChange={(e) => setPhone(e.target.value)}
               placeholder="9820412910"
-              className="h-[40px] w-full rounded-[11px] border border-[#EAECF0] bg-[#F7F8FA] px-3 text-[12.5px] text-[#101828] focus:border-[#2684E8] focus:bg-white focus:outline-none"
+              className="h-[48px] w-full rounded-[13px] border border-[#D0D5DD] bg-[#F9FAFB] px-4 text-[14.5px] text-[#101828] focus:border-[#2684E8] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#2684E8]/15"
             />
           </div>
         </div>
 
         <div>
-          <label className="text-[11px] font-semibold text-[#344054]">
+          <label className="text-[13px] font-semibold text-[#344054]">
             Email Address *
           </label>
-          <div className="relative mt-1">
-            <Mail className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#667085]" />
+          <div className="relative mt-1.5">
+            <Mail className="pointer-events-none absolute left-3.5 top-1/2 h-4.5 w-4.5 -translate-y-1/2 text-[#667085]" />
             <input
               type="email"
               required
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               placeholder="name@example.com"
-              className="h-[40px] w-full rounded-[11px] border border-[#EAECF0] bg-[#F7F8FA] pl-8.5 pr-3 text-[12.5px] text-[#101828] focus:border-[#2684E8] focus:bg-white focus:outline-none"
+              className="h-[48px] w-full rounded-[13px] border border-[#D0D5DD] bg-[#F9FAFB] pl-10 pr-4 text-[14.5px] text-[#101828] focus:border-[#2684E8] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#2684E8]/15"
             />
           </div>
         </div>
       </div>
 
       {selectedRole === 'owner' ? (
-        <div className="space-y-3">
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+        <div className="space-y-4">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
             <div className="sm:col-span-2">
-              <label className="text-[11px] font-semibold text-[#344054]">
-                Library / Study Center Name *
+              <label className="text-[13px] font-semibold text-[#344054]">
+                New Library / Study Center Name *
               </label>
               <input
                 type="text"
                 value={libraryName}
                 onChange={(e) => setLibraryName(e.target.value)}
                 placeholder="e.g. Abhyasika Deccan Hub"
-                className="mt-1 h-[40px] w-full rounded-[11px] border border-[#EAECF0] bg-[#F7F8FA] px-3 text-[12.5px] text-[#101828] focus:border-[#2684E8] focus:bg-white focus:outline-none"
+                className="mt-1.5 h-[48px] w-full rounded-[13px] border border-[#D0D5DD] bg-[#F9FAFB] px-4 text-[14.5px] text-[#101828] focus:border-[#2684E8] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#2684E8]/15"
               />
             </div>
             <div>
-              <label className="text-[11px] font-semibold text-[#344054]">
+              <label className="text-[13px] font-semibold text-[#344054]">
                 4-Digit Owner PIN *
               </label>
               <input
@@ -271,13 +272,13 @@ export function RegisterFormSection({
                 value={ownerPin}
                 onChange={(e) => setOwnerPin(e.target.value)}
                 placeholder="e.g. 4820"
-                className="mt-1 h-[40px] w-full rounded-[11px] border border-[#EAECF0] bg-[#F7F8FA] px-3 text-center text-[13px] font-semibold tracking-widest text-[#101828] focus:border-[#2684E8] focus:bg-white focus:outline-none"
+                className="mt-1.5 h-[48px] w-full rounded-[13px] border border-[#D0D5DD] bg-[#F9FAFB] px-3 text-center text-[16px] font-semibold tracking-widest text-[#101828] focus:border-[#2684E8] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#2684E8]/15"
               />
             </div>
           </div>
 
           <div>
-            <label className="text-[11px] font-semibold text-[#344054]">
+            <label className="text-[13px] font-semibold text-[#344054]">
               Branch Address
             </label>
             <input
@@ -285,36 +286,42 @@ export function RegisterFormSection({
               value={libraryAddress}
               onChange={(e) => setLibraryAddress(e.target.value)}
               placeholder="Street, Area, City"
-              className="mt-1 h-[40px] w-full rounded-[11px] border border-[#EAECF0] bg-[#F7F8FA] px-3 text-[12.5px] text-[#101828] focus:border-[#2684E8] focus:bg-white focus:outline-none"
+              className="mt-1.5 h-[48px] w-full rounded-[13px] border border-[#D0D5DD] bg-[#F9FAFB] px-4 text-[14.5px] text-[#101828] focus:border-[#2684E8] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#2684E8]/15"
             />
           </div>
         </div>
       ) : (
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <div>
-            <label className="text-[11px] font-semibold text-[#344054]">
-              Select Library to Join *
+            <label className="text-[13px] font-semibold text-[#344054]">
+              Select Library / Study Center *
             </label>
-            <select
-              value={selectedBranch}
-              onChange={(e) => onChangeBranch(e.target.value)}
-              className="mt-1 h-[40px] w-full rounded-[11px] border border-[#EAECF0] bg-[#F7F8FA] px-2.5 text-[12px] font-medium text-[#101828]"
-            >
-              {branchOptions.map((b) => (
-                <option key={b} value={b}>
-                  {b}
-                </option>
-              ))}
-            </select>
+            <div className="relative mt-1.5">
+              <Building2 className="pointer-events-none absolute left-3.5 top-1/2 h-4.5 w-4.5 -translate-y-1/2 text-[#667085]" />
+              <select
+                value={selectedBranch}
+                onChange={(e) => onChangeBranch(e.target.value)}
+                className="h-[48px] w-full rounded-[13px] border border-[#D0D5DD] bg-[#F9FAFB] pl-10 pr-4 text-[14px] font-medium text-[#101828] focus:border-[#2684E8] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#2684E8]/15"
+              >
+                {branchOptions.map((b) => (
+                  <option key={b} value={b}>
+                    {b}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <p className="mt-1 text-[11.5px] text-[#667085]">
+              {branchOptions.length} active librar{branchOptions.length === 1 ? 'y' : 'ies'} available to join.
+            </p>
           </div>
           <div>
-            <label className="text-[11px] font-semibold text-[#344054]">
+            <label className="text-[13px] font-semibold text-[#344054]">
               Preferred Shift
             </label>
             <select
               value={preferredShift}
               onChange={(e) => setPreferredShift(e.target.value)}
-              className="mt-1 h-[40px] w-full rounded-[11px] border border-[#EAECF0] bg-[#F7F8FA] px-2.5 text-[12px] font-medium text-[#101828]"
+              className="mt-1.5 h-[48px] w-full rounded-[13px] border border-[#D0D5DD] bg-[#F9FAFB] px-4 text-[14px] font-medium text-[#101828] focus:border-[#2684E8] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#2684E8]/15"
             >
               <option>Morning (06:00 AM – 12:00 PM)</option>
               <option>Evening (02:00 PM – 08:00 PM)</option>
@@ -325,32 +332,32 @@ export function RegisterFormSection({
         </div>
       )}
 
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <div>
-          <label className="text-[11px] font-semibold text-[#344054]">
+          <label className="text-[13px] font-semibold text-[#344054]">
             Create Password *
           </label>
-          <div className="relative mt-1">
-            <Lock className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#667085]" />
+          <div className="relative mt-1.5">
+            <Lock className="pointer-events-none absolute left-3.5 top-1/2 h-4.5 w-4.5 -translate-y-1/2 text-[#667085]" />
             <input
               type={showPassword ? 'text' : 'password'}
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               placeholder="8+ chars (Aa1...)"
-              className="h-[40px] w-full rounded-[11px] border border-[#EAECF0] bg-[#F7F8FA] pl-8.5 pr-9 text-[12.5px] text-[#101828] focus:border-[#2684E8] focus:bg-white focus:outline-none"
+              className="h-[48px] w-full rounded-[13px] border border-[#D0D5DD] bg-[#F9FAFB] pl-10 pr-11 text-[14.5px] text-[#101828] focus:border-[#2684E8] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#2684E8]/15"
             />
             <button
               type="button"
               onClick={() => setShowPassword((s) => !s)}
-              className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[#667085]"
+              className="absolute right-3.5 top-1/2 -translate-y-1/2 text-[#667085] hover:text-[#101828]"
             >
-              {showPassword ? <EyeOff className="h-3.5 w-3.5" /> : <Eye className="h-3.5 w-3.5" />}
+              {showPassword ? <EyeOff className="h-4.5 w-4.5" /> : <Eye className="h-4.5 w-4.5" />}
             </button>
           </div>
         </div>
 
         <div>
-          <label className="text-[11px] font-semibold text-[#344054]">
+          <label className="text-[13px] font-semibold text-[#344054]">
             Confirm Password *
           </label>
           <input
@@ -358,20 +365,20 @@ export function RegisterFormSection({
             value={confirmPassword}
             onChange={(e) => setConfirmPassword(e.target.value)}
             placeholder="Re-enter password"
-            className="mt-1 h-[40px] w-full rounded-[11px] border border-[#EAECF0] bg-[#F7F8FA] px-3 text-[12.5px] text-[#101828] focus:border-[#2684E8] focus:bg-white focus:outline-none"
+            className="mt-1.5 h-[48px] w-full rounded-[13px] border border-[#D0D5DD] bg-[#F9FAFB] px-4 text-[14.5px] text-[#101828] focus:border-[#2684E8] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#2684E8]/15"
           />
         </div>
       </div>
 
       {password && (
-        <div className="space-y-1">
-          <div className="flex items-center justify-between text-[10.5px]">
+        <div className="space-y-1.5">
+          <div className="flex items-center justify-between text-[12px]">
             <span className="text-[#667085]">Password strength (Uppercase + Number required)</span>
             <span className="font-semibold text-[#101828]">
               {passwordStrength.label}
             </span>
           </div>
-          <div className="h-1.5 w-full overflow-hidden rounded-full bg-[#EAECF0]">
+          <div className="h-2 w-full overflow-hidden rounded-full bg-[#EAECF0]">
             <div
               className={`h-full rounded-full transition-all ${passwordStrength.color}`}
               style={{ width: passwordStrength.width }}
@@ -380,12 +387,12 @@ export function RegisterFormSection({
         </div>
       )}
 
-      <label className="flex cursor-pointer items-start gap-2 pt-0.5 text-[11px] text-[#475467]">
+      <label className="flex cursor-pointer items-start gap-2.5 pt-1 text-[12.5px] text-[#475467]">
         <input
           type="checkbox"
           checked={acceptedTerms}
           onChange={(e) => setAcceptedTerms(e.target.checked)}
-          className="mt-0.5 h-3.5 w-3.5 shrink-0 accent-[#101828]"
+          className="mt-0.5 h-4 w-4 shrink-0 accent-[#101828]"
         />
         <span>
           I agree to Abhyasika Library Terms of Service &amp; Digital Attendance
@@ -396,18 +403,18 @@ export function RegisterFormSection({
       <button
         type="submit"
         disabled={isSubmitting}
-        className="inline-flex h-[44px] w-full items-center justify-center gap-2 rounded-[12px] bg-[#101828] text-[13px] font-semibold text-white shadow-[0_2px_8px_rgba(16,24,40,0.16)] transition-colors hover:bg-[#1D2939] disabled:opacity-60"
+        className="mt-2 inline-flex h-[52px] w-full items-center justify-center gap-2.5 rounded-[14px] bg-[#101828] text-[15px] font-semibold text-white shadow-[0_6px_18px_rgba(16,24,40,0.22)] transition-colors hover:bg-[#1D2939] disabled:opacity-60"
       >
         {isSubmitting ? (
           <>
-            <Loader2 className="h-4 w-4 animate-spin" />
+            <Loader2 className="h-5 w-5 animate-spin" />
             <span>Creating Supabase Account...</span>
           </>
         ) : (
           <>
-            <CheckCircle2 className="h-4 w-4 text-[#12B76A]" strokeWidth={2} />
+            <CheckCircle2 className="h-5 w-5 text-[#12B76A]" strokeWidth={2} />
             <span>Create AMS Account &amp; Continue</span>
-            <ArrowRight className="h-4 w-4" strokeWidth={2} />
+            <ArrowRight className="h-5 w-5" strokeWidth={2.1} />
           </>
         )}
       </button>
