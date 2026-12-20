@@ -969,7 +969,7 @@ export function App() {
 
         {/* Toast Feedback Banner */}
         {toastMessage && (
-          <div className="fixed bottom-[82px] left-1/2 z-40 w-[calc(100%-32px)] max-w-[380px] -translate-x-1/2 rounded-[12px] bg-[#101828] px-3.5 py-2.5 text-[12px] font-medium text-white shadow-[0_8px_24px_rgba(16,24,40,0.22)] md:bottom-6 md:left-auto md:right-6 md:w-auto md:translate-x-0">
+          <div className="fixed bottom-[82px] left-1/2 z-[100] w-[calc(100%-32px)] max-w-[420px] -translate-x-1/2 rounded-[12px] bg-[#101828] px-3.5 py-2.5 text-[12px] font-medium text-white shadow-[0_8px_24px_rgba(16,24,40,0.28)] md:bottom-6 md:left-auto md:right-6 md:w-auto md:translate-x-0">
             <div className="flex items-center gap-2">
               <CheckCircle2 className="h-4 w-4 shrink-0 text-[#12B76A]" strokeWidth={2} />
               <span>{toastMessage}</span>
