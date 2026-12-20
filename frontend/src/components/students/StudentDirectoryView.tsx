@@ -14,6 +14,7 @@ import { SearchBar } from './SearchBar';
 import { StudentCard } from './StudentCard';
 
 interface StudentDirectoryViewProps {
+  isOwner?: boolean;
   unreadNotifications: number;
   notificationsOpen?: boolean;
   onNotificationClick: () => void;
@@ -32,6 +33,7 @@ interface StudentDirectoryViewProps {
  * Full-screen responsive Student Directory adapting across iPhone, Android, Tablet, and Laptop.
  */
 export function StudentDirectoryView({
+  isOwner = false,
   unreadNotifications,
   notificationsOpen = false,
   onNotificationClick,
@@ -44,7 +46,9 @@ export function StudentDirectoryView({
 }: StudentDirectoryViewProps) {
   const [students, setStudents] = useState<StudentRecord[]>([]);
   const [seatedNow, setSeatedNow] = useState(0);
-  const [branchName, setBranchName] = useState('Main Branch');
+  const [branchName, setBranchName] = useState(isOwner ? 'All Branches' : 'Main Branch');
+  const [selectedBranchFilter, setSelectedBranchFilter] = useState<string>(isOwner ? 'ALL' : '');
+  const [branchOptions, setBranchOptions] = useState<string[]>([]);
   const [searchQuery, setSearchQuery] = useState('');
   const [activeTab, setActiveTab] = useState<StudentStatusTabId>('all');
   const [secondaryState, setSecondaryState] = useState<StudentSecondaryStateId>('all-records');
@@ -53,14 +57,19 @@ export function StudentDirectoryView({
 
   const loadDirectory = useCallback(async () => {
     try {
-      const data = await fetchStaffStudents();
+      const data = await fetchStaffStudents(
+        isOwner ? selectedBranchFilter || 'ALL' : undefined,
+      );
       setStudents(data.records);
       setSeatedNow(data.seatedNow);
       setBranchName(data.branch);
+      if (Array.isArray(data.branchOptions)) {
+        setBranchOptions(data.branchOptions);
+      }
     } catch (err) {
       onToast(err instanceof Error ? err.message : 'Unable to load student directory');
     }
-  }, [onToast]);
+  }, [isOwner, selectedBranchFilter, onToast]);
 
   useEffect(() => {
     void loadDirectory();
@@ -281,13 +290,29 @@ export function StudentDirectoryView({
               onClick={() => onToast('Branch, Shift, and Fee filters active')}
             />
 
-            {showBranchFilter && (
-              <FilterChip
-                label={branchName}
-                variant="active-filter"
-                removable
-                onRemove={() => setShowBranchFilter(false)}
-              />
+            {isOwner && branchOptions.length > 0 ? (
+              <select
+                aria-label="Filter students by branch"
+                value={selectedBranchFilter || 'ALL'}
+                onChange={(e) => setSelectedBranchFilter(e.target.value)}
+                className="h-[32px] shrink-0 rounded-full border border-[#D0D5DD] bg-white px-3 text-[12px] font-semibold text-[#101828] focus:border-[#2684E8] focus:outline-none"
+              >
+                <option value="ALL">All Branches</option>
+                {branchOptions.map((opt) => (
+                  <option key={opt} value={opt}>
+                    {opt}
+                  </option>
+                ))}
+              </select>
+            ) : (
+              showBranchFilter && (
+                <FilterChip
+                  label={branchName}
+                  variant="active-filter"
+                  removable
+                  onRemove={() => setShowBranchFilter(false)}
+                />
+              )
             )}
 
             {showShiftFilter && (

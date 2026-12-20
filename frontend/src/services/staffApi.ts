@@ -57,6 +57,7 @@ export async function fetchStaffDashboard(
 
 export interface StaffStudentsResponse {
   branch: string;
+  branchOptions?: string[];
   totalCount: number;
   seatedNow: number;
   counts: { all: number; active: number; enquiry: number; paused: number };

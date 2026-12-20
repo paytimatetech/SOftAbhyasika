@@ -78,18 +78,39 @@ function parseOptionalDate(raw?: string): Date | undefined {
 
 /**
  * GET /api/staff/students — Live student directory for the scoped branch.
+ * OWNER users may pass `?branch=ALL` to inspect students across all branches.
  */
 staffStudentsRouter.get('/', async (req, res, next) => {
   try {
     const requestedBranch =
-      typeof req.query.branch === 'string' ? req.query.branch : undefined;
-    const branch = await resolveScopedBranch(req, requestedBranch);
+      typeof req.query.branch === 'string' ? req.query.branch.trim() : undefined;
+    const isOwnerAllBranches =
+      req.user?.role === 'OWNER' &&
+      (!requestedBranch || requestedBranch.toUpperCase() === 'ALL');
+
+    const branch = await resolveScopedBranch(
+      req,
+      isOwnerAllBranches ? undefined : requestedBranch,
+    );
+
+    const profileWhere = isOwnerAllBranches ? {} : { branchId: branch.id };
+    const attendanceWhere = isOwnerAllBranches
+      ? {
+          statusLabel: { in: ['PRESENT', 'IN_HALL'] },
+          recordedAt: { gte: new Date(new Date().setHours(0, 0, 0, 0)) },
+        }
+      : {
+          branchId: branch.id,
+          statusLabel: { in: ['PRESENT', 'IN_HALL'] },
+          recordedAt: { gte: new Date(new Date().setHours(0, 0, 0, 0)) },
+        };
 
     const [profiles, presentToday] = await Promise.all([
       prisma.studentProfile.findMany({
-        where: { branchId: branch.id },
+        where: profileWhere,
         orderBy: [{ status: 'asc' }, { createdAt: 'desc' }],
         include: {
+          branch: { select: { name: true, code: true } },
           user: { select: { fullName: true, phone: true, email: true } },
           seat: { select: { code: true, hallName: true } },
           admissions: {
@@ -107,11 +128,7 @@ staffStudentsRouter.get('/', async (req, res, next) => {
         },
       }),
       prisma.attendanceLog.count({
-        where: {
-          branchId: branch.id,
-          statusLabel: { in: ['PRESENT', 'IN_HALL'] },
-          recordedAt: { gte: new Date(new Date().setHours(0, 0, 0, 0)) },
-        },
+        where: attendanceWhere,
       }),
     ]);
 
@@ -135,13 +152,13 @@ staffStudentsRouter.get('/', async (req, res, next) => {
         studentId: p.studentCode,
         phone: maskPhoneDisplay(p.user.phone),
         status: feStatus,
-        branch: branch.name,
+        branch: p.branch.name,
         shiftTag: currentAdm?.shift?.name ?? 'Morning Shift',
         seatAssignment: p.seat
           ? {
               label: 'Seat Assignment',
               seatValue: `Seat ${p.seat.code}`,
-              locationDetail: `${p.seat.hallName} • ${branch.name}`,
+              locationDetail: `${p.seat.hallName} • ${p.branch.name}`,
             }
           : undefined,
         shiftWindow: currentAdm?.shift
@@ -192,7 +209,8 @@ staffStudentsRouter.get('/', async (req, res, next) => {
     });
 
     res.json({
-      branch: branch.name,
+      branch: isOwnerAllBranches ? 'All Branches' : branch.name,
+      branchOptions: branch.branchOptions,
       totalCount: records.length,
       seatedNow: presentToday || records.filter((r) => r.status === 'Active' && r.seatAssignment).length,
       counts: {

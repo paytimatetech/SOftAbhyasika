@@ -463,6 +463,7 @@ export function App() {
           />
         ) : activeNav === 'students' ? (
           <StudentDirectoryView
+            isOwner={activeRole === 'owner'}
             unreadNotifications={unreadNotifications}
             notificationsOpen={activeSheet?.type === 'notifications'}
             onNotificationClick={() => {
