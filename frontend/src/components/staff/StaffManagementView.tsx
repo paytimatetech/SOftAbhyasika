@@ -74,6 +74,8 @@ export function StaffManagementView({
   const [newBranch, setNewBranch] = useState('');
   const [newShiftId, setNewShiftId] = useState<'shift-1' | 'shift-2' | 'shift-3'>('shift-1');
   const [newSalary, setNewSalary] = useState('18000');
+  const [addError, setAddError] = useState<string | null>(null);
+  const [isCreating, setIsCreating] = useState(false);
 
   useEffect(() => {
     void (async () => {
@@ -173,22 +175,30 @@ export function StaffManagementView({
   };
 
   const handleCreateStaff = async () => {
+    if (isCreating) return;
+    setAddError(null);
     const trimmedName = newName.trim();
     const trimmedEmail = newEmail.trim().toLowerCase();
+    const digitsOnly = newPhone.replace(/\D/g, '');
     const parsedSalary = Number(newSalary.replace(/[^0-9]/g, '')) || 18000;
-    if (!trimmedName || newPhone.replace(/\D/g, '').length < 10) {
-      onToast('Enter staff full name and 10-digit mobile number');
+    if (!trimmedName || trimmedName.length < 2) {
+      setAddError('Enter staff full name (minimum 2 characters).');
+      return;
+    }
+    if (digitsOnly.length < 10) {
+      setAddError('Enter a valid 10-digit mobile number.');
       return;
     }
     if (!trimmedEmail || !trimmedEmail.includes('@')) {
-      onToast('Enter a valid login email address for the staff member');
+      setAddError('Enter a valid login email address for the staff member.');
       return;
     }
     if (newPassword.trim() && newPassword.trim().length < 8) {
-      onToast('Temporary password must be at least 8 characters');
+      setAddError('Temporary password must be at least 8 characters.');
       return;
     }
 
+    setIsCreating(true);
     try {
       const { staff: created, supabaseProvisioned, provisionError } =
         await createOwnerStaffMember({
@@ -204,22 +214,27 @@ export function StaffManagementView({
         });
 
       setRoster((prev) => [created, ...prev]);
-      if (supabaseProvisioned) {
-        onToast(
-          `Staff ${created.name} (${created.empCode}) created! Check inbox for ${trimmedEmail} confirmation link, then sign in.`,
-        );
-      } else {
-        onToast(
-          `Saved ${created.name} (${created.empCode}), but login was NOT created: ${provisionError ?? 'ask staff to Register once with ' + trimmedEmail}`,
-        );
-      }
       setNewName('');
       setNewPhone('');
       setNewEmail('');
       setNewPassword('');
+      setAddError(null);
       setAddModalOpen(false);
+      if (supabaseProvisioned) {
+        onToast(
+          `Staff ${created.name} (${created.empCode}) added! Confirm inbox link for ${trimmedEmail}, then sign in.`,
+        );
+      } else {
+        onToast(
+          `Staff ${created.name} (${created.empCode}) saved! Login pending: ${provisionError ?? 'Ask staff to register once with ' + trimmedEmail}`,
+        );
+      }
     } catch (err) {
-      onToast(err instanceof Error ? err.message : 'Failed to add staff member');
+      const msg = err instanceof Error ? err.message : 'Failed to add staff member';
+      setAddError(msg);
+      onToast(msg);
+    } finally {
+      setIsCreating(false);
     }
   };
 
@@ -280,7 +295,10 @@ export function StaffManagementView({
     <div className="min-h-screen w-full bg-[#F7F8FA] pb-24 md:pb-10">
       <StaffManagementHeader
         onBack={onBack}
-        onAddStaff={() => setAddModalOpen(true)}
+        onAddStaff={() => {
+          setAddError(null);
+          setAddModalOpen(true);
+        }}
         onProfileClick={onProfileClick}
       />
 
@@ -690,6 +708,14 @@ export function StaffManagementView({
             </div>
 
             <div className="mt-4 space-y-3">
+              {addError && (
+                <div
+                  role="alert"
+                  className="rounded-[10px] border border-[#FDA29B] bg-[#FEF3F2] px-3 py-2 text-[12px] font-medium text-[#B42318]"
+                >
+                  {addError}
+                </div>
+              )}
               <div>
                 <label className="text-[11px] font-semibold text-[#344054]">Full Name *</label>
                 <input
@@ -819,10 +845,11 @@ export function StaffManagementView({
               </button>
               <button
                 type="button"
-                onClick={handleCreateStaff}
-                className="flex-1 rounded-[10px] bg-[#101828] py-2.5 text-[12px] font-semibold text-white hover:bg-[#1D2939]"
+                disabled={isCreating}
+                onClick={() => void handleCreateStaff()}
+                className="flex-1 rounded-[10px] bg-[#101828] py-2.5 text-[12px] font-semibold text-white hover:bg-[#1D2939] disabled:opacity-60"
               >
-                Onboard Staff
+                {isCreating ? 'Adding Staff…' : 'Onboard Staff'}
               </button>
             </div>
           </div>
