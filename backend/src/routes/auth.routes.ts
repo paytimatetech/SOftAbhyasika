@@ -17,7 +17,6 @@ import { AppError } from '../middleware/errorHandler.js';
 import { authRateLimiter, pinRateLimiter } from '../middleware/rateLimiters.js';
 import { validateBody } from '../middleware/validate.js';
 import { writeAuditLog } from '../services/audit.service.js';
-import { initializeBranchDefaults } from '../services/branchInit.service.js';
 import { hashSecret, verifySecret } from '../utils/crypto.js';
 import {
   changePinSchema,
@@ -120,21 +119,15 @@ authRouter.post(
       const body = req.body as {
         fullName?: string;
         phone?: string;
-        role?: 'STUDENT' | 'OWNER';
+        role?: 'STUDENT';
         branchCode?: string;
-        libraryName?: string;
-        libraryAddress?: string;
-        ownerPin?: string;
         examGoal?: string;
       };
 
       const meta = (sbUser.user_metadata ?? {}) as Record<string, unknown>;
-      const requestedRole =
-        meta.requested_role === 'OWNER'
-          ? 'OWNER'
-          : body.role === 'OWNER'
-            ? 'OWNER'
-            : 'STUDENT';
+      // Public self-registration is strictly restricted to STUDENT to prevent cross-tenant OWNER takeover.
+      // Existing OWNER accounts are resolved earlier via resolvePrismaUserForSupabase().
+      const requestedRole = 'STUDENT' as const;
 
       const rawFullName =
         body.fullName ||
@@ -167,68 +160,20 @@ authRouter.post(
         );
       }
 
-      if (requestedRole === 'OWNER' && body.ownerPin && !/^\d{4}$/.test(body.ownerPin)) {
-        throw new AppError(
-          400,
-          'OWNER_PIN_INVALID',
-          'Owner security PIN must be exactly 4 digits',
-        );
-      }
-      // If registering across a fresh browser tab after email confirm without sessionStorage PIN,
-      // leave pinHash null rather than falling back to a weak default like '1234'.
-      const pinHash =
-        requestedRole === 'OWNER' && body.ownerPin
-          ? await hashSecret(body.ownerPin, env.OWNER_PIN_PEPPER)
-          : null;
-
-      const metaLibraryName =
-        typeof meta.library_name === 'string' ? meta.library_name.trim() : '';
-      const metaLibraryAddress =
-        typeof meta.library_address === 'string' ? meta.library_address.trim() : '';
+      const pinHash = null;
 
       const createdUser = await prisma.$transaction(
         async (tx: Prisma.TransactionClient) => {
-          let targetBranchId: string;
-
-          if (requestedRole === 'OWNER') {
-            const count = await tx.branch.count();
-            const code = `BR-${String(count + 1).padStart(2, '0')}`;
-            const branch = await tx.branch.create({
-              data: {
-                code,
-                name:
-                  body.libraryName?.trim() ||
-                  metaLibraryName ||
-                  `${cleanName} Study Hall`,
-                address:
-                  body.libraryAddress?.trim() ||
-                  metaLibraryAddress ||
-                  'Main Study Hall Road',
-                phone: cleanPhone,
-                supportEmail: cleanEmail ?? 'support@abhyasika.com',
-                openingHours: '06:00 AM – 11:00 PM',
-                seatCapacity: 120,
-                lockerCapacity: 24,
-                isPrimaryHq: count === 0,
-              },
-            });
-            await tx.feePolicy.create({
-              data: { branchId: branch.id },
-            });
-            await initializeBranchDefaults(tx, branch.id);
-            targetBranchId = branch.id;
-          } else {
-            const metaBranchCode =
-              typeof meta.branch_code === 'string' ? meta.branch_code.trim() : '';
-            const preferredCode = body.branchCode || metaBranchCode || 'BR-01';
-            const branch =
-              (await tx.branch.findUnique({ where: { code: preferredCode } })) ??
-              (await tx.branch.findFirst({ orderBy: { createdAt: 'asc' } }));
-            if (!branch) {
-              throw new AppError(400, 'BRANCH_NOT_FOUND', 'No active library branch found');
-            }
-            targetBranchId = branch.id;
+          const metaBranchCode =
+            typeof meta.branch_code === 'string' ? meta.branch_code.trim() : '';
+          const preferredCode = body.branchCode || metaBranchCode || 'BR-01';
+          const branch =
+            (await tx.branch.findUnique({ where: { code: preferredCode } })) ??
+            (await tx.branch.findFirst({ orderBy: { createdAt: 'asc' } }));
+          if (!branch) {
+            throw new AppError(400, 'BRANCH_NOT_FOUND', 'No active library branch found');
           }
+          const targetBranchId = branch.id;
 
           const user = await tx.user.create({
             data: {
@@ -240,30 +185,28 @@ authRouter.post(
               branchId: targetBranchId,
               passwordHash: 'SUPABASE_MANAGED',
               pinHash,
-              twoFactorEnabled: requestedRole === 'OWNER',
+              twoFactorEnabled: false,
               lastLoginAt: new Date(),
             },
           });
 
-          if (requestedRole === 'STUDENT') {
-            const existingCodes = await tx.studentProfile.findMany({
-              select: { studentCode: true },
-            });
-            const maxNum = existingCodes.reduce((max, row) => {
-              const m = /(\d+)$/.exec(row.studentCode);
-              const n = m ? Number(m[1]) : 0;
-              return n > max ? n : max;
-            }, 1200);
-            await tx.studentProfile.create({
-              data: {
-                userId: user.id,
-                branchId: targetBranchId,
-                studentCode: `STU-${maxNum + 1}`,
-                examGoal: body.examGoal ?? null,
-                status: 'ENQUIRY',
-              },
-            });
-          }
+          const existingCodes = await tx.studentProfile.findMany({
+            select: { studentCode: true },
+          });
+          const maxNum = existingCodes.reduce((max, row) => {
+            const m = /(\d+)$/.exec(row.studentCode);
+            const n = m ? Number(m[1]) : 0;
+            return n > max ? n : max;
+          }, 1200);
+          await tx.studentProfile.create({
+            data: {
+              userId: user.id,
+              branchId: targetBranchId,
+              studentCode: `STU-${maxNum + 1}`,
+              examGoal: body.examGoal ?? null,
+              status: 'ENQUIRY',
+            },
+          });
 
           return tx.user.findUniqueOrThrow({
             where: { id: user.id },

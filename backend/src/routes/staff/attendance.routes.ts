@@ -216,42 +216,37 @@ staffAttendanceRouter.post(
       const { studentQuery, eventType, shiftLabel, gateLabel } =
         req.body as z.infer<typeof scanQrSchema>;
 
-      let verifiedQrCode: string | null = null;
-      if (isSignedQrToken(studentQuery)) {
-        const verified = verifyStudentQrPass(studentQuery);
-        if (!verified.valid) {
-          throw new AppError(
-            403,
-            verified.reason === 'EXPIRED' ? 'QR_EXPIRED' : 'INVALID_QR',
-            verified.reason === 'EXPIRED'
-              ? 'This QR pass has expired. Ask the student to refresh their QR pass.'
-              : 'Invalid or tampered QR attendance pass.',
-          );
-        }
-        if (verified.payload.branchId !== branch.id) {
-          throw new AppError(
-            403,
-            'QR_WRONG_BRANCH',
-            'This student QR pass belongs to a different library branch.',
-          );
-        }
-        verifiedQrCode = verified.payload.code;
+      if (!isSignedQrToken(studentQuery)) {
+        throw new AppError(
+          400,
+          'UNSIGNED_QR_REJECTED',
+          'Only signed rotating QR passes (AMSQR1.*) are accepted on the scanner. Use Manual Punch for front-desk overrides.',
+        );
       }
 
-      const lookupTerm = verifiedQrCode ?? studentQuery;
-      const qDigits = lookupTerm.replace(/\D/g, '');
+      const verified = verifyStudentQrPass(studentQuery);
+      if (!verified.valid) {
+        throw new AppError(
+          403,
+          verified.reason === 'EXPIRED' ? 'QR_EXPIRED' : 'INVALID_QR',
+          verified.reason === 'EXPIRED'
+            ? 'This QR pass has expired. Ask the student to refresh their QR pass.'
+            : 'Invalid or tampered QR attendance pass.',
+        );
+      }
+      if (verified.payload.branchId !== branch.id) {
+        throw new AppError(
+          403,
+          'QR_WRONG_BRANCH',
+          'This student QR pass belongs to a different library branch.',
+        );
+      }
+      const verifiedQrCode = verified.payload.code;
+
       const student = await prisma.studentProfile.findFirst({
         where: {
           branchId: branch.id,
-          OR: verifiedQrCode
-            ? [{ studentCode: { equals: verifiedQrCode, mode: 'insensitive' } }]
-            : [
-                { studentCode: { equals: lookupTerm, mode: 'insensitive' } },
-                { user: { fullName: { contains: lookupTerm, mode: 'insensitive' } } },
-                ...(qDigits.length >= 6
-                  ? [{ user: { phone: { endsWith: qDigits.slice(-10) } } }]
-                  : []),
-              ],
+          studentCode: { equals: verifiedQrCode, mode: 'insensitive' },
         },
         include: {
           user: { select: { fullName: true } },

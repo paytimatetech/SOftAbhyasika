@@ -29,29 +29,13 @@ const optionalPhoneSchema = z
  * Syncs an authenticated Supabase user into PostgreSQL (`STUDENT` or new-branch `OWNER` only).
  * `STAFF` accounts can only be provisioned internally by an OWNER to prevent privilege escalation.
  */
-export const supabaseSyncSchema = z
-  .object({
-    fullName: z.string().trim().min(2).max(80).optional(),
-    phone: optionalPhoneSchema,
-    role: z.enum(['STUDENT', 'OWNER']).optional(),
-    branchCode: z.string().trim().min(2).max(20).optional(),
-    libraryName: z.string().trim().min(3).max(100).optional(),
-    libraryAddress: z.string().trim().min(5).max(200).optional(),
-    ownerPin: z
-      .string()
-      .regex(/^\d{4}$/, 'Owner security PIN must be exactly 4 digits')
-      .optional(),
-    examGoal: z.string().trim().max(60).optional(),
-  })
-  .superRefine((data, ctx) => {
-    if (data.role === 'OWNER' && data.libraryName && data.libraryName.length < 3) {
-      ctx.addIssue({
-        code: z.ZodIssueCode.custom,
-        path: ['libraryName'],
-        message: 'Library name must be at least 3 characters',
-      });
-    }
-  });
+export const supabaseSyncSchema = z.object({
+  fullName: z.string().trim().min(2).max(80).optional(),
+  phone: optionalPhoneSchema,
+  role: z.enum(['STUDENT']).optional(),
+  branchCode: z.string().trim().min(2).max(20).optional(),
+  examGoal: z.string().trim().max(60).optional(),
+});
 
 export const changePinSchema = z.object({
   currentPin: z

@@ -204,9 +204,12 @@ export async function payMyFees(payload: {
   invoiceId?: string;
   amount?: number;
   method: 'UPI' | 'CASH' | 'CARD' | 'NEFT' | 'AUTO_DEBIT';
+  paymentRef?: string;
   idempotencyKey?: string;
 }): Promise<{
   success: true;
+  status?: 'PENDING_VERIFICATION' | 'PAID';
+  message?: string;
   payment: {
     id: string;
     receiptRef: string;

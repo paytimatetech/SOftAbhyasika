@@ -25,6 +25,7 @@ const payFeesSchema = z.object({
   invoiceId: z.string().uuid().optional(),
   amount: z.number().int().positive().max(1_000_000).optional(),
   method: z.enum(['UPI', 'CASH', 'CARD', 'NEFT', 'AUTO_DEBIT']).default('UPI'),
+  paymentRef: z.string().trim().min(4).max(100).optional(),
   idempotencyKey: z.string().trim().min(6).max(120).optional(),
 });
 
@@ -514,63 +515,38 @@ studentModulesRouter.post(
       }
 
       const sp = dbUser.studentProfile;
-      const idemKey =
-        body.idempotencyKey ?? `stu-pay-${sp.id}-${Date.now()}-${crypto.randomBytes(3).toString('hex')}`;
+      const invoice = body.invoiceId
+        ? await prisma.invoice.findFirst({
+            where: { id: body.invoiceId, studentId: sp.id, status: { not: 'PAID' } },
+          })
+        : await prisma.invoice.findFirst({
+            where: { studentId: sp.id, status: { not: 'PAID' } },
+            orderBy: { dueDate: 'asc' },
+          });
 
-      const result = await prisma.$transaction(async (tx) => {
-        const existingPay = await tx.payment.findUnique({ where: { idempotencyKey: idemKey } });
-        if (existingPay) {
-          return { payment: existingPay, invoiceNumber: 'DUPLICATE_REPLAY' };
-        }
+      if (!invoice) {
+        throw new AppError(404, 'NO_PENDING_INVOICE', 'No pending invoice found to settle');
+      }
 
-        const invoice = body.invoiceId
-          ? await tx.invoice.findFirst({
-              where: { id: body.invoiceId, studentId: sp.id, status: { not: 'PAID' } },
-            })
-          : await tx.invoice.findFirst({
-              where: { studentId: sp.id, status: { not: 'PAID' } },
-              orderBy: { dueDate: 'asc' },
-            });
+      const remaining = Math.max(0, invoice.totalAmount - invoice.paidAmount);
+      if (remaining <= 0) {
+        throw new AppError(400, 'INVOICE_ALREADY_PAID', 'This invoice is already fully settled');
+      }
 
-        if (!invoice) {
-          throw new AppError(404, 'NO_PENDING_INVOICE', 'No pending invoice found to settle');
-        }
+      // Security guardrail: Never let a student self-mark an invoice PAID without gateway webhook
+      // verification or front-desk cashier confirmation. Record a verification request instead.
+      const submittedAmount = body.amount ? Math.min(body.amount, remaining) : remaining;
+      const claimRef =
+        body.paymentRef?.trim() ||
+        `PENDING-${Date.now().toString().slice(-6)}-${crypto.randomBytes(2).toString('hex').toUpperCase()}`;
 
-        const remaining = Math.max(0, invoice.totalAmount - invoice.paidAmount);
-        if (remaining <= 0) {
-          throw new AppError(400, 'INVOICE_ALREADY_PAID', 'This invoice is already fully settled');
-        }
-
-        const payAmount = body.amount ? Math.min(body.amount, remaining) : remaining;
-        const receiptNumber = `RCP-${Math.floor(10000 + Math.random() * 90000)}-${Date.now()
-          .toString()
-          .slice(-3)}`;
-
-        const payment = await tx.payment.create({
-          data: {
-            receiptNumber,
-            invoiceId: invoice.id,
-            amount: payAmount,
-            method: body.method as PaymentMethod,
-            idempotencyKey: idemKey,
-            collectedById: dbUser.id,
-          },
-        });
-
-        const newPaid = invoice.paidAmount + payAmount;
-        const newStatus = newPaid >= invoice.totalAmount ? 'PAID' : 'PARTIAL';
-
-        await tx.invoice.update({
-          where: { id: invoice.id },
-          data: { paidAmount: newPaid, status: newStatus },
-        });
-
+      await prisma.$transaction(async (tx) => {
         await tx.notification.create({
           data: {
             studentId: sp.id,
             category: 'fee',
-            title: `Payment Received • ₹${payAmount.toLocaleString('en-IN')}`,
-            message: `Invoice ${invoice.invoiceNumber} updated (${newStatus}). Receipt #${receiptNumber}.`,
+            title: `Payment Verification Pending • ₹${submittedAmount.toLocaleString('en-IN')}`,
+            message: `Claim ${claimRef} for invoice ${invoice.invoiceNumber} (${body.method}) submitted. Front desk will verify and issue your receipt.`,
           },
         });
 
@@ -578,42 +554,43 @@ studentModulesRouter.post(
           data: {
             branchId: dbUser.branchId,
             category: 'fee-followup',
-            priority: 'info',
-            title: `Student Online Payment: ${dbUser.fullName}`,
+            priority: 'reminder',
+            title: `Verify Student Payment: ${dbUser.fullName}`,
             contextChip: `${sp.studentCode} • ${body.method}`,
-            message: `Settled ₹${payAmount.toLocaleString('en-IN')} against ${invoice.invoiceNumber} (${receiptNumber}).`,
-            primaryActionLabel: 'View Fees',
+            message: `Student submitted ₹${submittedAmount.toLocaleString('en-IN')} (${claimRef}) for ${invoice.invoiceNumber}. Confirm bank/UPI credit before marking PAID.`,
+            primaryActionLabel: 'Verify & Collect',
             targetNav: 'fees',
           },
         });
-
-        return { payment, invoiceNumber: invoice.invoiceNumber };
       });
 
       await writeAuditLog({
         actorId: req.user!.id,
         actorRole: req.user!.role,
         branchId: req.user!.branchId,
-        action: 'STUDENT_FEE_PAID',
-        entityType: 'Payment',
-        entityId: result.payment.id,
+        action: 'STUDENT_PAYMENT_PENDING_VERIFICATION',
+        entityType: 'Invoice',
+        entityId: invoice.id,
         req,
         metadata: {
-          amount: result.payment.amount,
-          method: result.payment.method,
-          invoiceNumber: result.invoiceNumber,
+          amount: submittedAmount,
+          method: body.method as PaymentMethod,
+          claimRef,
+          invoiceNumber: invoice.invoiceNumber,
         },
       });
 
-      res.status(201).json({
+      res.status(202).json({
         success: true,
+        status: 'PENDING_VERIFICATION',
+        message: 'Payment submitted for front-desk verification. Your invoice will update after confirmation.',
         payment: {
-          id: result.payment.id,
-          receiptRef: `#${result.payment.receiptNumber}`,
-          amount: result.payment.amount,
-          methodLabel: result.payment.method,
-          date: formatShortDate(result.payment.paidAt),
-          invoiceNumber: result.invoiceNumber,
+          id: invoice.id,
+          receiptRef: claimRef,
+          amount: submittedAmount,
+          methodLabel: body.method,
+          date: formatShortDate(new Date()),
+          invoiceNumber: invoice.invoiceNumber,
         },
       });
     } catch (err) {

@@ -1,3 +1,4 @@
+import crypto from 'node:crypto';
 import { type Prisma } from '@prisma/client';
 import { Router } from 'express';
 import { z } from 'zod';
@@ -37,7 +38,7 @@ const createStaffSchema = z.object({
   shiftId: z.string().optional(),
   terminal: z.string().trim().max(80).optional(),
   monthlySalary: z.coerce.number().int().min(3000).max(200000),
-  tempPassword: z.string().min(8).max(72).default('Abhyasika@2026'),
+  tempPassword: z.string().min(8).max(72).optional(),
 });
 
 const patchStaffSchema = z.object({
@@ -253,11 +254,13 @@ ownerStaffRouter.post(
         branchShifts[0] ??
         null;
 
-      const passwordHash = await hashSecret(payload.tempPassword);
+      const resolvedTempPassword =
+        payload.tempPassword ?? `Ams!${crypto.randomBytes(6).toString('base64url')}9`;
+      const passwordHash = await hashSecret(resolvedTempPassword);
       const provisionResult = await provisionSupabaseAuthUserDetailed({
         email: normalizedEmail,
         phone: payload.phone,
-        password: payload.tempPassword,
+        password: resolvedTempPassword,
         fullName: payload.fullName,
         role: 'STAFF',
       });
@@ -355,6 +358,7 @@ ownerStaffRouter.post(
         supabaseProvisioned: Boolean(supabaseUid),
         provisionMode: provisionResult.mode,
         provisionError: provisionResult.error ?? null,
+        generatedTempPassword: payload.tempPassword ? null : resolvedTempPassword,
         staff: {
           id: created.profile.id,
           empCode: created.profile.empCode,

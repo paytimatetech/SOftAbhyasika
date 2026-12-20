@@ -92,7 +92,8 @@ export function StudentFeesView({ onBack, onToast }: StudentFeesViewProps) {
       setPayModalOpen(false);
       setQrModalOpen(false);
       onToast(
-        `₹${res.payment.amount.toLocaleString('en-IN')} settled via ${selectedMethod} (${res.payment.receiptRef})`,
+        res.message ||
+          `₹${res.payment.amount.toLocaleString('en-IN')} submitted via ${selectedMethod} for front-desk verification (${res.payment.receiptRef})`,
       );
       await loadFees();
     } catch (err) {

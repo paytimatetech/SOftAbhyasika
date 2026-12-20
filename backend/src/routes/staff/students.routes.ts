@@ -1,3 +1,4 @@
+import crypto from 'node:crypto';
 import { type PaymentMethod, type StudentStatus } from '@prisma/client';
 import { Router } from 'express';
 import { z } from 'zod';
@@ -384,7 +385,7 @@ staffStudentsRouter.post(
         throw new AppError(409, 'SEAT_UNAVAILABLE', `Seat ${payload.seatCode} is not available for allocation`);
       }
 
-      const defaultStudentPassword = `Abhyasika@${normalizedDigits.slice(-4)}`;
+      const defaultStudentPassword = `Ams!${crypto.randomBytes(6).toString('base64url')}9`;
       const tempPasswordHash = await hashSecret(defaultStudentPassword);
       const sbResult = await provisionSupabaseAuthUserDetailed({
         email: cleanEmail,
