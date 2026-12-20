@@ -1,6 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
 import { ArrowLeftRight, BarChart3, Plus, X } from 'lucide-react';
-import { OWNER_DASHBOARD_BRANCH_FILTERS } from '../../data/mockOwnerDashboard';
 import {
   createOwnerExpense,
   decideOwnerApprovalRequest,
@@ -41,7 +40,7 @@ export function OwnerDashboardView({
   onNavigate,
   onToast,
 }: OwnerDashboardViewProps) {
-  const [selectedBranch, setSelectedBranch] = useState(OWNER_DASHBOARD_BRANCH_FILTERS[0]);
+  const [selectedBranch, setSelectedBranch] = useState('All Branches');
   const [kpis, setKpis] = useState<OwnerKpiMetric[]>([]);
   const [branchSummaries, setBranchSummaries] = useState<BranchSummaryItem[]>([]);
   const [approvals, setApprovals] = useState<OwnerApprovalItem[]>([]);
@@ -133,10 +132,16 @@ export function OwnerDashboardView({
     }
   };
 
+  const branchOptions = useMemo(
+    () => ['All Branches', ...branchSummaries.map((b) => b.name)],
+    [branchSummaries],
+  );
+
   return (
     <div className="min-h-screen w-full bg-[#F7F8FA] pb-24 md:pb-10">
       <OwnerDashboardHeader
         selectedBranch={selectedBranch}
+        branchOptions={branchOptions}
         onBranchChange={(b) => {
           setSelectedBranch(b);
           onToast(`Filtered Owner Dashboard to ${b}`);

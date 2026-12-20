@@ -1,9 +1,9 @@
 import { ChevronDown, ShieldCheck, User } from 'lucide-react';
-import { OWNER_DASHBOARD_BRANCH_FILTERS } from '../../data/mockOwnerDashboard';
 import { NotificationIcon } from '../NotificationIcon';
 
 interface OwnerDashboardHeaderProps {
   selectedBranch: string;
+  branchOptions: string[];
   onBranchChange: (branch: string) => void;
   unreadNotifications: number;
   notificationsOpen?: boolean;
@@ -16,12 +16,18 @@ interface OwnerDashboardHeaderProps {
  */
 export function OwnerDashboardHeader({
   selectedBranch,
+  branchOptions,
   onBranchChange,
   unreadNotifications,
   notificationsOpen = false,
   onNotificationClick,
   onProfileClick,
 }: OwnerDashboardHeaderProps) {
+  const todayLabel = new Date().toLocaleDateString('en-GB', {
+    day: '2-digit',
+    month: 'short',
+    year: 'numeric',
+  });
   return (
     <header className="sticky top-0 z-20 bg-white/95 backdrop-blur-md">
       <div className="border-b border-[#EAECF0]">
@@ -43,14 +49,14 @@ export function OwnerDashboardHeader({
 
           {/* Right: Branch Filter + Notifications + Profile */}
           <div className="flex shrink-0 items-center gap-2">
-            <div className="relative hidden items-center sm:inline-flex">
+            <div className="relative inline-flex items-center">
               <select
                 aria-label="Select Owner Branch View"
                 value={selectedBranch}
                 onChange={(e) => onBranchChange(e.target.value)}
-                className="appearance-none rounded-[10px] border border-[#EAECF0] bg-[#F7F8FA] py-1.5 pl-3 pr-7 text-[11.5px] font-semibold text-[#101828] transition-colors hover:bg-white focus:border-[#2684E8] focus:outline-none"
+                className="max-w-[145px] truncate appearance-none rounded-[10px] border border-[#EAECF0] bg-[#F7F8FA] py-1.5 pl-2.5 pr-7 text-[11px] font-semibold text-[#101828] transition-colors hover:bg-white focus:border-[#2684E8] focus:outline-none sm:max-w-[220px] sm:pl-3 sm:text-[11.5px]"
               >
-                {OWNER_DASHBOARD_BRANCH_FILTERS.map((branch) => (
+                {branchOptions.map((branch) => (
                   <option key={branch} value={branch}>
                     {branch}
                   </option>
@@ -93,7 +99,7 @@ export function OwnerDashboardHeader({
 
           <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#475467]">
             <ShieldCheck className="h-3.5 w-3.5 text-[#12B76A]" strokeWidth={2} />
-            <span>Owner Clearance • 24 Oct 2026</span>
+            <span>Owner Clearance • {todayLabel}</span>
           </span>
         </div>
       </div>
