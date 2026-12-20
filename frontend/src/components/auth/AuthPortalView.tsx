@@ -15,7 +15,6 @@ import {
   sendSupabasePasswordReset,
 } from '../../services/authApi';
 import type { AuthModeId, AuthRoleId, NavTabId } from '../../types/dashboard';
-import { AuthBrandPanel } from './AuthBrandPanel';
 import { LoginFormSection } from './LoginFormSection';
 import { RegisterFormSection } from './RegisterFormSection';
 
@@ -134,16 +133,14 @@ export function AuthPortalView({
         </div>
       </header>
 
-      {/* Main Responsive Split Container */}
-      <main className="mx-auto grid w-full max-w-[1280px] grid-cols-1 gap-6 px-4 py-6 md:px-6 md:py-10 lg:grid-cols-12 lg:items-stretch">
-        <AuthBrandPanel />
-
-        {/* Auth Form Card */}
+      {/* Full-Screen Centered Auth Container */}
+      <main className="mx-auto flex min-h-[calc(100vh-55px)] w-full max-w-[1440px] items-center justify-center px-4 py-8 sm:px-6 sm:py-12">
+        {/* Big Centered Auth Form Card */}
         <section
           aria-label="Login and Registration Form"
-          className="mx-auto w-full max-w-[520px] lg:col-span-7 lg:max-w-none"
+          className="w-full max-w-[600px]"
         >
-          <div className="rounded-[20px] border border-[#EAECF0] bg-white p-5 shadow-[0_4px_20px_rgba(16,24,40,0.05)] sm:p-7">
+          <div className="rounded-[24px] border border-[#EAECF0] bg-white p-6 shadow-[0_10px_36px_rgba(16,24,40,0.07)] sm:p-9">
             {!isSupabaseFrontendConfigured && (
               <div className="mb-4 flex items-start gap-2.5 rounded-[12px] border border-[#FEC84B] bg-[#FFFAEB] p-3 text-[11.5px] text-[#7A2E0E]">
                 <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-[#D97706]" />
@@ -184,13 +181,13 @@ export function AuthPortalView({
               </button>
             </div>
 
-            <div className="mt-5">
-              <h2 className="text-[20px] font-bold tracking-tight text-[#101828]">
+            <div className="mt-6 text-center">
+              <h2 className="text-[24px] font-bold tracking-tight text-[#101828] sm:text-[26px]">
                 {authMode === 'login'
                   ? 'Welcome back to Abhyasika'
                   : 'Create your Library Account'}
               </h2>
-              <p className="mt-1 text-[12.5px] text-[#667085]">
+              <p className="mt-1.5 text-[13.5px] text-[#667085]">
                 {authMode === 'login'
                   ? 'Authenticated via Supabase Auth + PostgreSQL RBAC.'
                   : 'Sign up via Supabase Auth and link your Student or Owner branch.'}
