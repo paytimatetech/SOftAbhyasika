@@ -2,7 +2,7 @@ import { type Prisma } from '@prisma/client';
 import { Router } from 'express';
 import { z } from 'zod';
 import { prisma } from '../../lib/prisma.js';
-import { provisionSupabaseAuthUser } from '../../lib/supabase.js';
+import { provisionSupabaseAuthUserDetailed } from '../../lib/supabase.js';
 import {
   requireAuth,
   requireOwnerPin,
@@ -41,6 +41,18 @@ const createStaffSchema = z.object({
 });
 
 const patchStaffSchema = z.object({
+  fullName: z.string().trim().min(2).max(80).optional(),
+  phone: z
+    .string()
+    .trim()
+    .refine((v) => v.replace(/\D/g, '').length >= 10, 'Valid 10-digit mobile required')
+    .transform(normalizeIndianPhone)
+    .optional(),
+  email: z.string().trim().email().optional().or(z.literal('')),
+  roleTitle: z.string().trim().min(2).max(80).optional(),
+  roleCategory: z.enum(['front-desk', 'cashier', 'supervisor', 'maintenance']).optional(),
+  monthlySalary: z.coerce.number().int().min(3000).max(200000).optional(),
+  branchName: z.string().trim().optional(),
   shiftId: z.string().optional(),
   status: z.enum(['On Duty', 'Scheduled', 'Break', 'Off Duty']).optional(),
   terminal: z.string().trim().max(80).optional(),
@@ -88,7 +100,15 @@ ownerStaffRouter.get('/', async (_req, res, next) => {
       prisma.staffProfile.findMany({
         orderBy: { empCode: 'asc' },
         include: {
-          user: { select: { id: true, fullName: true, phone: true, email: true } },
+          user: {
+            select: {
+              id: true,
+              fullName: true,
+              phone: true,
+              email: true,
+              supabaseUid: true,
+            },
+          },
           branch: { select: { id: true, name: true, code: true } },
           shiftSlot: { select: { id: true, name: true, startTime: true, endTime: true } },
         },
@@ -122,6 +142,8 @@ ownerStaffRouter.get('/', async (_req, res, next) => {
         initials,
         name: p.user.fullName,
         phone: p.user.phone,
+        email: p.user.email,
+        loginActive: Boolean(p.user.supabaseUid),
         roleTitle: p.roleTitle,
         roleCategory: p.roleCategory,
         branch: p.branch.name,
@@ -214,13 +236,14 @@ ownerStaffRouter.post(
 
       const passwordHash = await hashSecret(payload.tempPassword);
       const normalizedEmail = payload.email ? payload.email.toLowerCase() : null;
-      const supabaseUid = await provisionSupabaseAuthUser({
+      const provisionResult = await provisionSupabaseAuthUserDetailed({
         email: normalizedEmail,
         phone: payload.phone,
         password: payload.tempPassword,
         fullName: payload.fullName,
         role: 'STAFF',
       });
+      const supabaseUid = provisionResult.uid;
 
       const created = await prisma.$transaction(
         async (tx: Prisma.TransactionClient) => {
@@ -288,6 +311,8 @@ ownerStaffRouter.post(
       res.status(201).json({
         success: true,
         supabaseProvisioned: Boolean(supabaseUid),
+        provisionMode: provisionResult.mode,
+        provisionError: provisionResult.error ?? null,
         staff: {
           id: created.profile.id,
           empCode: created.profile.empCode,
@@ -295,6 +320,7 @@ ownerStaffRouter.post(
           name: created.user.fullName,
           phone: created.user.phone,
           email: created.user.email,
+          loginActive: Boolean(supabaseUid),
           roleTitle: created.profile.roleTitle,
           roleCategory: created.profile.roleCategory,
           branch: targetBranch.name,
@@ -349,10 +375,19 @@ ownerStaffRouter.patch(
         return;
       }
 
+      let nextBranchId = existing.branchId;
+      if (payload.branchName) {
+        const matchedBranch = await prisma.branch.findFirst({
+          where: { name: payload.branchName },
+          select: { id: true },
+        });
+        if (matchedBranch) nextBranchId = matchedBranch.id;
+      }
+
       let nextShiftSlotId = existing.shiftSlotId;
       if (payload.shiftId) {
         const shifts = await prisma.shiftSlot.findMany({
-          where: { branchId: existing.branchId, isMaintenanceBreak: false },
+          where: { branchId: nextBranchId, isMaintenanceBreak: false },
         });
         const matched = shifts.find(
           (s) => shiftSlotToScheduleId(s.name) === payload.shiftId,
@@ -360,21 +395,56 @@ ownerStaffRouter.patch(
         if (matched) nextShiftSlotId = matched.id;
       }
 
-      const updated = await prisma.staffProfile.update({
-        where: { id },
-        data: {
-          ...(nextShiftSlotId ? { shiftSlotId: nextShiftSlotId } : {}),
-          ...(payload.status ? { dutyStatus: uiDutyToDb(payload.status) } : {}),
-          ...(payload.terminal !== undefined ? { terminalLabel: payload.terminal } : {}),
-          ...(payload.permissions !== undefined
-            ? { permissions: payload.permissions }
-            : {}),
-        },
-        include: {
-          user: { select: { fullName: true, phone: true } },
-          branch: { select: { name: true } },
-          shiftSlot: true,
-        },
+      const updated = await prisma.$transaction(async (tx) => {
+        if (
+          payload.fullName !== undefined ||
+          payload.phone !== undefined ||
+          payload.email !== undefined ||
+          nextBranchId !== existing.branchId
+        ) {
+          const normalizedEmail =
+            payload.email === ''
+              ? null
+              : payload.email !== undefined
+                ? payload.email.toLowerCase()
+                : undefined;
+          await tx.user.update({
+            where: { id: existing.userId },
+            data: {
+              ...(payload.fullName !== undefined ? { fullName: payload.fullName } : {}),
+              ...(payload.phone !== undefined ? { phone: payload.phone } : {}),
+              ...(normalizedEmail !== undefined ? { email: normalizedEmail } : {}),
+              ...(nextBranchId !== existing.branchId ? { branchId: nextBranchId } : {}),
+            },
+          });
+        }
+
+        return tx.staffProfile.update({
+          where: { id },
+          data: {
+            ...(nextBranchId !== existing.branchId ? { branchId: nextBranchId } : {}),
+            ...(nextShiftSlotId ? { shiftSlotId: nextShiftSlotId } : {}),
+            ...(payload.roleTitle !== undefined ? { roleTitle: payload.roleTitle } : {}),
+            ...(payload.roleCategory !== undefined
+              ? { roleCategory: payload.roleCategory }
+              : {}),
+            ...(payload.monthlySalary !== undefined
+              ? { monthlySalary: payload.monthlySalary }
+              : {}),
+            ...(payload.status ? { dutyStatus: uiDutyToDb(payload.status) } : {}),
+            ...(payload.terminal !== undefined ? { terminalLabel: payload.terminal } : {}),
+            ...(payload.permissions !== undefined
+              ? { permissions: payload.permissions }
+              : {}),
+          },
+          include: {
+            user: {
+              select: { fullName: true, phone: true, email: true, supabaseUid: true },
+            },
+            branch: { select: { name: true } },
+            shiftSlot: true,
+          },
+        });
       });
 
       await writeAuditLog({
@@ -404,6 +474,8 @@ ownerStaffRouter.patch(
           initials,
           name: updated.user.fullName,
           phone: updated.user.phone,
+          email: updated.user.email,
+          loginActive: Boolean(updated.user.supabaseUid),
           roleTitle: updated.roleTitle,
           roleCategory: updated.roleCategory,
           branch: updated.branch.name,
@@ -423,6 +495,58 @@ ownerStaffRouter.patch(
             exportReports: Boolean(perms.exportReports ?? perms.viewReports),
           },
         },
+      });
+    } catch (err) {
+      next(err);
+    }
+  },
+);
+
+/**
+ * DELETE /api/owner/staff/:id — Removes staff profile and its linked User account cleanly.
+ */
+ownerStaffRouter.delete(
+  '/:id',
+  validateParams(idParamSchema),
+  async (req, res, next) => {
+    try {
+      const { id } = req.params as { id: string };
+      const existing = await prisma.staffProfile.findUnique({
+        where: { id },
+        include: {
+          user: { select: { id: true, fullName: true, role: true } },
+        },
+      });
+      if (!existing) {
+        next(new AppError(404, 'STAFF_NOT_FOUND', 'Staff member not found'));
+        return;
+      }
+      if (existing.user.role === 'OWNER') {
+        next(new AppError(403, 'CANNOT_DELETE_OWNER', 'Owner accounts cannot be deleted here'));
+        return;
+      }
+
+      await prisma.$transaction(async (tx) => {
+        await tx.staffProfile.delete({ where: { id: existing.id } });
+        await tx.user.delete({ where: { id: existing.userId } });
+      });
+
+      await writeAuditLog({
+        actorId: req.user!.id,
+        actorRole: req.user!.role,
+        branchId: existing.branchId,
+        action: 'STAFF_DELETED',
+        entityType: 'StaffProfile',
+        entityId: existing.id,
+        req,
+        metadata: { empCode: existing.empCode, name: existing.user.fullName },
+      });
+
+      res.status(200).json({
+        success: true,
+        deletedId: existing.id,
+        empCode: existing.empCode,
+        name: existing.user.fullName,
       });
     } catch (err) {
       next(err);
