@@ -108,51 +108,41 @@ export function AuthPortalView({
   };
 
   return (
-    <div className="min-h-screen w-full bg-[#F7F8FA]">
-      {/* Compact Top Utility Strip */}
-      <header className="border-b border-[#EAECF0] bg-white">
-        <div className="mx-auto flex h-[54px] w-full max-w-[1440px] items-center justify-between gap-3 px-4 md:px-6 lg:px-8">
-          <div className="flex items-center gap-2.5">
-            <span className="flex h-8 w-8 items-center justify-center rounded-[10px] bg-[#101828] text-[14px] font-bold text-white">
+    <div className="flex min-h-screen w-full flex-col bg-white">
+      {/* Top Header Strip */}
+      <header className="shrink-0 border-b border-[#EAECF0] bg-white">
+        <div className="flex h-[68px] w-full items-center justify-between gap-3 px-6 sm:px-10 lg:px-14">
+          <div className="flex items-center gap-3">
+            <span className="flex h-10 w-10 items-center justify-center rounded-[12px] bg-[#101828] text-[16px] font-bold text-white">
               A
             </span>
             <div>
-              <p className="text-[10px] font-semibold uppercase tracking-[0.08em] text-[#667085]">
+              <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-[#667085]">
                 ABHYASIKA PORTAL
               </p>
-              <h1 className="text-[14px] font-semibold leading-tight text-[#101828]">
+              <h1 className="text-[16px] font-semibold leading-tight text-[#101828]">
                 {authMode === 'login' ? 'Supabase Sign In' : 'New Registration'}
               </h1>
             </div>
           </div>
 
-          <span className="inline-flex items-center gap-1.5 rounded-full border border-[#D1FADF] bg-[#ECFDF3] px-3 py-1 text-[11px] font-semibold text-[#027A48]">
-            <ShieldCheck className="h-3.5 w-3.5" strokeWidth={2} />
+          <span className="inline-flex items-center gap-1.5 rounded-full border border-[#D1FADF] bg-[#ECFDF3] px-3.5 py-1.5 text-[12px] font-semibold text-[#027A48]">
+            <ShieldCheck className="h-4 w-4" strokeWidth={2} />
             <span>Protected Portal</span>
           </span>
         </div>
       </header>
 
-      {/* Full-Screen Library Background + Wide Compact Centered Auth Card */}
-      <main
-        className="relative flex min-h-[calc(100vh-55px)] w-full items-center justify-center bg-[#101828] bg-cover bg-center px-4 py-4 sm:px-6 sm:py-6"
-        style={{ backgroundImage: "url('/auth-library-bg.jpg')" }}
-      >
-        {/* Subtle dark navy readability overlay */}
-        <div
-          aria-hidden="true"
-          className="absolute inset-0 bg-[#0B1220]/55 backdrop-blur-[2px]"
-        />
-
-        {/* Wide Compact Centered Auth Form Card */}
+      {/* Full-Screen Clean Auth Page (No Background Image, Spacious Top & Bottom) */}
+      <main className="flex flex-1 w-full flex-col justify-center bg-[#FFFFFF] px-6 py-10 sm:px-10 sm:py-14 lg:px-16 lg:py-16">
         <section
           aria-label="Login and Registration Form"
-          className="relative z-10 w-full max-w-[1100px]"
+          className="mx-auto flex w-full max-w-[1040px] flex-1 flex-col justify-center"
         >
-          <div className="rounded-[24px] border border-white/40 bg-white/95 px-6 py-5 shadow-[0_24px_64px_rgba(0,0,0,0.38)] backdrop-blur-md sm:px-10 sm:py-7">
+          <div className="flex flex-col justify-center rounded-[24px] border border-[#EAECF0] bg-[#F7F8FA]/60 px-6 py-10 sm:px-12 sm:py-12 lg:px-16 lg:py-14">
             {!isSupabaseFrontendConfigured && (
-              <div className="mb-3 flex items-start gap-2.5 rounded-[12px] border border-[#FEC84B] bg-[#FFFAEB] p-3 text-[12px] text-[#7A2E0E]">
-                <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-[#D97706]" />
+              <div className="mb-6 flex items-start gap-2.5 rounded-[12px] border border-[#FEC84B] bg-[#FFFAEB] p-4 text-[13px] text-[#7A2E0E]">
+                <AlertTriangle className="mt-0.5 h-4.5 w-4.5 shrink-0 text-[#D97706]" />
                 <div>
                   <p className="font-semibold">Supabase Keys Required</p>
                   <p className="mt-0.5 text-[#93370D]">
@@ -165,11 +155,11 @@ export function AuthPortalView({
             )}
 
             {/* Mode Switcher: Login vs Register */}
-            <div className="grid grid-cols-2 gap-2 rounded-[13px] border border-[#EAECF0] bg-[#F2F4F7] p-1">
+            <div className="grid grid-cols-2 gap-2 rounded-[14px] border border-[#EAECF0] bg-white p-1.5">
               <button
                 type="button"
                 onClick={() => setAuthMode('login')}
-                className={`rounded-[10px] py-2 text-[13.5px] font-semibold transition-all ${
+                className={`rounded-[10px] py-3.5 text-[14.5px] font-semibold transition-all sm:text-[15px] ${
                   authMode === 'login'
                     ? 'bg-[#101828] text-white shadow-sm'
                     : 'text-[#667085] hover:text-[#101828]'
@@ -180,7 +170,7 @@ export function AuthPortalView({
               <button
                 type="button"
                 onClick={() => setAuthMode('register')}
-                className={`rounded-[10px] py-2 text-[13.5px] font-semibold transition-all ${
+                className={`rounded-[10px] py-3.5 text-[14.5px] font-semibold transition-all sm:text-[15px] ${
                   authMode === 'register'
                     ? 'bg-[#101828] text-white shadow-sm'
                     : 'text-[#667085] hover:text-[#101828]'
@@ -190,13 +180,13 @@ export function AuthPortalView({
               </button>
             </div>
 
-            <div className="mt-4 text-center">
-              <h2 className="text-[22px] font-bold tracking-tight text-[#101828] sm:text-[26px]">
+            <div className="mt-8 text-center">
+              <h2 className="text-[28px] font-bold tracking-tight text-[#101828] sm:text-[34px]">
                 {authMode === 'login'
                   ? 'Welcome back to Abhyasika'
                   : 'Create your Library Account'}
               </h2>
-              <p className="mt-0.5 text-[13px] text-[#667085]">
+              <p className="mt-2 text-[14.5px] text-[#667085] sm:text-[16px]">
                 {authMode === 'login'
                   ? 'Authenticated via Supabase Auth + PostgreSQL RBAC.'
                   : 'Sign up via Supabase Auth and link your Student or Owner branch.'}
@@ -204,7 +194,7 @@ export function AuthPortalView({
             </div>
 
             {/* Role Selector Tabs */}
-            <div className="mt-4 grid grid-cols-3 gap-3">
+            <div className="mt-7 grid grid-cols-3 gap-3 sm:gap-4">
               {(
                 [
                   { id: 'student', label: 'Student', icon: Users },
@@ -219,14 +209,14 @@ export function AuthPortalView({
                     key={role.id}
                     type="button"
                     onClick={() => setSelectedRole(role.id)}
-                    className={`flex items-center justify-center gap-2 rounded-[12px] border px-3 py-2.5 text-[13px] font-semibold transition-all sm:text-[13.5px] ${
+                    className={`flex items-center justify-center gap-2.5 rounded-[14px] border px-4 py-4 text-[14px] font-semibold transition-all sm:text-[15px] ${
                       active
                         ? 'border-[#101828] bg-[#EFF8FF] text-[#101828] ring-2 ring-[#101828]'
                         : 'border-[#D0D5DD] bg-white text-[#667085] hover:bg-[#F7F8FA]'
                     }`}
                   >
                     <Icon
-                      className={`h-4.5 w-4.5 ${
+                      className={`h-5 w-5 ${
                         active ? 'text-[#2684E8]' : 'text-[#667085]'
                       }`}
                       strokeWidth={2}
@@ -262,8 +252,8 @@ export function AuthPortalView({
               />
             )}
 
-            <div className="mt-4 flex items-center justify-center gap-1.5 text-[11px] text-[#667085]">
-              <ShieldCheck className="h-3.5 w-3.5 text-[#12B76A]" strokeWidth={2} />
+            <div className="mt-8 flex items-center justify-center gap-2 text-[12.5px] text-[#667085]">
+              <ShieldCheck className="h-4 w-4 text-[#12B76A]" strokeWidth={2} />
               <span>Powered by Supabase Auth • PostgreSQL RBAC Verified</span>
             </div>
           </div>
