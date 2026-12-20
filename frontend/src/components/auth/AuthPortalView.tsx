@@ -133,9 +133,9 @@ export function AuthPortalView({
         </div>
       </header>
 
-      {/* Full-Screen Library Background + Centered Big Auth Card */}
+      {/* Full-Screen Library Background + Wide Compact Centered Auth Card */}
       <main
-        className="relative flex min-h-[calc(100vh-55px)] w-full items-center justify-center bg-[#101828] bg-cover bg-center px-4 py-8 sm:px-6 sm:py-12"
+        className="relative flex min-h-[calc(100vh-55px)] w-full items-center justify-center bg-[#101828] bg-cover bg-center px-4 py-4 sm:px-6 sm:py-6"
         style={{ backgroundImage: "url('/auth-library-bg.jpg')" }}
       >
         {/* Subtle dark navy readability overlay */}
@@ -144,15 +144,15 @@ export function AuthPortalView({
           className="absolute inset-0 bg-[#0B1220]/55 backdrop-blur-[2px]"
         />
 
-        {/* Big Centered Auth Form Card */}
+        {/* Wide Compact Centered Auth Form Card */}
         <section
           aria-label="Login and Registration Form"
-          className="relative z-10 w-full max-w-[820px]"
+          className="relative z-10 w-full max-w-[1100px]"
         >
-          <div className="min-h-[600px] rounded-[28px] border border-white/40 bg-white/95 p-7 shadow-[0_24px_64px_rgba(0,0,0,0.38)] backdrop-blur-md sm:p-11 lg:p-12">
+          <div className="rounded-[24px] border border-white/40 bg-white/95 px-6 py-5 shadow-[0_24px_64px_rgba(0,0,0,0.38)] backdrop-blur-md sm:px-10 sm:py-7">
             {!isSupabaseFrontendConfigured && (
-              <div className="mb-5 flex items-start gap-2.5 rounded-[12px] border border-[#FEC84B] bg-[#FFFAEB] p-3.5 text-[12.5px] text-[#7A2E0E]">
-                <AlertTriangle className="mt-0.5 h-4.5 w-4.5 shrink-0 text-[#D97706]" />
+              <div className="mb-3 flex items-start gap-2.5 rounded-[12px] border border-[#FEC84B] bg-[#FFFAEB] p-3 text-[12px] text-[#7A2E0E]">
+                <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-[#D97706]" />
                 <div>
                   <p className="font-semibold">Supabase Keys Required</p>
                   <p className="mt-0.5 text-[#93370D]">
@@ -165,11 +165,11 @@ export function AuthPortalView({
             )}
 
             {/* Mode Switcher: Login vs Register */}
-            <div className="grid grid-cols-2 gap-2 rounded-[15px] border border-[#EAECF0] bg-[#F2F4F7] p-1.5">
+            <div className="grid grid-cols-2 gap-2 rounded-[13px] border border-[#EAECF0] bg-[#F2F4F7] p-1">
               <button
                 type="button"
                 onClick={() => setAuthMode('login')}
-                className={`rounded-[11px] py-3 text-[14px] font-semibold transition-all sm:text-[15px] ${
+                className={`rounded-[10px] py-2 text-[13.5px] font-semibold transition-all ${
                   authMode === 'login'
                     ? 'bg-[#101828] text-white shadow-sm'
                     : 'text-[#667085] hover:text-[#101828]'
@@ -180,7 +180,7 @@ export function AuthPortalView({
               <button
                 type="button"
                 onClick={() => setAuthMode('register')}
-                className={`rounded-[11px] py-3 text-[14px] font-semibold transition-all sm:text-[15px] ${
+                className={`rounded-[10px] py-2 text-[13.5px] font-semibold transition-all ${
                   authMode === 'register'
                     ? 'bg-[#101828] text-white shadow-sm'
                     : 'text-[#667085] hover:text-[#101828]'
@@ -190,13 +190,13 @@ export function AuthPortalView({
               </button>
             </div>
 
-            <div className="mt-7 text-center">
-              <h2 className="text-[26px] font-bold tracking-tight text-[#101828] sm:text-[30px]">
+            <div className="mt-4 text-center">
+              <h2 className="text-[22px] font-bold tracking-tight text-[#101828] sm:text-[26px]">
                 {authMode === 'login'
                   ? 'Welcome back to Abhyasika'
                   : 'Create your Library Account'}
               </h2>
-              <p className="mt-1.5 text-[14px] text-[#667085] sm:text-[15px]">
+              <p className="mt-0.5 text-[13px] text-[#667085]">
                 {authMode === 'login'
                   ? 'Authenticated via Supabase Auth + PostgreSQL RBAC.'
                   : 'Sign up via Supabase Auth and link your Student or Owner branch.'}
@@ -204,7 +204,7 @@ export function AuthPortalView({
             </div>
 
             {/* Role Selector Tabs */}
-            <div className="mt-6 grid grid-cols-3 gap-3">
+            <div className="mt-4 grid grid-cols-3 gap-3">
               {(
                 [
                   { id: 'student', label: 'Student', icon: Users },
@@ -219,14 +219,14 @@ export function AuthPortalView({
                     key={role.id}
                     type="button"
                     onClick={() => setSelectedRole(role.id)}
-                    className={`flex flex-col items-center justify-center gap-1.5 rounded-[14px] border px-3 py-3.5 text-[13px] font-semibold transition-all sm:text-[14px] ${
+                    className={`flex items-center justify-center gap-2 rounded-[12px] border px-3 py-2.5 text-[13px] font-semibold transition-all sm:text-[13.5px] ${
                       active
                         ? 'border-[#101828] bg-[#EFF8FF] text-[#101828] ring-2 ring-[#101828]'
                         : 'border-[#D0D5DD] bg-white text-[#667085] hover:bg-[#F7F8FA]'
                     }`}
                   >
                     <Icon
-                      className={`h-5 w-5 ${
+                      className={`h-4.5 w-4.5 ${
                         active ? 'text-[#2684E8]' : 'text-[#667085]'
                       }`}
                       strokeWidth={2}
