@@ -223,6 +223,14 @@ export async function provisionSupabaseAuthUserDetailed(payload: {
         error: error?.message || 'Supabase signUp failed',
       };
     }
+    if (Array.isArray(data.user.identities) && data.user.identities.length === 0) {
+      return {
+        uid: null,
+        mode: 'signup_email',
+        error:
+          'This email is already registered in Supabase Auth. Use a different email or reset the existing password.',
+      };
+    }
     return { uid: data.user.id, mode: 'signup_email' };
   } catch (err) {
     return {

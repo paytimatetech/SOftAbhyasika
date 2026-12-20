@@ -151,6 +151,21 @@ authRouter.post(
         : `+91${String(Math.floor(7000000000 + Math.random() * 2999999999))}`;
 
       const cleanEmail = sbUser.email ? sbUser.email.toLowerCase() : null;
+      if (cleanEmail) {
+        const dupEmail = await prisma.user.findUnique({ where: { email: cleanEmail }, select: { id: true } });
+        if (dupEmail) {
+          throw new AppError(409, 'DUPLICATE_EMAIL', 'An account with this email already exists. Sign in with your existing credentials.');
+        }
+      }
+      const dupPhone = await prisma.user.findUnique({ where: { phone: cleanPhone }, select: { id: true } });
+      if (dupPhone) {
+        throw new AppError(
+          409,
+          'DUPLICATE_PHONE',
+          'This mobile number is already registered with another account. Please use a different mobile number.',
+        );
+      }
+
       if (requestedRole === 'OWNER' && body.ownerPin && !/^\d{4}$/.test(body.ownerPin)) {
         throw new AppError(
           400,
@@ -229,12 +244,19 @@ authRouter.post(
           });
 
           if (requestedRole === 'STUDENT') {
-            const stuCount = await tx.studentProfile.count();
+            const existingCodes = await tx.studentProfile.findMany({
+              select: { studentCode: true },
+            });
+            const maxNum = existingCodes.reduce((max, row) => {
+              const m = /(\d+)$/.exec(row.studentCode);
+              const n = m ? Number(m[1]) : 0;
+              return n > max ? n : max;
+            }, 1200);
             await tx.studentProfile.create({
               data: {
                 userId: user.id,
                 branchId: targetBranchId,
-                studentCode: `STU-${1200 + stuCount + 1}`,
+                studentCode: `STU-${maxNum + 1}`,
                 examGoal: body.examGoal ?? null,
                 status: 'ENQUIRY',
               },

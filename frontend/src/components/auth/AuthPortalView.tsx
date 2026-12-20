@@ -44,6 +44,10 @@ export function AuthPortalView({
   const [authMode, setAuthMode] = useState<AuthModeId>('login');
   const [selectedRole, setSelectedRole] = useState<AuthRoleId>('student');
   const [liveBranchOptions, setLiveBranchOptions] = useState<string[]>(branchOptions);
+  const [verificationNotice, setVerificationNotice] = useState<{
+    email: string;
+    message: string;
+  } | null>(null);
 
   useEffect(() => {
     let active = true;
@@ -235,7 +239,12 @@ export function AuthPortalView({
                 branchOptions={liveBranchOptions}
                 onChangeBranch={onChangeBranch}
                 onOpenForgot={() => setForgotOpen(true)}
-                onLoginSuccess={(user) => handleBackendSuccess(user, 'Signed in')}
+                onLoginSuccess={(user) => {
+                  setVerificationNotice(null);
+                  handleBackendSuccess(user, 'Signed in');
+                }}
+                verificationNotice={verificationNotice}
+                onDismissVerificationNotice={() => setVerificationNotice(null)}
                 onToast={onToast}
               />
             ) : (
@@ -245,9 +254,14 @@ export function AuthPortalView({
                 branchOptions={liveBranchOptions}
                 onChangeBranch={onChangeBranch}
                 onSwitchToLogin={() => setAuthMode('login')}
-                onRegisterSuccess={(user) =>
-                  handleBackendSuccess(user, 'Account registered')
-                }
+                onVerificationNeeded={(email, message) => {
+                  setVerificationNotice({ email, message });
+                  setAuthMode('login');
+                }}
+                onRegisterSuccess={(user) => {
+                  setVerificationNotice(null);
+                  handleBackendSuccess(user, 'Account registered');
+                }}
                 onToast={onToast}
               />
             )}

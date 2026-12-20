@@ -25,6 +25,7 @@ interface RegisterFormSectionProps {
   branchOptions: string[];
   onChangeBranch: (b: string) => void;
   onSwitchToLogin: () => void;
+  onVerificationNeeded?: (email: string, message: string) => void;
   onRegisterSuccess: (user: BackendUserDto) => void;
   onToast: (message: string) => void;
 }
@@ -38,6 +39,7 @@ export function RegisterFormSection({
   branchOptions,
   onChangeBranch,
   onSwitchToLogin,
+  onVerificationNeeded,
   onRegisterSuccess,
   onToast,
 }: RegisterFormSectionProps) {
@@ -161,11 +163,15 @@ export function RegisterFormSection({
             }),
       });
       if (res.needsEmailVerification || !res.user) {
-        onToast(
+        const msg =
           res.message ||
-            'Check your email inbox to confirm your Supabase account, then Sign In.',
-        );
-        onSwitchToLogin();
+          'Check your email inbox to confirm your Supabase account, then Sign In.';
+        onToast(msg);
+        if (onVerificationNeeded) {
+          onVerificationNeeded(email.trim(), msg);
+        } else {
+          onSwitchToLogin();
+        }
         return;
       }
       onRegisterSuccess(res.user);

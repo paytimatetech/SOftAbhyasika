@@ -2,7 +2,7 @@ import { type PaymentMethod, type StudentStatus } from '@prisma/client';
 import { Router } from 'express';
 import { z } from 'zod';
 import { prisma } from '../../lib/prisma.js';
-import { provisionSupabaseAuthUser } from '../../lib/supabase.js';
+import { provisionSupabaseAuthUserDetailed } from '../../lib/supabase.js';
 import { requireAuth, requireRole } from '../../middleware/auth.js';
 import { AppError } from '../../middleware/errorHandler.js';
 import { validateBody, validateParams } from '../../middleware/validate.js';
@@ -338,8 +338,11 @@ staffStudentsRouter.post(
       }
       const normalizedPhone = `+91${normalizedDigits}`;
 
-      const [existingPhone, plan, shift, seat] = await Promise.all([
+      const cleanEmail = payload.email?.trim().toLowerCase() || null;
+
+      const [existingPhone, existingEmail, plan, shift, seat] = await Promise.all([
         prisma.user.findUnique({ where: { phone: normalizedPhone } }),
+        cleanEmail ? prisma.user.findUnique({ where: { email: cleanEmail } }) : Promise.resolve(null),
         prisma.membershipPlan.findFirst({ where: { id: payload.planId, branchId: branch.id } }),
         prisma.shiftSlot.findFirst({ where: { id: payload.shiftId, branchId: branch.id } }),
         prisma.seat.findUnique({
@@ -349,6 +352,9 @@ staffStudentsRouter.post(
 
       if (existingPhone) {
         throw new AppError(409, 'DUPLICATE_PHONE', 'A user with this mobile number already exists');
+      }
+      if (existingEmail) {
+        throw new AppError(409, 'DUPLICATE_EMAIL', 'A user with this email address already exists');
       }
       if (!plan) {
         throw new AppError(404, 'PLAN_NOT_FOUND', 'Selected membership plan not found in branch');
@@ -362,15 +368,35 @@ staffStudentsRouter.post(
 
       const defaultStudentPassword = `Abhyasika@${normalizedDigits.slice(-4)}`;
       const tempPasswordHash = await hashSecret(defaultStudentPassword);
-      const supabaseUid = await provisionSupabaseAuthUser({
-        email: payload.email || null,
+      const sbResult = await provisionSupabaseAuthUserDetailed({
+        email: cleanEmail,
         phone: normalizedPhone,
         password: defaultStudentPassword,
         fullName: payload.fullName,
         role: 'STUDENT',
       });
-      const count = await prisma.studentProfile.count();
-      const studentCode = `STU-${1101 + count}`;
+      if (sbResult.uid) {
+        const dupUid = await prisma.user.findUnique({
+          where: { supabaseUid: sbResult.uid },
+          select: { id: true },
+        });
+        if (dupUid) {
+          throw new AppError(
+            409,
+            'DUPLICATE_EMAIL',
+            'This email is already linked to another user account',
+          );
+        }
+      }
+      const existingCodes = await prisma.studentProfile.findMany({
+        select: { studentCode: true },
+      });
+      const maxStudentNum = existingCodes.reduce((max, row) => {
+        const m = /(\d+)$/.exec(row.studentCode);
+        const n = m ? Number(m[1]) : 0;
+        return n > max ? n : max;
+      }, 1100);
+      const studentCode = `STU-${maxStudentNum + 1}`;
       const startDate = new Date();
       const endDate = new Date(
         startDate.getTime() + plan.durationDays * payload.billingCycleMonths * 86400000,
@@ -379,10 +405,10 @@ staffStudentsRouter.post(
       const created = await prisma.$transaction(async (tx) => {
         const user = await tx.user.create({
           data: {
-            supabaseUid: supabaseUid ?? undefined,
+            supabaseUid: sbResult.uid ?? undefined,
             fullName: payload.fullName,
             phone: normalizedPhone,
-            email: payload.email ? payload.email : undefined,
+            email: cleanEmail ?? undefined,
             role: 'STUDENT',
             branchId: branch.id,
             passwordHash: tempPasswordHash,
@@ -475,6 +501,11 @@ staffStudentsRouter.post(
           seat: `Seat ${seat.code} (${seat.hallName})`,
           shift: `${shift.name} (${shift.startTime} – ${shift.endTime})`,
           plan: plan.name,
+          loginEmail: cleanEmail,
+          tempPassword: sbResult.uid ? defaultStudentPassword : null,
+          supabaseProvisioned: Boolean(sbResult.uid),
+          supabaseMode: sbResult.mode,
+          supabaseError: sbResult.error ?? null,
         };
       });
 

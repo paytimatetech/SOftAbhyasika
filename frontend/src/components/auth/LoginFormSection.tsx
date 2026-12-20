@@ -15,6 +15,7 @@ import {
 import {
   type BackendUserDto,
   loginWithSupabaseEmail,
+  resendSupabaseVerificationEmail,
   sendSupabasePhoneOtp,
   verifySupabasePhoneOtp,
 } from '../../services/authApi';
@@ -27,6 +28,8 @@ interface LoginFormSectionProps {
   onChangeBranch: (b: string) => void;
   onLoginSuccess: (user: BackendUserDto) => void;
   onOpenForgot: () => void;
+  verificationNotice?: { email: string; message: string } | null;
+  onDismissVerificationNotice?: () => void;
   onToast: (message: string) => void;
 }
 
@@ -40,18 +43,40 @@ export function LoginFormSection({
   onChangeBranch,
   onLoginSuccess,
   onOpenForgot,
+  verificationNotice,
+  onDismissVerificationNotice,
   onToast,
 }: LoginFormSectionProps) {
   const [loginMethod, setLoginMethod] = useState<'password' | 'otp'>('password');
   const [phone, setPhone] = useState('');
-  const [email, setEmail] = useState('');
+  const [email, setEmail] = useState(verificationNotice?.email ?? '');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [otpSent, setOtpSent] = useState(false);
   const [otpCode, setOtpCode] = useState('');
   const [isSendingOtp, setIsSendingOtp] = useState(false);
+  const [isResendingEmail, setIsResendingEmail] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
+
+  const handleResendVerification = async () => {
+    const targetEmail = (email || verificationNotice?.email || '').trim();
+    if (!targetEmail || !targetEmail.includes('@')) {
+      onToast('Enter your registered email address first');
+      return;
+    }
+    setIsResendingEmail(true);
+    try {
+      await resendSupabaseVerificationEmail(targetEmail);
+      onToast(`Verification email resent to ${targetEmail}`);
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'Unable to resend verification email';
+      setFormError(msg);
+      onToast(msg);
+    } finally {
+      setIsResendingEmail(false);
+    }
+  };
 
   const handleSendOtp = async () => {
     setFormError(null);
@@ -129,13 +154,60 @@ export function LoginFormSection({
 
   return (
     <form onSubmit={handleSubmit} className="mt-8 space-y-6">
+      {verificationNotice && (
+        <div
+          role="status"
+          className="flex flex-col gap-2 rounded-[12px] border border-[#B2DDFF] bg-[#EFF8FF] px-4 py-3.5 text-[13px] text-[#175CD3] sm:flex-row sm:items-center sm:justify-between"
+        >
+          <div>
+            <p className="font-semibold">Confirm Your Email Before Sign In</p>
+            <p className="mt-0.5 text-[#1849A9]">{verificationNotice.message}</p>
+          </div>
+          <div className="flex shrink-0 items-center gap-2">
+            <button
+              type="button"
+              disabled={isResendingEmail}
+              onClick={() => void handleResendVerification()}
+              className="rounded-[8px] border border-[#84CAFF] bg-white px-3 py-1.5 text-[12px] font-semibold text-[#175CD3] hover:bg-[#F5FAFF] disabled:opacity-50"
+            >
+              {isResendingEmail ? 'Sending...' : 'Resend Link'}
+            </button>
+            {onDismissVerificationNotice && (
+              <button
+                type="button"
+                onClick={onDismissVerificationNotice}
+                className="text-[12px] font-medium text-[#175CD3] underline"
+              >
+                Dismiss
+              </button>
+            )}
+          </div>
+        </div>
+      )}
+
       {formError && (
         <div
           role="alert"
-          className="flex items-start gap-2.5 rounded-[12px] border border-[#FDA29B] bg-[#FEF3F2] px-4 py-3.5 text-[13.5px] font-medium text-[#B42318]"
+          className="flex flex-col gap-2 rounded-[12px] border border-[#FDA29B] bg-[#FEF3F2] px-4 py-3.5 text-[13.5px] font-medium text-[#B42318] sm:flex-row sm:items-center sm:justify-between"
         >
-          <AlertCircle className="mt-0.5 h-4.5 w-4.5 shrink-0" />
-          <span>{formError}</span>
+          <div className="flex items-start gap-2.5">
+            <AlertCircle className="mt-0.5 h-4.5 w-4.5 shrink-0" />
+            <span>
+              {formError}
+              {formError.toLowerCase().includes('email not confirmed') &&
+                ' — Open the confirmation link sent to your email inbox first.'}
+            </span>
+          </div>
+          {formError.toLowerCase().includes('email not confirmed') && (
+            <button
+              type="button"
+              disabled={isResendingEmail}
+              onClick={() => void handleResendVerification()}
+              className="shrink-0 rounded-[8px] border border-[#FDA29B] bg-white px-3 py-1.5 text-[12px] font-semibold text-[#B42318] hover:bg-[#FFF5F5] disabled:opacity-50"
+            >
+              {isResendingEmail ? 'Sending...' : 'Resend Verification'}
+            </button>
+          )}
         </div>
       )}
 

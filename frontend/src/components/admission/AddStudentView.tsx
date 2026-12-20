@@ -151,6 +151,11 @@ export function AddStudentView({
     seat: string;
     shift: string;
     plan: string;
+    loginEmail?: string | null;
+    tempPassword?: string | null;
+    supabaseProvisioned?: boolean;
+    supabaseMode?: 'admin' | 'signup_email' | 'none';
+    supabaseError?: string | null;
   } | null>(null);
 
   useEffect(() => {
@@ -356,6 +361,11 @@ export function AddStudentView({
         seat: created.seat,
         shift: created.shift,
         plan: created.plan,
+        loginEmail: created.loginEmail,
+        tempPassword: created.tempPassword,
+        supabaseProvisioned: created.supabaseProvisioned,
+        supabaseMode: created.supabaseMode,
+        supabaseError: created.supabaseError,
       });
 
       onAdmissionCompleted?.({
@@ -827,6 +837,34 @@ export function AddStudentView({
                 </span>
               </div>
             </div>
+
+            {completedReceipt.supabaseProvisioned && completedReceipt.loginEmail ? (
+              <div className="mt-3 rounded-[12px] border border-[#B2DDFF] bg-[#EFF8FF] p-3 text-[11.5px] text-[#175CD3]">
+                <p className="font-semibold text-[#101828]">Student Portal Login Created</p>
+                <p className="mt-1">
+                  Email: <strong className="select-all">{completedReceipt.loginEmail}</strong>
+                </p>
+                {completedReceipt.tempPassword && (
+                  <p className="mt-0.5">
+                    Temp Password:{' '}
+                    <strong className="select-all">{completedReceipt.tempPassword}</strong>
+                  </p>
+                )}
+                {completedReceipt.supabaseMode === 'signup_email' && (
+                  <p className="mt-1 text-[#1849A9]">
+                    Verification email sent — student must click the email link once before logging in.
+                  </p>
+                )}
+              </div>
+            ) : (
+              <div className="mt-3 rounded-[12px] border border-[#FEC84B] bg-[#FFFAEB] p-3 text-[11.5px] text-[#93370D]">
+                <p className="font-semibold">Student Login Not Activated</p>
+                <p className="mt-0.5">
+                  {completedReceipt.supabaseError ||
+                    'Add a valid student email address so the student can log in to the Student Portal.'}
+                </p>
+              </div>
+            )}
 
             <div className="mt-4 flex gap-2.5">
               <button

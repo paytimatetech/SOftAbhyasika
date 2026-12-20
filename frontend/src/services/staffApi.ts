@@ -155,6 +155,11 @@ export async function submitStudentAdmission(payload: {
   seat: string;
   shift: string;
   plan: string;
+  loginEmail?: string | null;
+  tempPassword?: string | null;
+  supabaseProvisioned?: boolean;
+  supabaseMode?: 'admin' | 'signup_email' | 'none';
+  supabaseError?: string | null;
 }> {
   return apiRequest('/staff/students/admission', {
     method: 'POST',

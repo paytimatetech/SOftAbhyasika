@@ -314,10 +314,21 @@ export async function registerWithSupabase(payload: {
     throw new Error(error.message || 'Supabase registration failed');
   }
 
+  // Supabase anti-enumeration returns an empty identities array when email already exists in Auth.
+  if (
+    data.user &&
+    Array.isArray(data.user.identities) &&
+    data.user.identities.length === 0
+  ) {
+    throw new Error(
+      'This email is already registered in Supabase Auth. Sign in with your existing password, click Forgot password to reset it, or use a new email address.',
+    );
+  }
+
   if (!data.session?.access_token) {
     return {
       needsEmailVerification: true,
-      message: `Verification link sent to ${payload.email.trim()}. Confirm your email and sign in.`,
+      message: `Verification link sent to ${payload.email.trim()}. Open your email inbox, confirm your account, and then Sign In.`,
     };
   }
 
@@ -335,6 +346,19 @@ export async function registerWithSupabase(payload: {
     needsEmailVerification: false,
     user: synced.user,
   };
+}
+
+export async function resendSupabaseVerificationEmail(
+  email: string,
+): Promise<void> {
+  const client = assertSupabaseReady();
+  const { error } = await client.auth.resend({
+    type: 'signup',
+    email: email.trim(),
+  });
+  if (error) {
+    throw new Error(error.message || 'Unable to resend verification email');
+  }
 }
 
 export async function sendSupabasePasswordReset(email: string): Promise<void> {
