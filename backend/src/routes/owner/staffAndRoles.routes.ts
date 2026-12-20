@@ -197,11 +197,13 @@ ownerStaffRouter.post(
     try {
       const payload = req.body as z.infer<typeof createStaffSchema>;
 
-      const existingUser = await prisma.user.findUnique({
+      const normalizedEmail = payload.email ? payload.email.toLowerCase() : null;
+
+      const existingPhone = await prisma.user.findUnique({
         where: { phone: payload.phone },
         select: { id: true },
       });
-      if (existingUser) {
+      if (existingPhone) {
         next(
           new AppError(
             409,
@@ -210,6 +212,23 @@ ownerStaffRouter.post(
           ),
         );
         return;
+      }
+
+      if (normalizedEmail) {
+        const existingEmail = await prisma.user.findUnique({
+          where: { email: normalizedEmail },
+          select: { id: true },
+        });
+        if (existingEmail) {
+          next(
+            new AppError(
+              409,
+              'STAFF_EMAIL_EXISTS',
+              'A user account with this email address already exists',
+            ),
+          );
+          return;
+        }
       }
 
       const targetBranch =
@@ -235,7 +254,6 @@ ownerStaffRouter.post(
         null;
 
       const passwordHash = await hashSecret(payload.tempPassword);
-      const normalizedEmail = payload.email ? payload.email.toLowerCase() : null;
       const provisionResult = await provisionSupabaseAuthUserDetailed({
         email: normalizedEmail,
         phone: payload.phone,
@@ -245,10 +263,34 @@ ownerStaffRouter.post(
       });
       const supabaseUid = provisionResult.uid;
 
+      if (supabaseUid) {
+        const existingUid = await prisma.user.findUnique({
+          where: { supabaseUid },
+          select: { id: true },
+        });
+        if (existingUid) {
+          next(
+            new AppError(
+              409,
+              'STAFF_LOGIN_EXISTS',
+              'This Supabase login account is already linked to another user',
+            ),
+          );
+          return;
+        }
+      }
+
       const created = await prisma.$transaction(
         async (tx: Prisma.TransactionClient) => {
-          const count = await tx.staffProfile.count();
-          const empCode = `EMP-${101 + count}`;
+          const allCodes = await tx.staffProfile.findMany({
+            select: { empCode: true },
+          });
+          const maxNum = allCodes.reduce((max, row) => {
+            const match = /(\d+)$/.exec(row.empCode);
+            const num = match ? Number(match[1]) : 100;
+            return num > max ? num : max;
+          }, 100);
+          const empCode = `EMP-${maxNum + 1}`;
 
           const user = await tx.user.create({
             data: {
