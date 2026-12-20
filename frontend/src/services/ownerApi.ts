@@ -202,10 +202,17 @@ export async function createOwnerStaffMember(payload: {
   branchName: string;
   shiftId: 'shift-1' | 'shift-2' | 'shift-3';
   monthlySalary: number;
-}): Promise<{ staff: StaffRosterMember; supabaseProvisioned: boolean }> {
+}): Promise<{
+  staff: StaffRosterMember;
+  supabaseProvisioned: boolean;
+  provisionMode: 'admin' | 'signup_email' | 'none';
+  provisionError: string | null;
+}> {
   const data = await apiRequest<{
     success: true;
     supabaseProvisioned?: boolean;
+    provisionMode?: 'admin' | 'signup_email' | 'none';
+    provisionError?: string | null;
     staff: StaffRosterMember;
   }>('/owner/staff', {
     method: 'POST',
@@ -214,12 +221,21 @@ export async function createOwnerStaffMember(payload: {
   return {
     staff: data.staff,
     supabaseProvisioned: Boolean(data.supabaseProvisioned),
+    provisionMode: data.provisionMode ?? 'none',
+    provisionError: data.provisionError ?? null,
   };
 }
 
 export async function updateOwnerStaffMember(
   id: string,
   payload: Partial<{
+    fullName: string;
+    phone: string;
+    email: string;
+    roleTitle: string;
+    roleCategory: Exclude<StaffRoleCategory, 'all'>;
+    monthlySalary: number;
+    branchName: string;
     shiftId: 'shift-1' | 'shift-2' | 'shift-3';
     status: StaffDutyStatus;
     terminal: string;
@@ -234,6 +250,14 @@ export async function updateOwnerStaffMember(
     },
   );
   return data.staff;
+}
+
+export async function deleteOwnerStaffMember(
+  id: string,
+): Promise<{ success: true; deletedId: string; empCode: string; name: string }> {
+  return apiRequest(`/owner/staff/${id}`, {
+    method: 'DELETE',
+  });
 }
 
 export async function fetchOwnerRoles(): Promise<StaffRoleTemplate[]> {

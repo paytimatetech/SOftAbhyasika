@@ -575,6 +575,8 @@ export interface StaffRosterMember {
   initials: string;
   name: string;
   phone: string;
+  email?: string | null;
+  loginActive?: boolean;
   roleTitle: string;
   roleCategory: Exclude<StaffRoleCategory, 'all'>;
   branch: string;
