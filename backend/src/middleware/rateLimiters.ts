@@ -1,13 +1,17 @@
 import rateLimit from 'express-rate-limit';
+import { env } from '../config/env.js';
 
 /**
  * Baseline API rate limiter to protect all routes against floods and scraping.
+ * Uses a higher ceiling in local development so React StrictMode & multi-tab testing
+ * do not prematurely lock out `/api/auth/me` or dashboard fetches.
  */
 export const apiRateLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
-  limit: 120,
+  limit: env.NODE_ENV === 'production' ? 600 : 2000,
   standardHeaders: 'draft-7',
   legacyHeaders: false,
+  skip: (req) => req.path === '/health',
   message: {
     success: false,
     error: {
