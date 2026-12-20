@@ -128,28 +128,28 @@ export function LoginFormSection({
   };
 
   return (
-    <form onSubmit={handleSubmit} className="mt-5 space-y-3.5">
+    <form onSubmit={handleSubmit} className="mt-6 space-y-4 sm:space-y-5">
       {formError && (
         <div
           role="alert"
-          className="flex items-start gap-2 rounded-[11px] border border-[#FDA29B] bg-[#FEF3F2] px-3 py-2.5 text-[12px] font-medium text-[#B42318]"
+          className="flex items-start gap-2.5 rounded-[12px] border border-[#FDA29B] bg-[#FEF3F2] px-3.5 py-3 text-[13px] font-medium text-[#B42318]"
         >
-          <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
+          <AlertCircle className="mt-0.5 h-4.5 w-4.5 shrink-0" />
           <span>{formError}</span>
         </div>
       )}
 
       {/* Branch Context Selector */}
       <div>
-        <label className="text-[11px] font-semibold text-[#344054]">
+        <label className="text-[13px] font-semibold text-[#344054]">
           Study Center / Branch
         </label>
-        <div className="relative mt-1">
-          <Building2 className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#667085]" />
+        <div className="relative mt-1.5">
+          <Building2 className="pointer-events-none absolute left-3.5 top-1/2 h-4.5 w-4.5 -translate-y-1/2 text-[#667085]" />
           <select
             value={selectedBranch}
             onChange={(e) => onChangeBranch(e.target.value)}
-            className="h-[42px] w-full rounded-[12px] border border-[#EAECF0] bg-[#F7F8FA] pl-9 pr-3 text-[12.5px] font-medium text-[#101828] focus:border-[#2684E8] focus:bg-white focus:outline-none"
+            className="h-[48px] w-full rounded-[13px] border border-[#D0D5DD] bg-[#F9FAFB] pl-10 pr-4 text-[14px] font-medium text-[#101828] focus:border-[#2684E8] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#2684E8]/15"
           >
             {branchOptions.map((branch) => (
               <option key={branch} value={branch}>
@@ -162,20 +162,20 @@ export function LoginFormSection({
 
       {/* Student Auth Method Switch */}
       {selectedRole === 'student' && (
-        <div className="grid grid-cols-2 gap-1.5 rounded-[11px] bg-[#F2F4F7] p-1">
+        <div className="grid grid-cols-2 gap-1.5 rounded-[13px] bg-[#F2F4F7] p-1.5">
           <button
             type="button"
             onClick={() => {
               setFormError(null);
               setLoginMethod('password');
             }}
-            className={`inline-flex items-center justify-center gap-1.5 rounded-[8px] py-1.5 text-[11.5px] font-semibold transition-colors ${
+            className={`inline-flex items-center justify-center gap-2 rounded-[10px] py-2.5 text-[13px] font-semibold transition-colors ${
               loginMethod === 'password'
-                ? 'bg-white text-[#101828] shadow-xs'
-                : 'text-[#667085]'
+                ? 'bg-white text-[#101828] shadow-sm'
+                : 'text-[#667085] hover:text-[#101828]'
             }`}
           >
-            <KeyRound className="h-3.5 w-3.5" />
+            <KeyRound className="h-4 w-4" />
             <span>Email &amp; Password</span>
           </button>
           <button
@@ -184,13 +184,13 @@ export function LoginFormSection({
               setFormError(null);
               setLoginMethod('otp');
             }}
-            className={`inline-flex items-center justify-center gap-1.5 rounded-[8px] py-1.5 text-[11.5px] font-semibold transition-colors ${
+            className={`inline-flex items-center justify-center gap-2 rounded-[10px] py-2.5 text-[13px] font-semibold transition-colors ${
               loginMethod === 'otp'
-                ? 'bg-white text-[#101828] shadow-xs'
-                : 'text-[#667085]'
+                ? 'bg-white text-[#101828] shadow-sm'
+                : 'text-[#667085] hover:text-[#101828]'
             }`}
           >
-            <Smartphone className="h-3.5 w-3.5" />
+            <Smartphone className="h-4 w-4" />
             <span>Phone OTP</span>
           </button>
         </div>
@@ -199,42 +199,42 @@ export function LoginFormSection({
       {/* Identifier Field */}
       {selectedRole === 'student' && loginMethod === 'otp' ? (
         <div>
-          <label className="text-[11px] font-semibold text-[#344054]">
+          <label className="text-[13px] font-semibold text-[#344054]">
             Registered Mobile Number *
           </label>
-          <div className="mt-1 flex items-center gap-2">
-            <span className="flex h-[42px] shrink-0 items-center rounded-[12px] border border-[#EAECF0] bg-[#F2F4F7] px-3 text-[12.5px] font-semibold text-[#101828]">
+          <div className="mt-1.5 flex items-center gap-2">
+            <span className="flex h-[48px] shrink-0 items-center rounded-[13px] border border-[#D0D5DD] bg-[#F2F4F7] px-3.5 text-[14px] font-semibold text-[#101828]">
               +91
             </span>
             <div className="relative flex-1">
-              <Phone className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#667085]" />
+              <Phone className="pointer-events-none absolute left-3.5 top-1/2 h-4.5 w-4.5 -translate-y-1/2 text-[#667085]" />
               <input
                 type="tel"
                 value={phone}
                 onChange={(e) => setPhone(e.target.value)}
                 placeholder="9820144521"
-                className="h-[42px] w-full rounded-[12px] border border-[#EAECF0] bg-[#F7F8FA] pl-9 pr-3 text-[13px] font-medium text-[#101828] focus:border-[#2684E8] focus:bg-white focus:outline-none"
+                className="h-[48px] w-full rounded-[13px] border border-[#D0D5DD] bg-[#F9FAFB] pl-10 pr-4 text-[14.5px] font-medium text-[#101828] focus:border-[#2684E8] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#2684E8]/15"
               />
             </div>
           </div>
         </div>
       ) : (
         <div>
-          <label className="text-[11px] font-semibold text-[#344054]">
+          <label className="text-[13px] font-semibold text-[#344054]">
             {selectedRole === 'owner'
               ? 'Owner Email Address *'
               : selectedRole === 'staff'
                 ? 'Staff Desk Email Address *'
                 : 'Student Email Address *'}
           </label>
-          <div className="relative mt-1">
-            <Mail className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#667085]" />
+          <div className="relative mt-1.5">
+            <Mail className="pointer-events-none absolute left-3.5 top-1/2 h-4.5 w-4.5 -translate-y-1/2 text-[#667085]" />
             <input
               type="email"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               placeholder="Enter your registered email"
-              className="h-[42px] w-full rounded-[12px] border border-[#EAECF0] bg-[#F7F8FA] pl-9 pr-3.5 text-[13px] font-medium text-[#101828] focus:border-[#2684E8] focus:bg-white focus:outline-none"
+              className="h-[48px] w-full rounded-[13px] border border-[#D0D5DD] bg-[#F9FAFB] pl-10 pr-4 text-[14.5px] font-medium text-[#101828] focus:border-[#2684E8] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#2684E8]/15"
             />
           </div>
         </div>
@@ -242,16 +242,16 @@ export function LoginFormSection({
 
       {/* OTP Input or Password Input */}
       {selectedRole === 'student' && loginMethod === 'otp' ? (
-        <div className="rounded-[12px] border border-[#EAECF0] bg-[#F7F8FA] p-3">
+        <div className="rounded-[14px] border border-[#EAECF0] bg-[#F7F8FA] p-4">
           <div className="flex items-center justify-between gap-2">
-            <span className="text-[11px] font-semibold text-[#344054]">
+            <span className="text-[12.5px] font-semibold text-[#344054]">
               6-Digit Supabase SMS OTP
             </span>
             <button
               type="button"
               disabled={isSendingOtp}
               onClick={() => void handleSendOtp()}
-              className="text-[11px] font-semibold text-[#2684E8] hover:text-[#175CD3] disabled:opacity-50"
+              className="text-[12.5px] font-semibold text-[#2684E8] hover:text-[#175CD3] disabled:opacity-50"
             >
               {isSendingOtp ? 'Sending...' : otpSent ? 'Resend OTP' : 'Send OTP'}
             </button>
@@ -262,42 +262,42 @@ export function LoginFormSection({
             value={otpCode}
             onChange={(e) => setOtpCode(e.target.value)}
             placeholder="Enter 6-digit SMS code"
-            className="mt-2 h-[40px] w-full rounded-[10px] border border-[#EAECF0] bg-white px-3 text-center text-[15px] font-bold tracking-[0.35em] text-[#101828] focus:border-[#2684E8] focus:outline-none"
+            className="mt-2.5 h-[46px] w-full rounded-[11px] border border-[#D0D5DD] bg-white px-3 text-center text-[17px] font-bold tracking-[0.35em] text-[#101828] focus:border-[#2684E8] focus:outline-none"
           />
-          <p className="mt-1.5 text-[10.5px] text-[#667085]">
+          <p className="mt-2 text-[11.5px] text-[#667085]">
             Dispatched &amp; verified directly via Supabase Phone Auth.
           </p>
         </div>
       ) : (
         <div>
           <div className="flex items-center justify-between">
-            <label className="text-[11px] font-semibold text-[#344054]">
+            <label className="text-[13px] font-semibold text-[#344054]">
               Password *
             </label>
             <button
               type="button"
               onClick={onOpenForgot}
-              className="text-[11px] font-semibold text-[#2684E8] hover:text-[#175CD3]"
+              className="text-[12.5px] font-semibold text-[#2684E8] hover:text-[#175CD3]"
             >
               Forgot password?
             </button>
           </div>
-          <div className="relative mt-1">
-            <Lock className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#667085]" />
+          <div className="relative mt-1.5">
+            <Lock className="pointer-events-none absolute left-3.5 top-1/2 h-4.5 w-4.5 -translate-y-1/2 text-[#667085]" />
             <input
               type={showPassword ? 'text' : 'password'}
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               placeholder="Enter your Supabase password"
-              className="h-[42px] w-full rounded-[12px] border border-[#EAECF0] bg-[#F7F8FA] pl-9 pr-10 text-[13px] font-medium text-[#101828] focus:border-[#2684E8] focus:bg-white focus:outline-none"
+              className="h-[48px] w-full rounded-[13px] border border-[#D0D5DD] bg-[#F9FAFB] pl-10 pr-11 text-[14.5px] font-medium text-[#101828] focus:border-[#2684E8] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#2684E8]/15"
             />
             <button
               type="button"
               onClick={() => setShowPassword((s) => !s)}
               aria-label={showPassword ? 'Hide password' : 'Show password'}
-              className="absolute right-3 top-1/2 -translate-y-1/2 text-[#667085] hover:text-[#101828]"
+              className="absolute right-3.5 top-1/2 -translate-y-1/2 text-[#667085] hover:text-[#101828]"
             >
-              {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+              {showPassword ? <EyeOff className="h-4.5 w-4.5" /> : <Eye className="h-4.5 w-4.5" />}
             </button>
           </div>
         </div>
@@ -306,11 +306,11 @@ export function LoginFormSection({
       <button
         type="submit"
         disabled={isSubmitting}
-        className="inline-flex h-[44px] w-full items-center justify-center gap-2 rounded-[12px] bg-[#101828] text-[13px] font-semibold text-white shadow-[0_2px_8px_rgba(16,24,40,0.16)] transition-colors hover:bg-[#1D2939] disabled:opacity-60"
+        className="mt-2 inline-flex h-[52px] w-full items-center justify-center gap-2.5 rounded-[14px] bg-[#101828] text-[15px] font-semibold text-white shadow-[0_6px_18px_rgba(16,24,40,0.22)] transition-colors hover:bg-[#1D2939] disabled:opacity-60"
       >
         {isSubmitting ? (
           <>
-            <Loader2 className="h-4 w-4 animate-spin" />
+            <Loader2 className="h-5 w-5 animate-spin" />
             <span>Authenticating via Supabase...</span>
           </>
         ) : (
@@ -323,7 +323,7 @@ export function LoginFormSection({
                   ? 'Staff Desk'
                   : 'Owner HQ'}
             </span>
-            <ArrowRight className="h-4 w-4" strokeWidth={2} />
+            <ArrowRight className="h-5 w-5" strokeWidth={2.1} />
           </>
         )}
       </button>
