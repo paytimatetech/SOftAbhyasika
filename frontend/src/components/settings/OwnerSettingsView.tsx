@@ -102,121 +102,122 @@ export function OwnerSettingsView({
       />
 
       <main className="mx-auto w-full max-w-[1440px] space-y-5 px-4 pt-4 md:px-6 md:pt-5 lg:px-8">
-        {/* Top Grid: Owner Profile Card + Quick Staff Modules Switcher */}
-        <div className="grid grid-cols-1 gap-4 lg:grid-cols-12 lg:items-stretch">
-          <div className="lg:col-span-7">
-            <OwnerProfileCard
-              branchName={currentBranch?.name ?? 'Abhyasika Study'}
-              branchCode={currentBranch?.code ?? 'AMS-HQ'}
-              adminName={adminName}
-              statusLabel={currentBranch?.status === 'active' ? 'HQ ACTIVE' : 'ONLINE'}
-            />
+        {/* Full-Width Owner Profile & Branch Summary Banner (No Empty Gap) */}
+        <OwnerProfileCard
+          branchName={currentBranch?.name ?? 'Abhyasika Study'}
+          branchCode={currentBranch?.code ?? 'AMS-HQ'}
+          adminName={adminName}
+          statusLabel={currentBranch?.status === 'active' ? 'HQ ACTIVE' : 'ONLINE'}
+          address={currentBranch?.address}
+          openingHours={currentBranch?.openingHours}
+          totalSeats={currentBranch?.totalSeats}
+          lockerCount={currentBranch?.lockerCount}
+        />
+
+        {/* Full-Width Connected Portal Modules Strip (5-col balanced 2 rows on desktop) */}
+        <section
+          aria-label="Quick Operational Modules"
+          className="rounded-[16px] border border-[#EAECF0] bg-white p-4 shadow-[0_1px_2px_rgba(16,24,40,0.04)]"
+        >
+          <div className="flex items-center justify-between">
+            <span className="text-[11px] font-semibold uppercase tracking-[0.06em] text-[#667085]">
+              CONNECTED PORTAL MODULES
+            </span>
+            <span className="text-[11px] font-medium text-[#2684E8]">Quick Jump</span>
           </div>
 
-          <section
-            aria-label="Quick Operational Modules"
-            className="flex flex-col justify-between rounded-[16px] border border-[#EAECF0] bg-white p-4 shadow-[0_1px_2px_rgba(16,24,40,0.04)] lg:col-span-5"
-          >
-            <div className="flex items-center justify-between">
-              <span className="text-[11px] font-semibold uppercase tracking-[0.06em] text-[#667085]">
-                CONNECTED PORTAL MODULES
-              </span>
-              <span className="text-[11px] font-medium text-[#2684E8]">Quick Jump</span>
-            </div>
+          <div className="mt-3 grid grid-cols-2 gap-2.5 sm:grid-cols-5">
+            <button
+              type="button"
+              onClick={() => onNavigateModule('owner-dashboard')}
+              className="flex items-center gap-2.5 rounded-[12px] border border-[#EAECF0] bg-[#F7F8FA] px-3 py-2.5 text-left transition-colors hover:border-[#2684E8] hover:bg-[#EFF8FF]"
+            >
+              <Building2 className="h-4 w-4 shrink-0 text-[#101828]" strokeWidth={1.9} />
+              <span className="truncate text-[12px] font-semibold text-[#101828]">Owner Home</span>
+            </button>
 
-            <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-3">
-              <button
-                type="button"
-                onClick={() => onNavigateModule('owner-dashboard')}
-                className="flex flex-col items-center justify-center gap-1.5 rounded-[12px] border border-[#EAECF0] bg-[#F7F8FA] p-2.5 text-center transition-colors hover:border-[#2684E8] hover:bg-[#EFF8FF]"
-              >
-                <Building2 className="h-4 w-4 text-[#101828]" strokeWidth={1.9} />
-                <span className="text-[11px] font-semibold text-[#101828]">Owner Home</span>
-              </button>
+            <button
+              type="button"
+              onClick={() => onNavigateModule('owner-profile')}
+              className="flex items-center gap-2.5 rounded-[12px] border border-[#EAECF0] bg-[#F7F8FA] px-3 py-2.5 text-left transition-colors hover:border-[#2684E8] hover:bg-[#EFF8FF]"
+            >
+              <User className="h-4 w-4 shrink-0 text-[#101828]" strokeWidth={1.9} />
+              <span className="truncate text-[12px] font-semibold text-[#101828]">Owner Profile</span>
+            </button>
 
-              <button
-                type="button"
-                onClick={() => onNavigateModule('owner-profile')}
-                className="flex flex-col items-center justify-center gap-1.5 rounded-[12px] border border-[#EAECF0] bg-[#F7F8FA] p-2.5 text-center transition-colors hover:border-[#2684E8] hover:bg-[#EFF8FF]"
-              >
-                <User className="h-4 w-4 text-[#101828]" strokeWidth={1.9} />
-                <span className="text-[11px] font-semibold text-[#101828]">Owner Profile</span>
-              </button>
+            <button
+              type="button"
+              onClick={() => onNavigateModule('owner-fees')}
+              className="flex items-center gap-2.5 rounded-[12px] border border-[#EAECF0] bg-[#F7F8FA] px-3 py-2.5 text-left transition-colors hover:border-[#2684E8] hover:bg-[#EFF8FF]"
+            >
+              <Wallet className="h-4 w-4 shrink-0 text-[#2684E8]" strokeWidth={1.9} />
+              <span className="truncate text-[12px] font-semibold text-[#101828]">Cashflow Ledger</span>
+            </button>
 
-              <button
-                type="button"
-                onClick={() => onNavigateModule('owner-fees')}
-                className="flex flex-col items-center justify-center gap-1.5 rounded-[12px] border border-[#EAECF0] bg-[#F7F8FA] p-2.5 text-center transition-colors hover:border-[#2684E8] hover:bg-[#EFF8FF]"
-              >
-                <Wallet className="h-4 w-4 text-[#2684E8]" strokeWidth={1.9} />
-                <span className="text-[11px] font-semibold text-[#101828]">Cashflow Ledger</span>
-              </button>
+            <button
+              type="button"
+              onClick={() => onNavigateModule('reports')}
+              className="flex items-center gap-2.5 rounded-[12px] border border-[#EAECF0] bg-[#F7F8FA] px-3 py-2.5 text-left transition-colors hover:border-[#2684E8] hover:bg-[#EFF8FF]"
+            >
+              <BarChart3 className="h-4 w-4 shrink-0 text-[#101828]" strokeWidth={1.9} />
+              <span className="truncate text-[12px] font-semibold text-[#101828]">Reports</span>
+            </button>
 
-              <button
-                type="button"
-                onClick={() => onNavigateModule('reports')}
-                className="flex flex-col items-center justify-center gap-1.5 rounded-[12px] border border-[#EAECF0] bg-[#F7F8FA] p-2.5 text-center transition-colors hover:border-[#2684E8] hover:bg-[#EFF8FF]"
-              >
-                <BarChart3 className="h-4 w-4 text-[#101828]" strokeWidth={1.9} />
-                <span className="text-[11px] font-semibold text-[#101828]">Reports</span>
-              </button>
+            <button
+              type="button"
+              onClick={() => onNavigateModule('owner-attendance')}
+              className="flex items-center gap-2.5 rounded-[12px] border border-[#EAECF0] bg-[#F7F8FA] px-3 py-2.5 text-left transition-colors hover:border-[#2684E8] hover:bg-[#EFF8FF]"
+            >
+              <UserCheck className="h-4 w-4 shrink-0 text-[#12B76A]" strokeWidth={1.9} />
+              <span className="truncate text-[12px] font-semibold text-[#101828]">Attendance Log</span>
+            </button>
 
-              <button
-                type="button"
-                onClick={() => onNavigateModule('owner-attendance')}
-                className="flex flex-col items-center justify-center gap-1.5 rounded-[12px] border border-[#EAECF0] bg-[#F7F8FA] p-2.5 text-center transition-colors hover:border-[#2684E8] hover:bg-[#EFF8FF]"
-              >
-                <UserCheck className="h-4 w-4 text-[#12B76A]" strokeWidth={1.9} />
-                <span className="text-[11px] font-semibold text-[#101828]">Attendance Log</span>
-              </button>
+            <button
+              type="button"
+              onClick={() => onNavigateModule('staff-management')}
+              className="flex items-center gap-2.5 rounded-[12px] border border-[#EAECF0] bg-[#F7F8FA] px-3 py-2.5 text-left transition-colors hover:border-[#2684E8] hover:bg-[#EFF8FF]"
+            >
+              <Users className="h-4 w-4 shrink-0 text-[#2684E8]" strokeWidth={1.9} />
+              <span className="truncate text-[12px] font-semibold text-[#101828]">Staff &amp; Shifts</span>
+            </button>
 
-              <button
-                type="button"
-                onClick={() => onNavigateModule('staff-management')}
-                className="flex flex-col items-center justify-center gap-1.5 rounded-[12px] border border-[#EAECF0] bg-[#F7F8FA] p-2.5 text-center transition-colors hover:border-[#2684E8] hover:bg-[#EFF8FF]"
-              >
-                <Users className="h-4 w-4 text-[#2684E8]" strokeWidth={1.9} />
-                <span className="text-[11px] font-semibold text-[#101828]">Staff &amp; Shifts</span>
-              </button>
+            <button
+              type="button"
+              onClick={() => onNavigateModule('reminders')}
+              className="flex items-center gap-2.5 rounded-[12px] border border-[#EAECF0] bg-[#F7F8FA] px-3 py-2.5 text-left transition-colors hover:border-[#2684E8] hover:bg-[#EFF8FF]"
+            >
+              <Bell className="h-4 w-4 shrink-0 text-[#F04438]" strokeWidth={1.9} />
+              <span className="truncate text-[12px] font-semibold text-[#101828]">Reminders</span>
+            </button>
 
-              <button
-                type="button"
-                onClick={() => onNavigateModule('reminders')}
-                className="flex flex-col items-center justify-center gap-1.5 rounded-[12px] border border-[#EAECF0] bg-[#F7F8FA] p-2.5 text-center transition-colors hover:border-[#2684E8] hover:bg-[#EFF8FF]"
-              >
-                <Bell className="h-4 w-4 text-[#F04438]" strokeWidth={1.9} />
-                <span className="text-[11px] font-semibold text-[#101828]">Reminders</span>
-              </button>
+            <button
+              type="button"
+              onClick={() => onNavigateModule('fees')}
+              className="flex items-center gap-2.5 rounded-[12px] border border-[#EAECF0] bg-[#F7F8FA] px-3 py-2.5 text-left transition-colors hover:border-[#2684E8] hover:bg-[#EFF8FF]"
+            >
+              <IndianRupee className="h-4 w-4 shrink-0 text-[#12B76A]" strokeWidth={1.9} />
+              <span className="truncate text-[12px] font-semibold text-[#101828]">Fees &amp; Dues</span>
+            </button>
 
-              <button
-                type="button"
-                onClick={() => onNavigateModule('fees')}
-                className="flex flex-col items-center justify-center gap-1.5 rounded-[12px] border border-[#EAECF0] bg-[#F7F8FA] p-2.5 text-center transition-colors hover:border-[#2684E8] hover:bg-[#EFF8FF]"
-              >
-                <IndianRupee className="h-4 w-4 text-[#12B76A]" strokeWidth={1.9} />
-                <span className="text-[11px] font-semibold text-[#101828]">Fees &amp; Dues</span>
-              </button>
+            <button
+              type="button"
+              onClick={() => onNavigateModule('requests')}
+              className="flex items-center gap-2.5 rounded-[12px] border border-[#EAECF0] bg-[#F7F8FA] px-3 py-2.5 text-left transition-colors hover:border-[#2684E8] hover:bg-[#EFF8FF]"
+            >
+              <Inbox className="h-4 w-4 shrink-0 text-[#2684E8]" strokeWidth={1.9} />
+              <span className="truncate text-[12px] font-semibold text-[#101828]">Requests</span>
+            </button>
 
-              <button
-                type="button"
-                onClick={() => onNavigateModule('requests')}
-                className="flex flex-col items-center justify-center gap-1.5 rounded-[12px] border border-[#EAECF0] bg-[#F7F8FA] p-2.5 text-center transition-colors hover:border-[#2684E8] hover:bg-[#EFF8FF]"
-              >
-                <Inbox className="h-4 w-4 text-[#2684E8]" strokeWidth={1.9} />
-                <span className="text-[11px] font-semibold text-[#101828]">Requests</span>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => onNavigateModule('facilities')}
-                className="flex flex-col items-center justify-center gap-1.5 rounded-[12px] border border-[#EAECF0] bg-[#F7F8FA] p-2.5 text-center transition-colors hover:border-[#2684E8] hover:bg-[#EFF8FF]"
-              >
-                <Wrench className="h-4 w-4 text-[#F79009]" strokeWidth={1.9} />
-                <span className="text-[11px] font-semibold text-[#101828]">Facilities</span>
-              </button>
-            </div>
-          </section>
-        </div>
+            <button
+              type="button"
+              onClick={() => onNavigateModule('facilities')}
+              className="flex items-center gap-2.5 rounded-[12px] border border-[#EAECF0] bg-[#F7F8FA] px-3 py-2.5 text-left transition-colors hover:border-[#2684E8] hover:bg-[#EFF8FF]"
+            >
+              <Wrench className="h-4 w-4 shrink-0 text-[#F79009]" strokeWidth={1.9} />
+              <span className="truncate text-[12px] font-semibold text-[#101828]">Facilities</span>
+            </button>
+          </div>
+        </section>
 
         {/* Settings Categories Grid (1-col Mobile, 2-col Laptop) */}
         <div className="grid grid-cols-1 gap-5 lg:grid-cols-12 lg:gap-6">
