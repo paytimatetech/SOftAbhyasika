@@ -17,6 +17,7 @@ import { AppError } from '../middleware/errorHandler.js';
 import { authRateLimiter, pinRateLimiter } from '../middleware/rateLimiters.js';
 import { validateBody } from '../middleware/validate.js';
 import { writeAuditLog } from '../services/audit.service.js';
+import { initializeBranchDefaults } from '../services/branchInit.service.js';
 import { hashSecret, verifySecret } from '../utils/crypto.js';
 import {
   changePinSchema,
@@ -214,6 +215,7 @@ authRouter.post(
             await tx.feePolicy.create({
               data: { branchId: branch.id },
             });
+            await initializeBranchDefaults(tx, branch.id);
             targetBranchId = branch.id;
           } else {
             const metaBranchCode =

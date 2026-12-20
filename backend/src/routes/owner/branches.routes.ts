@@ -6,6 +6,7 @@ import { requireAuth, requireRole } from '../../middleware/auth.js';
 import { AppError } from '../../middleware/errorHandler.js';
 import { validateBody, validateParams } from '../../middleware/validate.js';
 import { writeAuditLog } from '../../services/audit.service.js';
+import { initializeBranchDefaults } from '../../services/branchInit.service.js';
 
 export const ownerBranchesRouter = Router();
 
@@ -129,6 +130,7 @@ ownerBranchesRouter.post(
           await tx.feePolicy.create({
             data: { branchId: branch.id },
           });
+          await initializeBranchDefaults(tx, branch.id);
 
           return branch.id;
         },
