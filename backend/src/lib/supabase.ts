@@ -132,20 +132,30 @@ export async function verifySupabaseAccessToken(
   };
 }
 
+export interface ProvisionSupabaseResult {
+  uid: string | null;
+  mode: 'admin' | 'signup_email' | 'none';
+  error?: string;
+}
+
 /**
- * Provisions a user in Supabase Auth:
+ * Provisions a user in Supabase Auth and returns the real result/error (never silently swallows failures).
  * - Uses `auth.admin.createUser` (instant confirmed login) when `SUPABASE_SECRET_KEY` is configured.
  * - Falls back to `auth.signUp` (sends real email verification link) when only the publishable key is configured.
  */
-export async function provisionSupabaseAuthUser(payload: {
+export async function provisionSupabaseAuthUserDetailed(payload: {
   email?: string | null;
   phone?: string | null;
   password?: string;
   fullName: string;
   role: 'OWNER' | 'STAFF' | 'STUDENT';
-}): Promise<string | null> {
+}): Promise<ProvisionSupabaseResult> {
   if (!supabaseServerClient) {
-    return null;
+    return {
+      uid: null,
+      mode: 'none',
+      error: 'Supabase Auth client is not configured on backend',
+    };
   }
 
   if (isSupabaseAdminConfigured) {
@@ -162,17 +172,36 @@ export async function provisionSupabaseAuthUser(payload: {
         },
       });
       if (error || !data.user) {
-        return null;
+        return {
+          uid: null,
+          mode: 'admin',
+          error: error?.message || 'Supabase admin user creation failed',
+        };
       }
-      return data.user.id;
-    } catch {
-      return null;
+      return { uid: data.user.id, mode: 'admin' };
+    } catch (err) {
+      return {
+        uid: null,
+        mode: 'admin',
+        error: err instanceof Error ? err.message : 'Supabase admin request failed',
+      };
     }
   }
 
   // Publishable-key fallback: register user via Supabase Auth signUp (requires email confirmation click)
-  if (!payload.email || !payload.password || payload.password.length < 8) {
-    return null;
+  if (!payload.email) {
+    return {
+      uid: null,
+      mode: 'none',
+      error: 'Email address is required to create a Supabase login',
+    };
+  }
+  if (!payload.password || payload.password.length < 8) {
+    return {
+      uid: null,
+      mode: 'none',
+      error: 'Password must be at least 8 characters',
+    };
   }
 
   try {
@@ -188,10 +217,32 @@ export async function provisionSupabaseAuthUser(payload: {
       },
     });
     if (error || !data.user?.id) {
-      return null;
+      return {
+        uid: null,
+        mode: 'signup_email',
+        error: error?.message || 'Supabase signUp failed',
+      };
     }
-    return data.user.id;
-  } catch {
-    return null;
+    return { uid: data.user.id, mode: 'signup_email' };
+  } catch (err) {
+    return {
+      uid: null,
+      mode: 'signup_email',
+      error: err instanceof Error ? err.message : 'Supabase signUp request failed',
+    };
   }
+}
+
+/**
+ * Backward-compatible wrapper returning only the Supabase user ID or null.
+ */
+export async function provisionSupabaseAuthUser(payload: {
+  email?: string | null;
+  phone?: string | null;
+  password?: string;
+  fullName: string;
+  role: 'OWNER' | 'STAFF' | 'STUDENT';
+}): Promise<string | null> {
+  const result = await provisionSupabaseAuthUserDetailed(payload);
+  return result.uid;
 }
