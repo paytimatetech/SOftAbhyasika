@@ -17,7 +17,7 @@ const envSchema = z.object({
     .transform((raw) =>
       raw
         .split(',')
-        .map((origin) => origin.trim())
+        .map((origin) => origin.trim().replace(/^["']|["']$/g, '').replace(/\/+$/, ''))
         .filter(Boolean),
     ),
   JWT_ACCESS_SECRET: z
