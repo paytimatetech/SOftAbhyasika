@@ -1,4 +1,4 @@
-import { type BranchStatus, type Prisma } from '@prisma/client';
+import { type BranchStatus } from '@prisma/client';
 import { Router } from 'express';
 import { z } from 'zod';
 import { prisma } from '../../lib/prisma.js';
@@ -6,7 +6,6 @@ import { requireAuth, requireRole } from '../../middleware/auth.js';
 import { AppError } from '../../middleware/errorHandler.js';
 import { validateBody, validateParams } from '../../middleware/validate.js';
 import { writeAuditLog } from '../../services/audit.service.js';
-import { initializeBranchDefaults } from '../../services/branchInit.service.js';
 
 export const ownerBranchesRouter = Router();
 
@@ -83,11 +82,11 @@ async function formatBranchDto(branchId?: string) {
 }
 
 /**
- * GET /api/owner/branches
+ * GET /api/owner/branches — Strictly returns only the authenticated owner's assigned branch.
  */
-ownerBranchesRouter.get('/', async (_req, res, next) => {
+ownerBranchesRouter.get('/', async (req, res, next) => {
   try {
-    const branches = await formatBranchDto();
+    const branches = await formatBranchDto(req.user!.branchId);
     res.status(200).json({ success: true, branches });
   } catch (err) {
     next(err);
@@ -96,63 +95,19 @@ ownerBranchesRouter.get('/', async (_req, res, next) => {
 
 /**
  * POST /api/owner/branches
+ * Each owner is currently scoped strictly to their own center (branchId).
  */
 ownerBranchesRouter.post(
   '/',
   validateBody(createBranchSchema),
-  async (req, res, next) => {
-    try {
-      const payload = req.body as z.infer<typeof createBranchSchema>;
-
-      const createdId = await prisma.$transaction(
-        async (tx: Prisma.TransactionClient) => {
-          const existingCount = await tx.branch.count();
-          const nextCode = `BR-${String(existingCount + 1).padStart(2, '0')}`;
-
-          const branch = await tx.branch.create({
-            data: {
-              code: nextCode,
-              name: payload.name,
-              address: payload.address,
-              phone: payload.phone,
-              supportEmail:
-                payload.supportEmail ??
-                `${nextCode.toLowerCase()}@abhyasikastudy.in`,
-              managerName: payload.managerName,
-              openingHours: payload.openingHours,
-              seatCapacity: payload.seatCapacity,
-              lockerCapacity: payload.lockerCapacity,
-              status: mapStatusToEnum(payload.status),
-              isPrimaryHq: false,
-            },
-          });
-
-          await tx.feePolicy.create({
-            data: { branchId: branch.id },
-          });
-          await initializeBranchDefaults(tx, branch.id);
-
-          return branch.id;
-        },
-      );
-
-      const [branchDto] = await formatBranchDto(createdId);
-
-      await writeAuditLog({
-        actorId: req.user!.id,
-        actorRole: req.user!.role,
-        branchId: createdId,
-        action: 'BRANCH_CREATED',
-        entityType: 'Branch',
-        entityId: createdId,
-        req,
-        metadata: { code: branchDto.code, name: branchDto.name },
-      });
-
-      res.status(201).json({ success: true, branch: branchDto });
-    } catch (err) {
-      next(err);
-    }
+  async (_req, _res, next) => {
+    next(
+      new AppError(
+        403,
+        'SINGLE_BRANCH_TENANCY',
+        'Each owner account is scoped to its own library center. Register a new owner account to create another independent center.',
+      ),
+    );
   },
 );
 
@@ -167,6 +122,17 @@ ownerBranchesRouter.patch(
     try {
       const { id } = req.params as { id: string };
       const payload = req.body as z.infer<typeof updateBranchSchema>;
+
+      if (id !== req.user!.branchId) {
+        next(
+          new AppError(
+            403,
+            'BRANCH_ACCESS_DENIED',
+            'Access restricted to your assigned study center',
+          ),
+        );
+        return;
+      }
 
       const existing = await prisma.branch.findUnique({ where: { id } });
       if (!existing) {

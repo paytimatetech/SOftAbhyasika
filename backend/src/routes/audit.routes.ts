@@ -24,6 +24,7 @@ auditRouter.get(
     try {
       const { limit } = req.query as unknown as { limit: number };
       const logs = await prisma.auditLog.findMany({
+        where: { branchId: req.user!.branchId },
         take: limit,
         orderBy: { createdAt: 'desc' },
         select: {

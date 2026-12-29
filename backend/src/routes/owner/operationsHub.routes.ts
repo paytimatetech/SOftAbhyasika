@@ -46,9 +46,10 @@ function uiAttStatusToDb(status: 'Present' | 'In Hall' | 'Absent'): string {
   return 'PRESENT';
 }
 
-ownerAttendanceRouter.get('/', async (_req, res, next) => {
+ownerAttendanceRouter.get('/', async (req, res, next) => {
   try {
     const logs = await prisma.attendanceLog.findMany({
+      where: { branchId: req.user!.branchId },
       orderBy: { recordedAt: 'desc' },
       take: 60,
       include: {
@@ -135,6 +136,7 @@ ownerAttendanceRouter.get('/', async (_req, res, next) => {
 ownerAttendanceRouter.post('/simulate-scan', async (req, res, next) => {
   try {
     const student = await prisma.studentProfile.findFirst({
+      where: { branchId: req.user!.branchId },
       include: {
         user: { select: { fullName: true } },
         seat: { select: { code: true } },
@@ -189,7 +191,9 @@ ownerAttendanceRouter.patch(
       const { id } = req.params as { id: string };
       const payload = req.body as z.infer<typeof correctAttendanceSchema>;
 
-      const existing = await prisma.attendanceLog.findUnique({ where: { id } });
+      const existing = await prisma.attendanceLog.findFirst({
+        where: { id, branchId: req.user!.branchId },
+      });
       if (!existing) {
         next(new AppError(404, 'LOG_NOT_FOUND', 'Attendance record not found'));
         return;
@@ -239,9 +243,10 @@ const createReminderSchema = z.object({
   message: z.string().trim().min(3).max(240),
 });
 
-ownerRemindersRouter.get('/', async (_req, res, next) => {
+ownerRemindersRouter.get('/', async (req, res, next) => {
   try {
     const items = await prisma.reminderNotice.findMany({
+      where: { branchId: req.user!.branchId },
       orderBy: { createdAt: 'desc' },
     });
 
@@ -311,7 +316,9 @@ ownerRemindersRouter.post(
   async (req, res, next) => {
     try {
       const { id } = req.params as { id: string };
-      const existing = await prisma.reminderNotice.findUnique({ where: { id } });
+      const existing = await prisma.reminderNotice.findFirst({
+        where: { id, branchId: req.user!.branchId },
+      });
       if (!existing) {
         next(new AppError(404, 'REMINDER_NOT_FOUND', 'Reminder record not found'));
         return;
@@ -346,8 +353,8 @@ ownerRemindersRouter.post(
   async (req, res, next) => {
     try {
       const payload = req.body as z.infer<typeof createReminderSchema>;
-      const branch = await prisma.branch.findFirst({
-        orderBy: [{ isPrimaryHq: 'desc' }, { createdAt: 'asc' }],
+      const branch = await prisma.branch.findUnique({
+        where: { id: req.user!.branchId },
       });
       if (!branch) {
         next(new AppError(404, 'BRANCH_NOT_FOUND', 'No branch configured'));
@@ -360,7 +367,7 @@ ownerRemindersRouter.post(
           studentName: payload.studentName,
           studentCode: payload.studentCode,
           deskCode: payload.deskCode,
-          location: 'Main Branch',
+          location: branch.name,
           shiftLabel: 'Morning (06:00–12:00)',
           category: payload.category === 'dues' ? 'FEE_DUE' : 'RENEWAL',
           status: 'SCHEDULED',
@@ -391,11 +398,13 @@ const exportQuerySchema = z.object({
     .default('collections'),
 });
 
-ownerReportsRouter.get('/summary', async (_req, res, next) => {
+ownerReportsRouter.get('/summary', async (req, res, next) => {
   try {
+    const branchId = req.user!.branchId;
     const [branches, studentCount, attendanceCount, invoices, expenses, remindersCount] =
       await Promise.all([
         prisma.branch.findMany({
+          where: { id: branchId },
           include: {
             _count: {
               select: {
@@ -405,11 +414,17 @@ ownerReportsRouter.get('/summary', async (_req, res, next) => {
             },
           },
         }),
-        prisma.studentProfile.count(),
-        prisma.attendanceLog.count(),
-        prisma.invoice.findMany({ select: { totalAmount: true, paidAmount: true } }),
-        prisma.expense.findMany({ select: { amountInr: true } }),
-        prisma.reminderNotice.count(),
+        prisma.studentProfile.count({ where: { branchId } }),
+        prisma.attendanceLog.count({ where: { branchId } }),
+        prisma.invoice.findMany({
+          where: { branchId },
+          select: { totalAmount: true, paidAmount: true },
+        }),
+        prisma.expense.findMany({
+          where: { branchId },
+          select: { amountInr: true },
+        }),
+        prisma.reminderNotice.count({ where: { branchId } }),
       ]);
 
     const totalCapacity = branches.reduce((s, b) => s + b.seatCapacity, 0);
@@ -451,8 +466,10 @@ ownerReportsRouter.get(
       const { type } = req.query as { type: string };
       let csvLines: string[] = [];
 
+      const branchId = req.user!.branchId;
       if (type === 'students') {
         const rows = await prisma.studentProfile.findMany({
+          where: { branchId },
           include: {
             user: { select: { fullName: true, phone: true } },
             branch: { select: { name: true } },
@@ -473,6 +490,7 @@ ownerReportsRouter.get(
         ];
       } else {
         const rows = await prisma.invoice.findMany({
+          where: { branchId },
           include: {
             student: { include: { user: { select: { fullName: true } } } },
             branch: { select: { name: true } },
@@ -525,12 +543,13 @@ const approvalDecisionSchema = z.object({
   decision: z.enum(['APPROVED', 'REJECTED']),
 });
 
-ownerDashboardRouter.get('/', async (_req, res, next) => {
+ownerDashboardRouter.get('/', async (req, res, next) => {
   try {
+    const branchId = req.user!.branchId;
     const [branches, invoices, expenses, pendingRequests, staffRoster, payments] =
       await Promise.all([
         prisma.branch.findMany({
-          orderBy: [{ isPrimaryHq: 'desc' }, { createdAt: 'asc' }],
+          where: { id: branchId },
           include: {
             _count: {
               select: {
@@ -541,10 +560,16 @@ ownerDashboardRouter.get('/', async (_req, res, next) => {
             invoices: { select: { paidAmount: true, totalAmount: true } },
           },
         }),
-        prisma.invoice.findMany({ select: { totalAmount: true, paidAmount: true, status: true } }),
-        prisma.expense.findMany({ select: { amountInr: true } }),
+        prisma.invoice.findMany({
+          where: { branchId },
+          select: { totalAmount: true, paidAmount: true, status: true },
+        }),
+        prisma.expense.findMany({
+          where: { branchId },
+          select: { amountInr: true },
+        }),
         prisma.studentRequest.findMany({
-          where: { status: 'PENDING' },
+          where: { branchId, status: 'PENDING' },
           orderBy: { createdAt: 'desc' },
           include: {
             student: { include: { user: { select: { fullName: true } } } },
@@ -552,6 +577,7 @@ ownerDashboardRouter.get('/', async (_req, res, next) => {
           },
         }),
         prisma.staffProfile.findMany({
+          where: { branchId },
           take: 6,
           include: {
             user: { select: { fullName: true } },
@@ -559,7 +585,10 @@ ownerDashboardRouter.get('/', async (_req, res, next) => {
             shiftSlot: { select: { name: true } },
           },
         }),
-        prisma.payment.findMany({ orderBy: { paidAt: 'desc' } }),
+        prisma.payment.findMany({
+          where: { invoice: { branchId } },
+          orderBy: { paidAt: 'desc' },
+        }),
       ]);
 
     const totalRevenue = invoices.reduce((s, i) => s + i.paidAmount, 0);
@@ -583,7 +612,7 @@ ownerDashboardRouter.get('/', async (_req, res, next) => {
         value: `₹${totalRevenue.toLocaleString('en-IN')}`,
         badgeText: `OpEx ₹${totalOpex.toLocaleString('en-IN')}`,
         badgeTone: 'blue' as const,
-        subtitle: `All ${branches.length} branches • Live POS`,
+        subtitle: branches[0]?.name ?? 'Assigned Center • Live POS',
         targetNav: 'owner-fees' as const,
       },
       {
@@ -708,7 +737,9 @@ ownerDashboardRouter.post(
       const { id } = req.params as { id: string };
       const { decision } = req.body as z.infer<typeof approvalDecisionSchema>;
 
-      const existing = await prisma.studentRequest.findUnique({ where: { id } });
+      const existing = await prisma.studentRequest.findFirst({
+        where: { id, branchId: req.user!.branchId },
+      });
       if (!existing) {
         next(new AppError(404, 'REQUEST_NOT_FOUND', 'Approval request not found'));
         return;

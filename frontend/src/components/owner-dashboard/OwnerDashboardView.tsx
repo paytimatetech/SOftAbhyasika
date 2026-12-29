@@ -40,7 +40,7 @@ export function OwnerDashboardView({
   onNavigate,
   onToast,
 }: OwnerDashboardViewProps) {
-  const [selectedBranch, setSelectedBranch] = useState('All Branches');
+  const [selectedBranch, setSelectedBranch] = useState('My Center');
   const [kpis, setKpis] = useState<OwnerKpiMetric[]>([]);
   const [branchSummaries, setBranchSummaries] = useState<BranchSummaryItem[]>([]);
   const [approvals, setApprovals] = useState<OwnerApprovalItem[]>([]);
@@ -56,6 +56,9 @@ export function OwnerDashboardView({
       const data = await fetchOwnerDashboardOverview();
       setKpis(data.kpis);
       setBranchSummaries(data.branchSummaries);
+      if (data.branchSummaries.length > 0) {
+        setSelectedBranch(data.branchSummaries[0].name);
+      }
       setApprovals(data.approvals);
       setActiveStaff(data.activeStaff);
       setWeeklyData(data.weeklyData);
@@ -116,8 +119,7 @@ export function OwnerDashboardView({
         title: expenseTitle.trim(),
         vendorName: 'Owner Petty Cash',
         category: 'supplies',
-        branchName:
-          selectedBranch === 'All Branches' ? 'Main Branch • Pune' : selectedBranch,
+        branchName: branchSummaries[0]?.name ?? selectedBranch,
         amountInr: amt,
         paymentMode: 'UPI',
         status: 'paid',
@@ -133,8 +135,11 @@ export function OwnerDashboardView({
   };
 
   const branchOptions = useMemo(
-    () => ['All Branches', ...branchSummaries.map((b) => b.name)],
-    [branchSummaries],
+    () =>
+      branchSummaries.length > 0
+        ? branchSummaries.map((b) => b.name)
+        : [selectedBranch],
+    [branchSummaries, selectedBranch],
   );
 
   return (

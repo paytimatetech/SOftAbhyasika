@@ -101,15 +101,17 @@ function formatExpenseDto(exp: {
 /**
  * GET /api/owner/expenses
  */
-ownerExpensesRouter.get('/', async (_req, res, next) => {
+ownerExpensesRouter.get('/', async (req, res, next) => {
   try {
+    const branchId = req.user!.branchId;
     const [rows, branches] = await Promise.all([
       prisma.expense.findMany({
+        where: { branchId },
         orderBy: { incurredAt: 'desc' },
         include: { branch: { select: { name: true } } },
       }),
       prisma.branch.findMany({
-        orderBy: [{ isPrimaryHq: 'desc' }, { createdAt: 'asc' }],
+        where: { id: branchId },
         select: { id: true, name: true },
       }),
     ]);
@@ -117,7 +119,7 @@ ownerExpensesRouter.get('/', async (_req, res, next) => {
     res.status(200).json({
       success: true,
       expenses: rows.map(formatExpenseDto),
-      branches: ['All Branches', ...branches.map((b) => b.name)],
+      branches: branches.map((b) => b.name),
     });
   } catch (err) {
     next(err);
@@ -134,13 +136,9 @@ ownerExpensesRouter.post(
     try {
       const payload = req.body as z.infer<typeof createExpenseSchema>;
 
-      const targetBranch =
-        (payload.branchName && payload.branchName !== 'All Branches'
-          ? await prisma.branch.findFirst({ where: { name: payload.branchName } })
-          : null) ??
-        (await prisma.branch.findFirst({
-          orderBy: [{ isPrimaryHq: 'desc' }, { createdAt: 'asc' }],
-        }));
+      const targetBranch = await prisma.branch.findUnique({
+        where: { id: req.user!.branchId },
+      });
 
       if (!targetBranch) {
         next(new AppError(404, 'BRANCH_NOT_FOUND', 'Branch not found'));
@@ -195,7 +193,9 @@ ownerExpensesRouter.patch(
   async (req, res, next) => {
     try {
       const { id } = req.params as { id: string };
-      const existing = await prisma.expense.findUnique({ where: { id } });
+      const existing = await prisma.expense.findFirst({
+        where: { id, branchId: req.user!.branchId },
+      });
       if (!existing) {
         next(new AppError(404, 'EXPENSE_NOT_FOUND', 'Expense voucher not found'));
         return;

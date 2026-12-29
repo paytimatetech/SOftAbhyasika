@@ -200,7 +200,7 @@ export function StaffManagementView({
 
     setIsCreating(true);
     try {
-      const { staff: created, supabaseProvisioned, provisionError } =
+      const { staff: created, supabaseProvisioned, provisionMode, provisionError } =
         await createOwnerStaffMember({
           fullName: trimmedName,
           phone: newPhone.trim(),
@@ -220,9 +220,13 @@ export function StaffManagementView({
       setNewPassword('');
       setAddError(null);
       setAddModalOpen(false);
-      if (supabaseProvisioned) {
+      if (supabaseProvisioned && provisionMode === 'signup_email') {
         onToast(
           `Staff ${created.name} (${created.empCode}) added! Confirm inbox link for ${trimmedEmail}, then sign in.`,
+        );
+      } else if (supabaseProvisioned) {
+        onToast(
+          `Staff ${created.name} (${created.empCode}) added! Login is active — ${trimmedEmail} can sign in immediately.`,
         );
       } else {
         onToast(

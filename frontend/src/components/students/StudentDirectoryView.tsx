@@ -46,8 +46,8 @@ export function StudentDirectoryView({
 }: StudentDirectoryViewProps) {
   const [students, setStudents] = useState<StudentRecord[]>([]);
   const [seatedNow, setSeatedNow] = useState(0);
-  const [branchName, setBranchName] = useState(isOwner ? 'All Branches' : 'Main Branch');
-  const [selectedBranchFilter, setSelectedBranchFilter] = useState<string>(isOwner ? 'ALL' : '');
+  const [branchName, setBranchName] = useState('Assigned Center');
+  const [selectedBranchFilter, setSelectedBranchFilter] = useState<string>('');
   const [branchOptions, setBranchOptions] = useState<string[]>([]);
   const [searchQuery, setSearchQuery] = useState('');
   const [activeTab, setActiveTab] = useState<StudentStatusTabId>('all');
@@ -58,7 +58,7 @@ export function StudentDirectoryView({
   const loadDirectory = useCallback(async () => {
     try {
       const data = await fetchStaffStudents(
-        isOwner ? selectedBranchFilter || 'ALL' : undefined,
+        isOwner && selectedBranchFilter ? selectedBranchFilter : undefined,
       );
       setStudents(data.records);
       setSeatedNow(data.seatedNow);
@@ -290,7 +290,7 @@ export function StudentDirectoryView({
               onClick={() => onToast('Branch, Shift, and Fee filters active')}
             />
 
-            {isOwner && branchOptions.length > 0 ? (
+            {isOwner && branchOptions.length > 1 ? (
               <select
                 aria-label="Filter students by branch"
                 value={selectedBranchFilter || 'ALL'}

@@ -149,6 +149,8 @@ export async function provisionSupabaseAuthUserDetailed(payload: {
   password?: string;
   fullName: string;
   role: 'OWNER' | 'STAFF' | 'STUDENT';
+  /** When true, skips the `auth.signUp` email-verification fallback if admin key is missing. */
+  skipEmailSignupFallback?: boolean;
 }): Promise<ProvisionSupabaseResult> {
   if (!supabaseServerClient) {
     return {
@@ -186,6 +188,15 @@ export async function provisionSupabaseAuthUserDetailed(payload: {
         error: err instanceof Error ? err.message : 'Supabase admin request failed',
       };
     }
+  }
+
+  if (payload.skipEmailSignupFallback) {
+    return {
+      uid: null,
+      mode: 'none',
+      error:
+        'Email verification fallback is temporarily disabled. Configure SUPABASE_SECRET_KEY on backend to auto-confirm staff login.',
+    };
   }
 
   // Publishable-key fallback: register user via Supabase Auth signUp (requires email confirmation click)

@@ -62,29 +62,20 @@ const shiftSchema = z.object({
 
 const shiftPatchSchema = shiftSchema.partial();
 
-async function resolveBranch(branchCode?: string, branchId?: string) {
-  if (branchId) {
-    return prisma.branch.findUnique({ where: { id: branchId } });
-  }
-  if (branchCode) {
-    return prisma.branch.findUnique({ where: { code: branchCode } });
-  }
-  return prisma.branch.findFirst({
-    orderBy: [{ isPrimaryHq: 'desc' }, { createdAt: 'asc' }],
-  });
+async function resolveBranch(scopedBranchId: string) {
+  return prisma.branch.findUnique({ where: { id: scopedBranchId } });
 }
 
 /**
  * GET /api/owner/config
- * Returns Membership Plans, Fee Policy, and Shift Slots for the branch.
+ * Returns Membership Plans, Fee Policy, and Shift Slots for the owner's branch.
  */
 ownerPlansConfigRouter.get(
   '/',
   validateQuery(branchQuery),
   async (req, res, next) => {
     try {
-      const { branchCode } = req.query as { branchCode?: string };
-      const branch = await resolveBranch(branchCode);
+      const branch = await resolveBranch(req.user!.branchId);
       if (!branch) {
         next(new AppError(404, 'BRANCH_NOT_FOUND', 'Study branch not found'));
         return;
@@ -162,7 +153,7 @@ ownerPlansConfigRouter.post(
   async (req, res, next) => {
     try {
       const payload = req.body as z.infer<typeof planSchema>;
-      const branch = await resolveBranch(undefined, payload.branchId);
+      const branch = await resolveBranch(req.user!.branchId);
       if (!branch) {
         next(new AppError(404, 'BRANCH_NOT_FOUND', 'Branch not found'));
         return;
@@ -222,7 +213,9 @@ ownerPlansConfigRouter.patch(
       const { id } = req.params as { id: string };
       const payload = req.body as z.infer<typeof planPatchSchema>;
 
-      const existing = await prisma.membershipPlan.findUnique({ where: { id } });
+      const existing = await prisma.membershipPlan.findFirst({
+        where: { id, branchId: req.user!.branchId },
+      });
       if (!existing) {
         next(new AppError(404, 'PLAN_NOT_FOUND', 'Membership plan not found'));
         return;
@@ -288,7 +281,7 @@ ownerPlansConfigRouter.put(
   async (req, res, next) => {
     try {
       const payload = req.body as z.infer<typeof feePolicySchema>;
-      const branch = await resolveBranch(undefined, payload.branchId);
+      const branch = await resolveBranch(req.user!.branchId);
       if (!branch) {
         next(new AppError(404, 'BRANCH_NOT_FOUND', 'Branch not found'));
         return;
@@ -357,7 +350,7 @@ ownerPlansConfigRouter.post(
   async (req, res, next) => {
     try {
       const payload = req.body as z.infer<typeof shiftSchema>;
-      const branch = await resolveBranch(undefined, payload.branchId);
+      const branch = await resolveBranch(req.user!.branchId);
       if (!branch) {
         next(new AppError(404, 'BRANCH_NOT_FOUND', 'Branch not found'));
         return;
@@ -418,7 +411,9 @@ ownerPlansConfigRouter.patch(
       const { id } = req.params as { id: string };
       const payload = req.body as z.infer<typeof shiftPatchSchema>;
 
-      const existing = await prisma.shiftSlot.findUnique({ where: { id } });
+      const existing = await prisma.shiftSlot.findFirst({
+        where: { id, branchId: req.user!.branchId },
+      });
       if (!existing) {
         next(new AppError(404, 'SHIFT_NOT_FOUND', 'Shift slot not found'));
         return;

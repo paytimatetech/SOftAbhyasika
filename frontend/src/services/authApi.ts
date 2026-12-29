@@ -288,6 +288,47 @@ export async function registerWithSupabase(payload: {
     // Ignore storage failure
   }
 
+  // Try backend auto-confirm registration first (testing bypass when AUTO_CONFIRM_REGISTER is enabled).
+  // Falls back transparently to Supabase email-verification signup when disabled on backend.
+  try {
+    const directRes = await requestJson<{ success: true; user: BackendUserDto }>(
+      '/auth/register',
+      {
+        method: 'POST',
+        body: JSON.stringify({
+          ...syncMeta,
+          email: payload.email.trim(),
+          password: payload.password,
+        }),
+      },
+      false,
+    );
+    const { data: signInData, error: signInErr } = await client.auth.signInWithPassword({
+      email: payload.email.trim(),
+      password: payload.password,
+    });
+    if (signInErr || !signInData.session?.access_token) {
+      throw new Error(
+        signInErr?.message ||
+          'Account created! Please sign in with your email and password.',
+      );
+    }
+    clearPendingSignupMeta();
+    return {
+      needsEmailVerification: false,
+      user: directRes.user,
+    };
+  } catch (err) {
+    const canFallbackToEmailSignup =
+      err instanceof ApiError &&
+      (err.code === 'AUTO_CONFIRM_DISABLED' ||
+        err.code === 'SUPABASE_ADMIN_NOT_CONFIGURED' ||
+        err.status === 404);
+    if (!canFallbackToEmailSignup) {
+      throw err;
+    }
+  }
+
   const { data, error } = await client.auth.signUp({
     email: payload.email.trim(),
     password: payload.password,

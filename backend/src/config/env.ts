@@ -40,6 +40,9 @@ const envSchema = z.object({
   SUPABASE_JWKS_URL: z.string().trim().optional().default(''),
   SUPABASE_ANON_KEY: z.string().trim().optional().default(''),
   SUPABASE_SERVICE_ROLE_KEY: z.string().trim().optional().default(''),
+  // Temporary testing toggle: bypasses Supabase email confirmation via admin.createUser.
+  // Defaults to true in development/test and false in production. Set "false" to re-enable email verification.
+  AUTO_CONFIRM_REGISTER: z.enum(['true', 'false']).optional(),
 });
 
 const parsed = envSchema.safeParse(process.env);

@@ -29,10 +29,12 @@ const directPaymentSchema = z.object({
  * GET /api/owner/ledger
  * Returns PostgreSQL Invoices, Payments, Summary KPIs & 7-day trend.
  */
-ownerLedgerRouter.get('/', async (_req, res, next) => {
+ownerLedgerRouter.get('/', async (req, res, next) => {
   try {
+    const branchId = req.user!.branchId;
     const [invoices, payments] = await Promise.all([
       prisma.invoice.findMany({
+        where: { branchId },
         orderBy: { createdAt: 'desc' },
         include: {
           student: {
@@ -45,6 +47,7 @@ ownerLedgerRouter.get('/', async (_req, res, next) => {
         },
       }),
       prisma.payment.findMany({
+        where: { invoice: { branchId } },
         orderBy: { paidAt: 'desc' },
       }),
     ]);
@@ -189,8 +192,8 @@ ownerLedgerRouter.post(
         }
       }
 
-      const invoice = await prisma.invoice.findUnique({
-        where: { id: payload.invoiceId },
+      const invoice = await prisma.invoice.findFirst({
+        where: { id: payload.invoiceId, branchId: req.user!.branchId },
         include: { student: { include: { user: { select: { fullName: true } } } } },
       });
 
@@ -268,8 +271,8 @@ ownerLedgerRouter.post(
     try {
       const payload = req.body as z.infer<typeof directPaymentSchema>;
 
-      const branch = await prisma.branch.findFirst({
-        orderBy: [{ isPrimaryHq: 'desc' }, { createdAt: 'asc' }],
+      const branch = await prisma.branch.findUnique({
+        where: { id: req.user!.branchId },
       });
       if (!branch) {
         next(new AppError(404, 'BRANCH_NOT_FOUND', 'No branch configured'));
@@ -278,12 +281,14 @@ ownerLedgerRouter.post(
 
       const studentProfile = await prisma.studentProfile.findFirst({
         where: {
+          branchId: branch.id,
           user: { fullName: { contains: payload.studentName, mode: 'insensitive' } },
         },
       });
 
       const fallbackStudent =
-        studentProfile ?? (await prisma.studentProfile.findFirst());
+        studentProfile ??
+        (await prisma.studentProfile.findFirst({ where: { branchId: branch.id } }));
       if (!fallbackStudent) {
         next(new AppError(404, 'STUDENT_NOT_FOUND', 'No student profile found to link receipt'));
         return;

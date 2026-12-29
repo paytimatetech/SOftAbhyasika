@@ -8,13 +8,15 @@ import type { Prisma } from '@prisma/client';
 export async function initializeBranchDefaults(
   tx: Prisma.TransactionClient,
   branchId: string,
+  options?: { isNewBranch?: boolean },
 ): Promise<{ plansAdded: number; shiftsAdded: number; seatsAdded: number; lockersAdded: number }> {
   let plansAdded = 0;
   let shiftsAdded = 0;
   let seatsAdded = 0;
   let lockersAdded = 0;
+  const skipCounts = options?.isNewBranch === true;
 
-  const existingPlans = await tx.membershipPlan.count({ where: { branchId } });
+  const existingPlans = skipCounts ? 0 : await tx.membershipPlan.count({ where: { branchId } });
   if (existingPlans === 0) {
     const res = await tx.membershipPlan.createMany({
       data: [
@@ -50,7 +52,7 @@ export async function initializeBranchDefaults(
     plansAdded = res.count;
   }
 
-  const existingShifts = await tx.shiftSlot.count({ where: { branchId } });
+  const existingShifts = skipCounts ? 0 : await tx.shiftSlot.count({ where: { branchId } });
   if (existingShifts === 0) {
     const res = await tx.shiftSlot.createMany({
       data: [
@@ -86,7 +88,7 @@ export async function initializeBranchDefaults(
     shiftsAdded = res.count;
   }
 
-  const existingSeats = await tx.seat.count({ where: { branchId } });
+  const existingSeats = skipCounts ? 0 : await tx.seat.count({ where: { branchId } });
   if (existingSeats === 0) {
     const seatsData: Prisma.SeatCreateManyInput[] = [];
     for (let i = 1; i <= 18; i++) {
@@ -123,7 +125,7 @@ export async function initializeBranchDefaults(
     seatsAdded = res.count;
   }
 
-  const existingLockers = await tx.locker.count({ where: { branchId } });
+  const existingLockers = skipCounts ? 0 : await tx.locker.count({ where: { branchId } });
   if (existingLockers === 0) {
     const lockersData: Prisma.LockerCreateManyInput[] = [];
     for (let i = 1; i <= 12; i++) {

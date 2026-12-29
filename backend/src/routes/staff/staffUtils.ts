@@ -3,57 +3,33 @@ import { prisma } from '../../lib/prisma.js';
 import { AppError } from '../../middleware/errorHandler.js';
 
 /**
- * Resolves the target branch ID while enforcing strict branch isolation for STAFF users.
- * OWNER users may inspect or switch branches via `?branch=...`; STAFF users are pinned
- * to their authenticated `req.user.branchId`.
+ * Resolves the caller's strictly scoped study branch.
+ * All roles (OWNER, STAFF, STUDENT) are pinned to their authenticated `req.user.branchId`
+ * so no user can ever read or mutate another library center's data.
  */
 export async function resolveScopedBranch(
   req: Request,
-  requestedBranch?: string,
+  _requestedBranch?: string,
 ): Promise<{ id: string; code: string; name: string; branchOptions: string[] }> {
   const actor = req.user;
   if (!actor) {
     throw new AppError(401, 'UNAUTHORIZED', 'Authentication required');
   }
 
-  const allBranches = await prisma.branch.findMany({
-    orderBy: [{ isPrimaryHq: 'desc' }, { createdAt: 'asc' }],
+  const actorBranch = await prisma.branch.findUnique({
+    where: { id: actor.branchId },
     select: { id: true, code: true, name: true },
   });
 
-  if (allBranches.length === 0) {
-    throw new AppError(404, 'BRANCH_NOT_FOUND', 'No branches configured');
+  if (!actorBranch) {
+    throw new AppError(404, 'BRANCH_NOT_FOUND', 'Assigned study branch not found');
   }
 
-  const actorBranch =
-    allBranches.find((b) => b.id === actor.branchId) ?? allBranches[0];
-
-  if (actor.role === 'STAFF') {
-    return {
-      id: actorBranch.id,
-      code: actorBranch.code,
-      name: actorBranch.name,
-      branchOptions: [actorBranch.name],
-    };
-  }
-
-  // OWNER role can switch across configured branches
-  const q = requestedBranch?.trim().toLowerCase();
-  const matched = q
-    ? allBranches.find(
-        (b) =>
-          b.id.toLowerCase() === q ||
-          b.code.toLowerCase() === q ||
-          b.name.toLowerCase() === q,
-      )
-    : undefined;
-
-  const chosen = matched ?? actorBranch;
   return {
-    id: chosen.id,
-    code: chosen.code,
-    name: chosen.name,
-    branchOptions: allBranches.map((b) => b.name),
+    id: actorBranch.id,
+    code: actorBranch.code,
+    name: actorBranch.name,
+    branchOptions: [actorBranch.name],
   };
 }
 

@@ -2,6 +2,7 @@ import crypto from 'node:crypto';
 import { type Prisma } from '@prisma/client';
 import { Router } from 'express';
 import { z } from 'zod';
+import { env } from '../../config/env.js';
 import { prisma } from '../../lib/prisma.js';
 import { provisionSupabaseAuthUserDetailed } from '../../lib/supabase.js';
 import {
@@ -95,10 +96,12 @@ function shiftSlotToScheduleId(name: string): 'shift-1' | 'shift-2' | 'shift-3' 
 /**
  * GET /api/owner/staff
  */
-ownerStaffRouter.get('/', async (_req, res, next) => {
+ownerStaffRouter.get('/', async (req, res, next) => {
   try {
+    const branchId = req.user!.branchId;
     const [profiles, shifts, branches] = await Promise.all([
       prisma.staffProfile.findMany({
+        where: { branchId },
         orderBy: { empCode: 'asc' },
         include: {
           user: {
@@ -115,11 +118,11 @@ ownerStaffRouter.get('/', async (_req, res, next) => {
         },
       }),
       prisma.shiftSlot.findMany({
-        where: { isMaintenanceBreak: false },
+        where: { branchId, isMaintenanceBreak: false },
         orderBy: { createdAt: 'asc' },
       }),
       prisma.branch.findMany({
-        orderBy: [{ isPrimaryHq: 'desc' }, { createdAt: 'asc' }],
+        where: { id: branchId },
         select: { id: true, name: true, code: true },
       }),
     ]);
@@ -232,13 +235,9 @@ ownerStaffRouter.post(
         }
       }
 
-      const targetBranch =
-        (payload.branchName
-          ? await prisma.branch.findFirst({ where: { name: payload.branchName } })
-          : null) ??
-        (await prisma.branch.findFirst({
-          orderBy: [{ isPrimaryHq: 'desc' }, { createdAt: 'asc' }],
-        }));
+      const targetBranch = await prisma.branch.findUnique({
+        where: { id: req.user!.branchId },
+      });
 
       if (!targetBranch) {
         next(new AppError(404, 'BRANCH_NOT_FOUND', 'Branch not found'));
@@ -257,12 +256,19 @@ ownerStaffRouter.post(
       const resolvedTempPassword =
         payload.tempPassword ?? `Ams!${crypto.randomBytes(6).toString('base64url')}9`;
       const passwordHash = await hashSecret(resolvedTempPassword);
+      // Matches AUTO_CONFIRM_REGISTER (defaults to true in dev/test, false in production).
+      // When true and admin key is absent, skips auth.signUp so no verification email is sent.
+      const skipEmailSignupFallback =
+        env.AUTO_CONFIRM_REGISTER !== undefined
+          ? env.AUTO_CONFIRM_REGISTER === 'true'
+          : env.NODE_ENV !== 'production';
       const provisionResult = await provisionSupabaseAuthUserDetailed({
         email: normalizedEmail,
         phone: payload.phone,
         password: resolvedTempPassword,
         fullName: payload.fullName,
         role: 'STAFF',
+        skipEmailSignupFallback,
       });
       const supabaseUid = provisionResult.uid;
 
@@ -407,8 +413,8 @@ ownerStaffRouter.patch(
       const { id } = req.params as { id: string };
       const payload = req.body as z.infer<typeof patchStaffSchema>;
 
-      const existing = await prisma.staffProfile.findUnique({
-        where: { id },
+      const existing = await prisma.staffProfile.findFirst({
+        where: { id, branchId: req.user!.branchId },
         include: {
           user: { select: { fullName: true, phone: true } },
           branch: { select: { name: true } },
@@ -421,14 +427,7 @@ ownerStaffRouter.patch(
         return;
       }
 
-      let nextBranchId = existing.branchId;
-      if (payload.branchName) {
-        const matchedBranch = await prisma.branch.findFirst({
-          where: { name: payload.branchName },
-          select: { id: true },
-        });
-        if (matchedBranch) nextBranchId = matchedBranch.id;
-      }
+      const nextBranchId = existing.branchId;
 
       let nextShiftSlotId = existing.shiftSlotId;
       if (payload.shiftId) {
@@ -557,8 +556,8 @@ ownerStaffRouter.delete(
   async (req, res, next) => {
     try {
       const { id } = req.params as { id: string };
-      const existing = await prisma.staffProfile.findUnique({
-        where: { id },
+      const existing = await prisma.staffProfile.findFirst({
+        where: { id, branchId: req.user!.branchId },
         include: {
           user: { select: { id: true, fullName: true, role: true } },
         },
@@ -643,13 +642,14 @@ function formatRoleTemplate(tpl: {
 /**
  * GET /api/owner/roles
  */
-ownerRolesRouter.get('/', async (_req, res, next) => {
+ownerRolesRouter.get('/', async (req, res, next) => {
   try {
+    const branchId = req.user!.branchId;
     const templates = await prisma.rolePermissionTemplate.findMany({
       orderBy: { createdAt: 'asc' },
       include: {
-        users: { select: { fullName: true } },
-        _count: { select: { users: true } },
+        users: { where: { branchId }, select: { fullName: true } },
+        _count: { select: { users: { where: { branchId } } } },
       },
     });
 

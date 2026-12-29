@@ -55,8 +55,11 @@ export function ExpensesView({
       const data = await fetchOwnerExpenses();
       setExpenses(data.expenses);
       setBranchOptions(data.branches);
-      if (data.branches.length > 1) {
-        setBranch(data.branches[1]);
+      if (data.branches.length > 0) {
+        const defaultBranch =
+          data.branches.length > 1 ? data.branches[1] : data.branches[0];
+        setBranch(defaultBranch);
+        setBranchFilter(data.branches.length === 1 ? data.branches[0] : 'All Branches');
       }
     } catch (err) {
       const msg =

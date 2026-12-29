@@ -191,14 +191,11 @@ export function requireRole(...allowedRoles: UserRole[]) {
 }
 
 /**
- * Prevents cross-branch data access by non-OWNER accounts (IDOR / tenant isolation).
+ * Prevents cross-branch data access across ALL roles (IDOR / tenant isolation).
  */
 export function assertBranchAccess(req: Request, targetBranchId: string): void {
   if (!req.user) {
     throw new AppError(401, 'UNAUTHORIZED', 'Authentication required');
-  }
-  if (req.user.role === 'OWNER') {
-    return;
   }
   if (req.user.branchId !== targetBranchId) {
     throw new AppError(

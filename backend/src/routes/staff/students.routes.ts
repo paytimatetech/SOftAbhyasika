@@ -78,33 +78,18 @@ function parseOptionalDate(raw?: string): Date | undefined {
 }
 
 /**
- * GET /api/staff/students — Live student directory for the scoped branch.
- * OWNER users may pass `?branch=ALL` to inspect students across all branches.
+ * GET /api/staff/students — Live student directory strictly scoped to the caller's branch.
  */
 staffStudentsRouter.get('/', async (req, res, next) => {
   try {
-    const requestedBranch =
-      typeof req.query.branch === 'string' ? req.query.branch.trim() : undefined;
-    const isOwnerAllBranches =
-      req.user?.role === 'OWNER' &&
-      (!requestedBranch || requestedBranch.toUpperCase() === 'ALL');
+    const branch = await resolveScopedBranch(req);
 
-    const branch = await resolveScopedBranch(
-      req,
-      isOwnerAllBranches ? undefined : requestedBranch,
-    );
-
-    const profileWhere = isOwnerAllBranches ? {} : { branchId: branch.id };
-    const attendanceWhere = isOwnerAllBranches
-      ? {
-          statusLabel: { in: ['PRESENT', 'IN_HALL'] },
-          recordedAt: { gte: new Date(new Date().setHours(0, 0, 0, 0)) },
-        }
-      : {
-          branchId: branch.id,
-          statusLabel: { in: ['PRESENT', 'IN_HALL'] },
-          recordedAt: { gte: new Date(new Date().setHours(0, 0, 0, 0)) },
-        };
+    const profileWhere = { branchId: branch.id };
+    const attendanceWhere = {
+      branchId: branch.id,
+      statusLabel: { in: ['PRESENT', 'IN_HALL'] },
+      recordedAt: { gte: new Date(new Date().setHours(0, 0, 0, 0)) },
+    };
 
     const [profiles, presentToday] = await Promise.all([
       prisma.studentProfile.findMany({
@@ -210,7 +195,7 @@ staffStudentsRouter.get('/', async (req, res, next) => {
     });
 
     res.json({
-      branch: isOwnerAllBranches ? 'All Branches' : branch.name,
+      branch: branch.name,
       branchOptions: branch.branchOptions,
       totalCount: records.length,
       seatedNow: presentToday || records.filter((r) => r.status === 'Active' && r.seatAssignment).length,
