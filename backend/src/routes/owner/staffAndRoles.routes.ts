@@ -2,7 +2,7 @@ import crypto from 'node:crypto';
 import { type Prisma } from '@prisma/client';
 import { Router } from 'express';
 import { z } from 'zod';
-import { env } from '../../config/env.js';
+import { isAutoConfirmRegisterEnabled } from '../../config/env.js';
 import { prisma } from '../../lib/prisma.js';
 import { provisionSupabaseAuthUserDetailed } from '../../lib/supabase.js';
 import {
@@ -256,19 +256,15 @@ ownerStaffRouter.post(
       const resolvedTempPassword =
         payload.tempPassword ?? `Ams!${crypto.randomBytes(6).toString('base64url')}9`;
       const passwordHash = await hashSecret(resolvedTempPassword);
-      // Matches AUTO_CONFIRM_REGISTER (defaults to true in dev/test, false in production).
+      // Matches AUTO_CONFIRM_REGISTER (currently defaults to true so email verification is OFF).
       // When true and admin key is absent, skips auth.signUp so no verification email is sent.
-      const skipEmailSignupFallback =
-        env.AUTO_CONFIRM_REGISTER !== undefined
-          ? env.AUTO_CONFIRM_REGISTER === 'true'
-          : env.NODE_ENV !== 'production';
       const provisionResult = await provisionSupabaseAuthUserDetailed({
         email: normalizedEmail,
         phone: payload.phone,
         password: resolvedTempPassword,
         fullName: payload.fullName,
         role: 'STAFF',
-        skipEmailSignupFallback,
+        skipEmailSignupFallback: isAutoConfirmRegisterEnabled,
       });
       const supabaseUid = provisionResult.uid;
 

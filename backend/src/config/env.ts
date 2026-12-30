@@ -40,8 +40,9 @@ const envSchema = z.object({
   SUPABASE_JWKS_URL: z.string().trim().optional().default(''),
   SUPABASE_ANON_KEY: z.string().trim().optional().default(''),
   SUPABASE_SERVICE_ROLE_KEY: z.string().trim().optional().default(''),
-  // Temporary testing toggle: bypasses Supabase email confirmation via admin.createUser.
-  // Defaults to true in development/test and false in production. Set "false" to re-enable email verification.
+  // Temporary toggle: bypasses Supabase email verification via admin.createUser.
+  // Currently defaults to true (email verification OFF) everywhere until email is configured.
+  // Set AUTO_CONFIRM_REGISTER=false (or change default back to env.NODE_ENV !== 'production') to re-enable.
   AUTO_CONFIRM_REGISTER: z.enum(['true', 'false']).optional(),
 });
 
@@ -54,3 +55,8 @@ if (!parsed.success) {
 }
 
 export const env = parsed.data;
+
+export const isAutoConfirmRegisterEnabled =
+  env.AUTO_CONFIRM_REGISTER !== undefined
+    ? env.AUTO_CONFIRM_REGISTER === 'true'
+    : true;

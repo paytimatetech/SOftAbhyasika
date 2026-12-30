@@ -2,6 +2,7 @@ import crypto from 'node:crypto';
 import { type PaymentMethod, type StudentStatus } from '@prisma/client';
 import { Router } from 'express';
 import { z } from 'zod';
+import { isAutoConfirmRegisterEnabled } from '../../config/env.js';
 import { prisma } from '../../lib/prisma.js';
 import { provisionSupabaseAuthUserDetailed } from '../../lib/supabase.js';
 import { requireAuth, requireRole } from '../../middleware/auth.js';
@@ -378,6 +379,7 @@ staffStudentsRouter.post(
         password: defaultStudentPassword,
         fullName: payload.fullName,
         role: 'STUDENT',
+        skipEmailSignupFallback: isAutoConfirmRegisterEnabled,
       });
       if (sbResult.uid) {
         const dupUid = await prisma.user.findUnique({

@@ -195,7 +195,7 @@ export async function provisionSupabaseAuthUserDetailed(payload: {
       uid: null,
       mode: 'none',
       error:
-        'Email verification fallback is temporarily disabled. Configure SUPABASE_SECRET_KEY on backend to auto-confirm staff login.',
+        'Email verification fallback is temporarily disabled. Configure SUPABASE_SECRET_KEY on backend to auto-confirm user login.',
     };
   }
 

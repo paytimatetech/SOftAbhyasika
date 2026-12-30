@@ -1,6 +1,6 @@
 import type { Prisma } from '@prisma/client';
 import { Router } from 'express';
-import { env } from '../config/env.js';
+import { env, isAutoConfirmRegisterEnabled } from '../config/env.js';
 import { prisma } from '../lib/prisma.js';
 import {
   isSupabaseAdminConfigured,
@@ -26,11 +26,6 @@ import {
   normalizeIndianPhone,
   supabaseSyncSchema,
 } from '../validators/auth.schemas.js';
-
-const isAutoConfirmRegisterEnabled =
-  env.AUTO_CONFIRM_REGISTER !== undefined
-    ? env.AUTO_CONFIRM_REGISTER === 'true'
-    : env.NODE_ENV !== 'production';
 
 async function provisionLocalUserAccount(input: {
   supabaseUid: string;
